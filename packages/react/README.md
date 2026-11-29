@@ -45,6 +45,12 @@ function App() {
 }
 ```
 
+`@cofhe/react/core` is a smaller entry point with only the provider, the client, and the hooks for connecting, encrypting, decrypting, reading and writing contracts, and managing ACPs. Every name in it is also exported from `@cofhe/react`:
+
+```tsx
+import { CofheProvider, useCofheReadContract, useCofheWriteContract } from '@cofhe/react/core';
+```
+
 The styled UI components in `@cofhe/react/ui` are internal: demo components for now, not a supported API. They may change in any release. To try them:
 
 ```tsx

@@ -20,6 +20,7 @@ const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 /** Entry point in `package.json` `exports` -> its source file. Must match `tsup.config.ts`. */
 const ENTRY_SOURCES: Record<string, string> = {
   '.': 'src/index.ts',
+  './core': 'src/core.ts',
   './ui': 'src/ui-base.ts',
 };
 /** Entries in `package.json` `exports` that are not code. */
