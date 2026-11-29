@@ -25,17 +25,15 @@ import {
 import { hardhat as hardhatCofheChain } from '@cofhe/sdk/chains';
 import { acpStore, type ACP, type IncomingShare, type ShareLabel } from '@cofhe/sdk/acps';
 import { createCofheClient } from '@cofhe/sdk/web';
+import { CofheProvider, createCofheConfig, useCofheACPStatus } from '@cofhe/react';
 import {
-  CofheProvider,
-  createCofheConfig,
-  useCofheACPStatus,
   useCofheImportShared,
   useCofheIncomingShares,
   useCofheRemoveShare,
   useCofheRevokeACP,
   useCofheShareLabels,
   useCofheShareOnChain,
-} from '@cofhe/react';
+} from '@cofhe/react/internal';
 import { freshAccount, deploySimpleTest } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');

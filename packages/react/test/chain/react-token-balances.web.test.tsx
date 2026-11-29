@@ -41,13 +41,11 @@ import {
   createCofheConfig,
   findMatchingInvalidationContext,
   useCofheReadContract,
-  useCofheTokenPublicBalance,
   useCofheWriteContract,
   useInvalidationContextStore,
-  useTokenAllowance,
   type CofheWriteInvalidates,
-  type ConfidentialToken,
 } from '@cofhe/react';
+import { useCofheTokenPublicBalance, useTokenAllowance, type ConfidentialToken } from '@cofhe/react/internal';
 import { freshAccount } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');

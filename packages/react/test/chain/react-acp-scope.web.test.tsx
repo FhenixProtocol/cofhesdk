@@ -22,9 +22,9 @@ import {
   CofheProvider,
   createCofheConfig,
   useCofheACPs,
-  useCofheReadContractAndDecrypt,
   type CofheACPInput,
 } from '@cofhe/react';
+import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
 import { freshAccount, deploySimpleTest } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');
