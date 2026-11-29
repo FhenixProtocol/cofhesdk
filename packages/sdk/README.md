@@ -60,9 +60,10 @@ function setValue(externalEuint32[] memory inValues, bytes memory signature) ext
 import { Encryptable } from '@cofhe/sdk';
 
 // One hash per input, in order, then one signature for the whole batch.
-const [value, signature] = await client.encryptInputs([Encryptable.uint32(42n)], {
-  consumingContract: contractAddress, // the contract that calls FHE.asEuint*; the signature only works there
-});
+const [value, signature] = await client
+  .encryptInputs([Encryptable.uint32(42n)])
+  .setConsumingContract(contractAddress) // the contract that calls FHE.asEuint*; the signature only works there
+  .execute();
 
 await walletClient.writeContract({
   address: contractAddress,
@@ -82,7 +83,7 @@ The plaintext is returned to this client only. Requires an ACP; `getOrCreateSelf
 await client.acp.getOrCreateSelfACP();
 
 const handle = await publicClient.readContract({ address: contractAddress, abi, functionName: 'storedValue' });
-const value = await client.decryptForView(handle, 'uint32', {}); // 42n
+const value = await client.decryptForView(handle, 'uint32').execute(); // 42n
 ```
 
 The type (`'uint32'`, or `FheTypes.Uint32`) must match the Solidity type of the handle (`euint32`). The result is a `bigint` for uints, a `boolean` for `bool`, a checksummed address `string` for `address`.
@@ -94,31 +95,18 @@ The contract must have granted the account access to the handle (`FHE.allowSende
 Returns the plaintext with a Threshold Network signature that a contract can verify.
 
 ```ts
-const { ctHash, decryptedValue, signature } = await client.decryptForTx(handle, { acp: 'none' });
+const { ctHash, decryptedValue, signature } = await client.decryptForTx(handle).withoutACP().execute();
 ```
 
-| `acp`           | Use when                                                 |
-| --------------- | -------------------------------------------------------- |
-| `'none'`        | The contract made the handle publicly decryptable        |
-| `'active'`      | Access is restricted to the account; uses its active ACP |
-| an `ACP` / hash | Decrypt with a specific ACP, e.g. one shared with you    |
+| Call before `.execute()` | Use when                                                 |
+| ------------------------ | -------------------------------------------------------- |
+| `.withoutACP()`          | The contract made the handle publicly decryptable        |
+| `.withACP()`             | Access is restricted to the account; uses its active ACP |
+| `.withACP(acp)`          | Decrypt with a specific ACP (or its hash)                |
 
-## Two call forms
+## Builders
 
-Each operation runs when given an options object and returns a builder without one. Both do the same thing.
-
-```ts
-await client.encryptInputs(inputs, { consumingContract });
-await client.encryptInputs(inputs).setConsumingContract(consumingContract).execute();
-
-await client.decryptForView(handle, 'uint32', {});
-await client.decryptForView(handle, 'uint32').execute();
-
-await client.decryptForTx(handle, { acp: 'none' });
-await client.decryptForTx(handle).withoutACP().execute();
-```
-
-A builder that is not executed does nothing: `await client.decryptForView(handle, 'uint32')` resolves to the builder, not the value.
+Each operation returns a builder. Set what it needs, then call `.execute()`; a builder that is not executed does nothing: `await client.decryptForView(handle, 'uint32')` resolves to the builder, not the value.
 
 ## Errors
 
@@ -128,7 +116,7 @@ SDK failures are `CofheError`s. Branch on `code` with `isCofheError`.
 import { CofheErrorCode, isCofheError } from '@cofhe/sdk';
 
 try {
-  await client.decryptForView(handle, 'uint32', {});
+  await client.decryptForView(handle, 'uint32').execute();
 } catch (error) {
   if (isCofheError(error, CofheErrorCode.ACPNotFound)) {
     await client.acp.getOrCreateSelfACP();
@@ -149,19 +137,19 @@ try {
 
 Use `isCofheError(error)` rather than `error instanceof CofheError`: it also recognises an error from a second copy of the SDK in the same bundle.
 
-| Code                               | Meaning                                                       | Fix                                                                                       |
-| ---------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `INVALID_CONFIG`                   | Unknown, renamed or malformed config key                      | See `message`; `context.issues` lists each key                                            |
-| `NOT_CONNECTED`                    | No connection yet                                             | `await client.connect(publicClient, walletClient)`                                        |
-| `WALLET_CLIENT_ACCOUNT_MISSING`    | Wallet client created without `account`                       | Pass `account` to `createWalletClient`                                                    |
-| `UNSUPPORTED_CHAIN`                | The chain is not in the config's `supportedChains`            | Add the chain from `@cofhe/sdk/chains` to the config                                      |
-| `CONSUMING_CONTRACT_UNINITIALIZED` | `encryptInputs` without a consuming contract                  | Pass `consumingContract`                                                                  |
-| `INVALID_ARGUMENT`                 | A value the SDK cannot use, e.g. `300n` for a `uint8`         | See `hint`                                                                                |
-| `ACP_NOT_FOUND`                    | No ACP for this account and chain                             | `await client.acp.getOrCreateSelfACP()`                                                   |
-| `ACP_EXPIRED`                      | The ACP is past its expiration                                | `await client.acp.getOrCreateSelfACP()` creates a new one                                 |
-| `ACP_DENIED`                       | No grant lets the ACP decrypt this handle (also: revoked ACP) | Grant access in the contract; right after the granting tx, set `accessDeniedRetryTimeout` |
-| `NOT_PUBLICLY_ALLOWED`             | `acp: 'none'` on a handle that is not public                  | Use `acp: 'active'`                                                                       |
-| `CT_NOT_FOUND`                     | The network has no ciphertext for the handle                  | Check the handle and the chain                                                            |
+| Code                               | Meaning                                                       | Fix                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `INVALID_CONFIG`                   | Unknown, renamed or malformed config key                      | See `message`; `context.issues` lists each key                                                |
+| `NOT_CONNECTED`                    | No connection yet                                             | `await client.connect(publicClient, walletClient)`                                            |
+| `WALLET_CLIENT_ACCOUNT_MISSING`    | Wallet client created without `account`                       | Pass `account` to `createWalletClient`                                                        |
+| `UNSUPPORTED_CHAIN`                | The chain is not in the config's `supportedChains`            | Add the chain from `@cofhe/sdk/chains` to the config                                          |
+| `CONSUMING_CONTRACT_UNINITIALIZED` | `encryptInputs` without a consuming contract                  | `.setConsumingContract(address)`                                                              |
+| `INVALID_ARGUMENT`                 | A value the SDK cannot use, e.g. `300n` for a `uint8`         | See `hint`                                                                                    |
+| `ACP_NOT_FOUND`                    | No ACP for this account and chain                             | `await client.acp.getOrCreateSelfACP()`                                                       |
+| `ACP_EXPIRED`                      | The ACP is past its expiration                                | `await client.acp.getOrCreateSelfACP()` creates a new one                                     |
+| `ACP_DENIED`                       | No grant lets the ACP decrypt this handle (also: revoked ACP) | Grant access in the contract; right after the granting tx, `.setAccessDeniedRetryTimeout(ms)` |
+| `NOT_PUBLICLY_ALLOWED`             | `.withoutACP()` on a handle that is not public                | Use `.withACP()`                                                                              |
+| `CT_NOT_FOUND`                     | The network has no ciphertext for the handle                  | Check the handle and the chain                                                                |
 
 Every code has a section with its causes and fixes in [`skills/cofhe-errors/SKILL.md`](./skills/cofhe-errors/SKILL.md). The file ships in the package, and each error names its section: `error.repairGuide` is `node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#acp_not_found`. It is also an agent skill: copy or link the `cofhe-errors` folder into your agent's skills directory to have it loaded when a `CofheError` appears.
 
