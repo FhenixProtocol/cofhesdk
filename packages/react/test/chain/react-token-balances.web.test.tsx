@@ -36,14 +36,13 @@ import {
 } from 'viem';
 import { hardhat as hardhatCofheChain } from '@cofhe/sdk/chains';
 import { CofheProvider, createCofheConfig, useCofheReadContract, useCofheWriteContract } from '@cofhe/react';
-import { type CofheWriteInvalidates } from '@cofhe/react';
+import { type CofheWriteInvalidates } from '@cofhe/react/internal';
 import {
   constructCofheReadContractQueryForInvalidation,
   findMatchingInvalidationContext,
   useInvalidationContextStore,
 } from '@cofhe/react/internal';
-import { useCofheTokenPublicBalance, useTokenAllowance } from '@cofhe/react';
-import { type ConfidentialToken } from '@cofhe/react';
+import { useCofheTokenPublicBalance, useTokenAllowance, type ConfidentialToken } from '@cofhe/react/internal';
 import { freshAccount } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');

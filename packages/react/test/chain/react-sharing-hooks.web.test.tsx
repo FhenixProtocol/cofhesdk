@@ -26,9 +26,9 @@ import { hardhat as hardhatCofheChain } from '@cofhe/sdk/chains';
 import { acpStore, type ACP, type IncomingShare, type ShareLabel } from '@cofhe/sdk/acps';
 import { createCofheClient } from '@cofhe/sdk/web';
 import { CofheProvider, createCofheConfig, useCofheACPStatus } from '@cofhe/react';
-import { useCofheIncomingShares } from '@cofhe/react';
 import {
   useCofheImportShared,
+  useCofheIncomingShares,
   useCofheRemoveShare,
   useCofheRevokeACP,
   useCofheShareLabels,

@@ -19,7 +19,7 @@ describe('@cofhe/react SSR smoke', () => {
     expect(entry.useCofheClient).toBeTypeOf('function');
 
     const internal = await import('./internal');
-    expect(internal.useCofheAutoConnect).toBeTypeOf('function');
+    expect(internal.useInternalQueryClient).toBeTypeOf('function');
   }, 20000);
 
   it('creates config and renders a provider tree during SSR', async () => {

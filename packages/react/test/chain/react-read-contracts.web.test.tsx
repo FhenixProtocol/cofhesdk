@@ -55,14 +55,14 @@ import {
   useCofheReadContracts,
   useCofheWriteContract,
 } from '@cofhe/react';
-import { type CofheWriteInvalidates } from '@cofhe/react';
+import { type CofheWriteInvalidates } from '@cofhe/react/internal';
 import {
   constructCofheReadContractQueryForInvalidation,
   findMatchingInvalidationContext,
   invalidateQueriesWithContext,
   useInvalidationContextStore,
 } from '@cofhe/react/internal';
-import { useCofheReadContractAndDecrypt } from '@cofhe/react';
+import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
 import { freshAccount, deploySimpleTest } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');
