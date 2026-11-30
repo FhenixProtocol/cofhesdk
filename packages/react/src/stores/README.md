@@ -45,7 +45,7 @@ New transactions are stored as `pending` with the current timestamp. While `Cofh
 ## Add a transaction outside React render flow
 
 ```ts
-import { addCofheTransaction } from '@cofhe/react/internal';
+import { addCofheTransaction } from '@cofhe/react';
 
 addCofheTransaction({
   hash,
@@ -121,7 +121,7 @@ If you want a custom Activity row, register a renderer on `CofheProvider`. The r
 
 ```tsx
 import { CofheProvider } from '@cofhe/react';
-import { type TransactionRendererProps, type Transaction } from '@cofhe/react/internal';
+import { type TransactionRendererProps, type Transaction } from '@cofhe/react';
 
 type KycTransaction = Transaction & {
   actionType: 'custom-kyc-verification';

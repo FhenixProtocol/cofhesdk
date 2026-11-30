@@ -7,13 +7,9 @@
 export {
   ETH_ADDRESS_LOWERCASE,
   getCofheTokenClaimUnshieldedCallArgs,
-  getCofheTokenShieldCallArgs,
-  getCofheTokenUnshieldCallArgs,
   useCofheAllACPs,
-  useCofheTokenLists,
   useCofheToken,
   useResolvedCofheToken,
-  addCofheTransaction,
   useCoingeckoContractMarketChartRange,
   useCoingeckoUsdPrice,
   useTransactionReceiptsByHash,
@@ -30,7 +26,6 @@ export {
   type UseCofheTokenTransactionsInput,
   type UseCofheTokenTransactionsResult,
   type UseTransactionReceiptsByHashInput,
-  type AddCofheTransactionInput,
 } from '@/hooks/index';
 
 export { useCofheEncryptAndWriteContract } from '@/hooks/useCofheEncryptAndWriteContract';
@@ -50,57 +45,24 @@ export {
 // Utils
 export {
   FheTypesList,
-  formatRelativeTime,
   getBlockExplorerAddressUrl,
   getBlockExplorerTokenUrl,
-  getBlockExplorerTxUrl,
   getBlockExplorerUrl,
   isEthPair,
-  isWrappedEthToken,
-  truncateHash,
 } from './utils/index';
 
 // Stores
 
-export {
-  actionToString,
-  isCustomTransactionActionType,
-  statusToString,
-  transactionMatchesToken,
-  TransactionActionType,
-  TransactionStatus,
-  type Transaction,
-  type BuiltInTransactionActionType,
-  type CustomTransactionActionType,
-  type JsonValue,
-  type NewTransaction,
-  type TransactionActionString,
-  type TransactionStatusString,
-  type TransactionStore,
-} from './stores/transactionStore';
+export { transactionMatchesToken } from './stores/transactionStore';
 
 // Types
-export type { TransactionRenderer, TransactionRendererProps, TransactionRenderers } from './types/index';
 
 export { useCofheNavigateToCreateACP } from '@/hooks/acps/useCofheNavigateToCreateACP';
 
-export { CofheFloatingButtonProvider, sortCofheStatuses } from './components/index';
-export { COFHE_STATUS_IDS, CofheStatusActionIntents } from './components/CofheFloatingButton/types';
-
-export type { CofheStatus, CofheStatusActionIntent, CofheStatusId } from './components/CofheFloatingButton/types';
-export type { ConfidentialToken } from './types/token';
-export { getConfidentialDecimals, getPublicDecimals, getPublicSymbol } from './types/token';
+export { getPublicSymbol } from './types/token';
 export { scaleAmount, quantizeAmount } from './utils/format';
 
-export type {
-  DecryptionActivityRow,
-  DecryptionActivityResult,
-  DecryptionActivityCategory,
-  UseCofheDecryptionActivityOptions,
-  FetchStageState,
-  DecryptStageState,
-  ACPState,
-} from '@/hooks/useCofheDecryptionActivity';
+export type { UseCofheDecryptionActivityOptions } from '@/hooks/useCofheDecryptionActivity';
 
 // Thin accessors and setup helpers
 
@@ -149,18 +111,9 @@ export { useInvalidationContextStore, type InvalidationContextEntry } from './st
 // Option and result types of the hooks in the main entry
 export type { CofheProviderProps } from './types/index';
 export type { CofheACPInput } from '@/hooks/useCofheACPScope';
-export type { UseCofheReadContractResult, UseCofheReadContractQueryOptions } from '@/hooks/useCofheReadContract';
+
 export type {
-  CofheReadContractsContract,
-  CofheReadContractsData,
   CofheReadContractsEntry,
   CofheReadContractsEntries,
   CofheReadContractsEntryResult,
-  UseCofheReadContractsResult,
-  UseCofheReadContractsQueryOptions,
 } from '@/hooks/useCofheReadContracts';
-export type {
-  useCofheWriteContractOptions,
-  CofheWriteInvalidates,
-  CofheReadInvalidationDescriptor,
-} from '@/hooks/useCofheWriteContract';

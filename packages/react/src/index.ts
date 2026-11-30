@@ -29,7 +29,7 @@ export { useCofheCreateACP } from '@/hooks/acps/useCofheCreateACP';
 export { CofheACPScope, useCofheACPStatus, type CofheACPStatus } from '@/hooks/useCofheACPScope';
 
 // ---------------------------------------------------------------------------------------------
-// Under review: hooks with known usage outside this package that are not part of the minimal
+// Under review: exports with known usage outside this package that are not part of the minimal
 // set above. Each needs a decision: keep it in this entry, or move it back to
 // `@cofhe/react/internal`.
 // ---------------------------------------------------------------------------------------------
@@ -65,3 +65,58 @@ export { useCofheStatuses, useCofheTaskManagerAddress } from '@/hooks/index';
 export { useCofheIncomingShares } from '@/hooks/acps/useOnChainSharing';
 export { useCofheReadContractAndDecrypt } from '@/hooks/useCofheReadContractAndDecrypt';
 export { useCofheContext, useInternalQueryClient } from './providers/index';
+
+// Functions and constants used with the hooks above
+export { COFHE_STATUS_IDS, CofheStatusActionIntents } from './components/CofheFloatingButton/types';
+export { CofheFloatingButtonProvider, sortCofheStatuses } from './components/index';
+export {
+  TransactionActionType,
+  TransactionStatus,
+  actionToString,
+  isCustomTransactionActionType,
+  statusToString,
+} from './stores/transactionStore';
+export {
+  addCofheTransaction,
+  getCofheTokenShieldCallArgs,
+  getCofheTokenUnshieldCallArgs,
+  useCofheTokenLists,
+} from '@/hooks/index';
+export { formatRelativeTime, getBlockExplorerTxUrl, isWrappedEthToken, truncateHash } from './utils/index';
+export { getConfidentialDecimals, getPublicDecimals } from './types/token';
+
+// Types used with the hooks above
+export type {
+  ACPState,
+  DecryptStageState,
+  DecryptionActivityCategory,
+  DecryptionActivityResult,
+  DecryptionActivityRow,
+  FetchStageState,
+} from '@/hooks/useCofheDecryptionActivity';
+export type { AddCofheTransactionInput } from '@/hooks/index';
+export type {
+  BuiltInTransactionActionType,
+  CustomTransactionActionType,
+  JsonValue,
+  NewTransaction,
+  Transaction,
+  TransactionActionString,
+  TransactionStatusString,
+  TransactionStore,
+} from './stores/transactionStore';
+export type {
+  CofheReadContractsContract,
+  CofheReadContractsData,
+  UseCofheReadContractsQueryOptions,
+  UseCofheReadContractsResult,
+} from '@/hooks/useCofheReadContracts';
+export type {
+  CofheReadInvalidationDescriptor,
+  CofheWriteInvalidates,
+  useCofheWriteContractOptions,
+} from '@/hooks/useCofheWriteContract';
+export type { CofheStatus, CofheStatusActionIntent, CofheStatusId } from './components/CofheFloatingButton/types';
+export type { ConfidentialToken } from './types/token';
+export type { TransactionRenderer, TransactionRendererProps, TransactionRenderers } from './types/index';
+export type { UseCofheReadContractQueryOptions, UseCofheReadContractResult } from '@/hooks/useCofheReadContract';

@@ -83,7 +83,7 @@ function SharedWithMe({ onOpen }: { onOpen: (hash: string) => void }) {
 ```tsx
 import { useCofheACPScope } from '@cofhe/react/internal';
 import { useCofheTokenDecryptedBalance } from '@cofhe/react';
-import { type ConfidentialToken } from '@cofhe/react/internal';
+import { type ConfidentialToken } from '@cofhe/react';
 
 function SharedBalance({ token }: { token: ConfidentialToken }) {
   // No account given: inside a scope this is the issuer balance.
