@@ -27,3 +27,13 @@ export { type CofheWriteInvalidationTarget } from '@/hooks/useCofheWriteContract
 export { useCofheACPs, useCofheActiveACP, useCofheRemoveACP, useCofheSelectACP } from '@/hooks/index';
 export { useCofheCreateACP } from '@/hooks/acps/useCofheCreateACP';
 export { CofheACPScope, useCofheACPStatus, type CofheACPStatus } from '@/hooks/useCofheACPScope';
+
+// Sharing ACPs
+export {
+  useCofheShareOnChain,
+  useCofheRevokeACP,
+  useCofheIncomingShares,
+  useCofheImportShared,
+  useCofheRemoveShare,
+} from '@/hooks/acps/useOnChainSharing';
+export { useCofheShareLabels } from '@/hooks/acps/useCofheShareLabels';

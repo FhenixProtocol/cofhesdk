@@ -55,18 +55,7 @@ export {
 export { useCofheEncryptAndWriteContract } from '@/hooks/useCofheEncryptAndWriteContract';
 export { useCofheReadContractAndDecrypt } from '@/hooks/useCofheReadContractAndDecrypt';
 
-export {
-  useCofheIncomingShares,
-  useCofheShareOnChain,
-  useCofheImportShared,
-  useCofheRemoveShare,
-  useCofheRevokeACP,
-} from '@/hooks/acps/useOnChainSharing';
-export {
-  useCofheShareLabels,
-  type CofheShareLabel,
-  type UseCofheShareLabelsResult,
-} from '@/hooks/acps/useCofheShareLabels';
+export { type CofheShareLabel, type UseCofheShareLabelsResult } from '@/hooks/acps/useCofheShareLabels';
 
 // Utils
 export {

@@ -13,10 +13,16 @@ value useCofheConnection
 value useCofheCreateACP
 value useCofheDecrypt
 value useCofheEncrypt
+value useCofheImportShared
+value useCofheIncomingShares
 value useCofheReadContract
 value useCofheReadContracts
 value useCofheRemoveACP
+value useCofheRemoveShare
+value useCofheRevokeACP
 value useCofheSelectACP
+value useCofheShareLabels
+value useCofheShareOnChain
 value useCofheSimulateWriteContract
 value useCofheWriteContract
 
@@ -121,8 +127,6 @@ value useCofheDecryptionActivity
 type  UseCofheDecryptionActivityOptions
 value useCofheEnabled
 value useCofheEncryptAndWriteContract
-value useCofheImportShared
-value useCofheIncomingShares
 value useCofheNavigateToCreateACP
 value useCofhePublicClient
 value useCofheReadContractAndDecrypt
@@ -130,11 +134,7 @@ type  UseCofheReadContractQueryOptions
 type  UseCofheReadContractResult
 type  UseCofheReadContractsQueryOptions
 type  UseCofheReadContractsResult
-value useCofheRemoveShare
-value useCofheRevokeACP
-value useCofheShareLabels
 type  UseCofheShareLabelsResult
-value useCofheShareOnChain
 value useCofheStatuses
 value useCofheTaskManagerAddress
 value useCofheToken

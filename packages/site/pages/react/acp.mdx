@@ -36,7 +36,7 @@ function AccessPage({ exported, me }: { exported: string; me: Address }) {
 ### 1. Import without activating
 
 ```tsx
-import { useCofheImportShared } from '@cofhe/react/internal';
+import { useCofheImportShared } from '@cofhe/react';
 
 function AcceptShare({ exported }: { exported: string }) {
   // Stored, not activated: the user own ACP keeps serving the rest of the app.
@@ -131,7 +131,7 @@ function SharedAmount({ handle }: { handle: `0x${string}` }) {
 Shares posted to the on-chain registry need no copy-paste. The recipient lists them, imports one (without activating it) and dismisses the registry entry; the issuer posts, watches the status and revokes:
 
 ```tsx
-import { useCofheIncomingShares, useCofheImportShared, useCofheRemoveShare } from '@cofhe/react/internal';
+import { useCofheIncomingShares, useCofheImportShared, useCofheRemoveShare } from '@cofhe/react';
 
 function Inbox() {
   const inbox = useCofheIncomingShares(); // polls every 15 s; shares already imported are left out
@@ -150,8 +150,7 @@ function Inbox() {
 ```
 
 ```tsx
-import { useCofheACPStatus } from '@cofhe/react';
-import { useCofheRevokeACP, useCofheShareOnChain } from '@cofhe/react/internal';
+import { useCofheACPStatus, useCofheRevokeACP, useCofheShareOnChain } from '@cofhe/react';
 import type { ACP } from '@cofhe/sdk/acps';
 
 function GrantedShare({ acp }: { acp: ACP }) {
@@ -175,7 +174,7 @@ The write hooks resolve once the transaction is mined, so a read that follows se
 A SNAPSHOT share can carry the labels of its handles ([Labelling a SNAPSHOT share](/sdk/acp#labelling-a-snapshot-share)). The issuer posts them with the share. `useCofheShareOnChain` takes `{ acp, labels }` as well as a bare ACP; here the share holds one handle, the issuer's balance on a token, read at `balanceBlock`:
 
 ```tsx
-import { useCofheShareOnChain } from '@cofhe/react/internal';
+import { useCofheShareOnChain } from '@cofhe/react';
 import { ERC7984_ABI, viewFunctionLabel, type ACP } from '@cofhe/sdk/acps';
 import type { Address } from 'viem';
 
@@ -202,7 +201,7 @@ function ShareBalance({ acp, token, balanceBlock }: { acp: ACP; token: Address; 
 The recipient reads the labels described at once, and checked against the chain as the answers come in:
 
 ```tsx
-import { useCofheShareLabels } from '@cofhe/react/internal';
+import { useCofheShareLabels } from '@cofhe/react';
 import type { IncomingShare } from '@cofhe/sdk/acps';
 import type { Abi, Address } from 'viem';
 
