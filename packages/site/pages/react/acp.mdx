@@ -81,7 +81,7 @@ function SharedWithMe({ onOpen }: { onOpen: (hash: string) => void }) {
 - Nested scopes: the innermost wins. Outside any scope nothing changes.
 
 ```tsx
-import { useCofheACPScope } from '@cofhe/react';
+import { useCofheACPScope } from '@cofhe/react/internal';
 import { useCofheTokenDecryptedBalance, type ConfidentialToken } from '@cofhe/react/internal';
 
 function SharedBalance({ token }: { token: ConfidentialToken }) {
@@ -99,7 +99,7 @@ function SharedBalance({ token }: { token: ConfidentialToken }) {
 Any contract read works the same way. `useCofheACPScope()` returns `{ acp, issuer, isValid }` (or `null` outside a scope), for arguments that name the issuer:
 
 ```tsx
-import { useCofheACPScope } from '@cofhe/react';
+import { useCofheACPScope } from '@cofhe/react/internal';
 import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
 
 function SharedVaultPosition() {

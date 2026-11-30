@@ -45,9 +45,9 @@ function App() {
 }
 ```
 
-`@cofhe/react` exports the supported API: the provider, the client, and the hooks for connecting, encrypting, decrypting, reading and writing contracts, keeping reads fresh after a write, and managing ACPs.
+`@cofhe/react` exports the supported API: the provider, the config, the client and connection hooks, and the hooks for encrypting, decrypting, reading and writing contracts, and managing ACPs.
 
-The hooks for tokens, transactions, prices and sharing are in `@cofhe/react/internal`. They are what the package's own UI is built on, and are not a supported API: they may change or be removed in any release.
+Everything else (tokens, transactions, prices, sharing, and lower-level helpers) is in `@cofhe/react/internal`. They are what the package's own UI is built on, and are not a supported API: they may change or be removed in any release.
 
 The styled UI components in `@cofhe/react/ui` are internal: demo components for now, not a supported API. They may change in any release. To try them:
 

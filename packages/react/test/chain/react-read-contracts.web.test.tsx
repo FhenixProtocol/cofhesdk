@@ -51,15 +51,17 @@ import { simpleTestAbi } from '@cofhe/test-setup';
 import {
   CofheProvider,
   createCofheConfig,
-  constructCofheReadContractQueryForInvalidation,
-  findMatchingInvalidationContext,
-  invalidateQueriesWithContext,
   useCofheReadContract,
   useCofheReadContracts,
   useCofheWriteContract,
-  useInvalidationContextStore,
   type CofheWriteInvalidates,
 } from '@cofhe/react';
+import {
+  constructCofheReadContractQueryForInvalidation,
+  findMatchingInvalidationContext,
+  invalidateQueriesWithContext,
+  useInvalidationContextStore,
+} from '@cofhe/react/internal';
 import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
 import { freshAccount, deploySimpleTest } from './fixtures';
 

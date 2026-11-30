@@ -127,3 +127,47 @@ export type {
 } from '@/hooks/useCofheDecryptionActivity';
 
 export { useInternalQueryClient } from './providers/index';
+
+// Thin accessors and setup helpers
+export { useCofheContext } from './providers/index';
+export { createCofheClient } from '@cofhe/sdk/web';
+export { useCofheEnabled, useCofhePublicClient, useCofheWalletClient } from '@/hooks/index';
+export { useCofheAutoConnect } from '@/hooks/useCofheAutoConnect';
+export { useCofheACPScope, type CofheACPScopeValue } from '@/hooks/useCofheACPScope';
+export type {
+  CofheReactLogger,
+  CofheReactLoggerMethod,
+  CofheConfigWithReact as CofhesdkConfigWithReact,
+} from './config';
+export type { CofheClientConfig, CofheContextValue } from './types/index';
+export type { CofheDecryptMeta, CofheQueryMeta } from './meta';
+
+// Type bridges for apps whose viem version differs from this package's
+export {
+  asCofhePublicClient,
+  tryAsCofhePublicClient,
+  asCofheWalletClient,
+  tryAsCofheWalletClient,
+} from './utils/viemClientBridge';
+export type {
+  PublicClientLike as CofhePublicClientLike,
+  WalletClientLike as CofheWalletClientLike,
+} from './utils/viemClientBridge';
+
+// What the read and write hooks use to keep reads fresh after a write
+export { constructCofheReadContractQueryForInvalidation } from '@/hooks/useCofheReadContract';
+export {
+  invalidateQueriesWithContext,
+  withInvalidationContext,
+  findMatchingInvalidationContext,
+  type InvalidationContextQueryFilters,
+  type QueryFunctionWithInvalidationContext,
+} from './utils/invalidationContext';
+export {
+  maybeWaitUntilRpcAware,
+  maybeWaitUntilRpcAwareAndReadContract,
+  type WaitUntilRpcAwareAndReadContractOptions,
+  type ReadContractResult,
+} from './utils/waitUntilRpcAwareAndReadContract';
+export { resolveReceiptBlockHash } from './utils/resolveReceiptBlockHash';
+export { useInvalidationContextStore, type InvalidationContextEntry } from './stores/invalidationContextStore';

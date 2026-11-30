@@ -16,14 +16,8 @@ import { hardhat as hardhatCofheChain } from '@cofhe/sdk/chains';
 import { acpStore } from '@cofhe/sdk/acps';
 import { createCofheClient } from '@cofhe/sdk/web';
 import { simpleTestAbi } from '@cofhe/test-setup';
-import {
-  CofheACPScope,
-  useCofheACPScope,
-  CofheProvider,
-  createCofheConfig,
-  useCofheACPs,
-  type CofheACPInput,
-} from '@cofhe/react';
+import { CofheACPScope, CofheProvider, createCofheConfig, useCofheACPs, type CofheACPInput } from '@cofhe/react';
+import { useCofheACPScope } from '@cofhe/react/internal';
 import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
 import { freshAccount, deploySimpleTest } from './fixtures';
 
