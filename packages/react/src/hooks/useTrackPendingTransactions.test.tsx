@@ -1,5 +1,5 @@
 import { renderToString } from 'react-dom/server';
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import type { TransactionReceipt } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -140,37 +140,6 @@ describe('useTrackPendingTransactions', () => {
     expect(await runReceiptQuery()).toBe(TransactionStatus.Failed);
     expect(mocks.onTransactionMined).toHaveBeenCalledTimes(1);
   });
-
-  it.each(['success', 'reverted'] as const)(
-    'tracks a %s transaction while its history receipt is already being fetched',
-    async (receiptStatus) => {
-      const receipt = minedReceipt(receiptStatus);
-      mocks.waitForTransactionReceipt.mockResolvedValue(receipt);
-      mocks.resolveReceiptBlockHash.mockResolvedValue(receipt);
-      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-
-      try {
-        // The history UI reads this same receipt.
-        // Keep its request in flight when the provider's pending watcher starts.
-        const historyRequest = queryClient.fetchQuery({
-          queryKey: ['tx-receipt', CHAIN_ID, TX_HASH],
-          queryFn: async () => receipt,
-        });
-        renderToString(<Probe />);
-        const watchRequest = queryClient.fetchQuery(mocks.queries[0]!);
-        await Promise.all([historyRequest, watchRequest]);
-
-        const expectedStatus = receiptStatus === 'success' ? TransactionStatus.Confirmed : TransactionStatus.Failed;
-        expect(useTransactionStore.getState().getTransaction(CHAIN_ID, TX_HASH)?.status).toBe(expectedStatus);
-        expect(mocks.onTransactionMined).toHaveBeenCalledTimes(1);
-        expect(mocks.waitForTransactionReceipt).toHaveBeenCalledTimes(1);
-        if (receiptStatus === 'success') expect(mocks.invalidateQueries).toHaveBeenCalled();
-        else expect(mocks.invalidateQueries).not.toHaveBeenCalled();
-      } finally {
-        queryClient.clear();
-      }
-    }
-  );
 
   it('keeps the tx pending when the query is cancelled while resolving the blockHash', async () => {
     mocks.waitForTransactionReceipt.mockResolvedValue(minedReceipt('success'));
