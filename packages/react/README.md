@@ -45,6 +45,10 @@ function App() {
 }
 ```
 
+`@cofhe/react` exports the supported API: the provider, the config, the client and connection hooks, and the hooks for encrypting, decrypting, reading and writing contracts, and managing and sharing ACPs.
+
+Everything else (tokens, transactions, prices, and lower-level helpers) is in `@cofhe/react/internal`. They are what the package's own UI is built on, and are not a supported API: they may change or be removed in any release.
+
 The styled UI components in `@cofhe/react/ui` are internal: demo components for now, not a supported API. They may change in any release. To try them:
 
 ```tsx
@@ -66,7 +70,7 @@ The `@cofhe/react/ui` entrypoint includes the package styles automatically.
 ### 2. Use the CofheEncryptInput component
 
 ```tsx
-import { FheTypesList } from '@cofhe/react';
+import { FheTypesList } from '@cofhe/react/internal';
 import { CofheEncryptInput } from '@cofhe/react/ui';
 
 function MyComponent({ contractAddress }: { contractAddress: string }) {

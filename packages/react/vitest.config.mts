@@ -7,6 +7,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const alias = {
   '@': resolve(__dirname, './src'),
   // The chain tests import the package by name, the way an app does. Point it at the source.
+  // The longer name first: an alias matches by prefix.
+  '@cofhe/react/internal': resolve(__dirname, './src/internal.ts'),
   '@cofhe/react': resolve(__dirname, './src/index.ts'),
 };
 

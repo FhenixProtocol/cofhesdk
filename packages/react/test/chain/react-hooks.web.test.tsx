@@ -42,14 +42,16 @@ import { hardhat as hardhatCofheChain } from '@cofhe/sdk/chains';
 import {
   CofheProvider,
   createCofheConfig,
+  useCofheReadContract,
+  useCofheWriteContract,
+  type CofheWriteInvalidationTarget,
+} from '@cofhe/react';
+import {
   constructCofheReadContractQueryForInvalidation,
   findMatchingInvalidationContext,
   invalidateQueriesWithContext,
-  useCofheReadContract,
-  useCofheWriteContract,
   useInvalidationContextStore,
-  type CofheWriteInvalidationTarget,
-} from '@cofhe/react';
+} from '@cofhe/react/internal';
 import { freshAccount } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');
