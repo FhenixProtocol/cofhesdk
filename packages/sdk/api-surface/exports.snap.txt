@@ -61,6 +61,7 @@ value getCofheConfigItem
 value getCofheDebugInterceptors
 value getTaskManagerAddress
 type  HashPlusProofResult
+value isCofheEnabled
 value isCofheError
 value isEncryptableItem
 value isLastEncryptionStep

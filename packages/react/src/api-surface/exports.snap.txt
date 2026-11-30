@@ -102,6 +102,7 @@ value useCofheAllACPs
 value useCofheAutoConnect
 value useCofheContext
 value useCofheDecryptionActivity
+value useCofheEnabled
 value useCofheEncryptAndWriteContract
 value useCofheNavigateToCreateACP
 value useCofhePublicClient

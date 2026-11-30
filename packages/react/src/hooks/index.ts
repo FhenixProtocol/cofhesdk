@@ -4,6 +4,7 @@ export { useCofheClient } from './useCofheClient';
 export { useCofheConnect } from './useCofheConnect';
 export { useCofheConnection, useCofhePublicClient, useCofheWalletClient } from './useCofheConnection';
 export { useCofheTaskManagerAddress } from './useCofheTaskManagerAddress';
+export { useCofheEnabled } from './useCofheEnabled';
 export { useCofheEncrypt } from './useCofheEncrypt';
 export { useCofheActiveACP, useCofheACPs, useCofheAllACPs, useCofheRemoveACP, useCofheSelectACP } from './useCofheACPs';
 export { useCofheReadContract, type UseCofheReadContractQueryOptions } from './useCofheReadContract';

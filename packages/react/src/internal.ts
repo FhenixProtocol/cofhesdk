@@ -105,7 +105,7 @@ export { useInternalQueryClient } from './providers/index';
 // Thin accessors and setup helpers
 export { useCofheContext } from './providers/index';
 export { createCofheClient } from '@cofhe/sdk/web';
-export { useCofhePublicClient, useCofheWalletClient } from '@/hooks/index';
+export { useCofheEnabled, useCofhePublicClient, useCofheWalletClient } from '@/hooks/index';
 export { useCofheAutoConnect } from '@/hooks/useCofheAutoConnect';
 export { useCofheACPScope } from '@/hooks/useCofheACPScope';
 export type { CofheContextValue } from './types/index';
