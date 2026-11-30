@@ -51,7 +51,6 @@ type  ExternalUint16Hash
 type  ExternalUint32Hash
 type  ExternalUint64Hash
 type  ExternalUint8Hash
-value fetchKeys
 value FheAllUTypes
 type  FheKeyDeserializer
 value FheTypes
@@ -69,6 +68,7 @@ type  IStorage
 type  KeysStorage
 type  KeysStorageStatus
 type  KeysStore
+type  KeysTarget
 type  LiteralToPrimitive
 value MOCKS_DECRYPT_RESULT_SIGNER_PRIVATE_KEY
 value MOCKS_TASK_MANAGER_ADDRESS
@@ -78,6 +78,7 @@ value MOCKS_ZK_VERIFIER_SIGNER_ADDRESS
 value MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY
 type  MocksRequestFn
 type  Primitive
+type  ProvingWorker
 value setCofheDebugInterceptors
 value TASK_MANAGER_ID
 value TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT
@@ -87,10 +88,6 @@ type  TfheThreadsSetting
 type  UnsealedItem
 value verifyDecryptResult
 type  ZkBuilderAndCrsGenerator
-value zkProveWithWorker
-type  ZkProveWorkerFunction
-type  ZkProveWorkerRequest
-type  ZkProveWorkerResponse
 
 ## @cofhe/sdk/adapters (adapters/index.ts)
 type  AdapterResult
@@ -243,7 +240,6 @@ value createCofheConfig
 ## @cofhe/sdk/web (web/index.ts)
 value areWorkersAvailable
 value createCofheClient
-value createCofheClientWithCustomWorker
 value createCofheConfig
 value createIndexedDbStorage
 value createSsrStorage

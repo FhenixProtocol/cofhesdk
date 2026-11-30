@@ -176,12 +176,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
 
       config: opts.config,
 
-      tfhePublicKeyDeserializer: opts.tfhePublicKeyDeserializer,
-      compactPkeCrsDeserializer: opts.compactPkeCrsDeserializer,
-      zkBuilderAndCrsGenerator: opts.zkBuilderAndCrsGenerator,
-      initTfhe: opts.initTfhe,
-      zkProveWorkerFn: opts.zkProveWorkerFn,
-      beforeMainThreadProve: opts.beforeMainThreadProve,
+      proving: opts.proving,
 
       keysStorage,
 

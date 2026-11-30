@@ -34,11 +34,13 @@ const mocksBuilder = (inputs: EncryptableItem[]) => {
     account,
     chainId: hardhat.id,
     config: createCofheConfigBase({ supportedChains: [], mocks: { encryptDelay: 0 } }),
-    tfhePublicKeyDeserializer: vi.fn(),
-    compactPkeCrsDeserializer: vi.fn(),
-    zkBuilderAndCrsGenerator: vi.fn() as any,
-    initTfhe: undefined,
-    zkProveWorkerFn: undefined,
+    proving: {
+      mainThread: {
+        tfhePublicKeyDeserializer: vi.fn(),
+        compactPkeCrsDeserializer: vi.fn(),
+        zkBuilderAndCrsGenerator: vi.fn() as any,
+      },
+    },
     keysStorage: undefined,
     _mocksRequestFn: node.request,
   });
