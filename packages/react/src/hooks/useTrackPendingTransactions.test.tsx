@@ -150,7 +150,7 @@ describe('useTrackPendingTransactions', () => {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 
       try {
-        // useTransactionReceiptsByHash reads this same receipt for the history UI.
+        // The history UI reads this same receipt.
         // Keep its request in flight when the provider's pending watcher starts.
         const historyRequest = queryClient.fetchQuery({
           queryKey: ['tx-receipt', CHAIN_ID, TX_HASH],
