@@ -82,7 +82,8 @@ function SharedWithMe({ onOpen }: { onOpen: (hash: string) => void }) {
 
 ```tsx
 import { useCofheACPScope } from '@cofhe/react/internal';
-import { useCofheTokenDecryptedBalance, type ConfidentialToken } from '@cofhe/react/internal';
+import { useCofheTokenDecryptedBalance } from '@cofhe/react';
+import { type ConfidentialToken } from '@cofhe/react/internal';
 
 function SharedBalance({ token }: { token: ConfidentialToken }) {
   // No account given: inside a scope this is the issuer balance.
@@ -100,7 +101,7 @@ Any contract read works the same way. `useCofheACPScope()` returns `{ acp, issue
 
 ```tsx
 import { useCofheACPScope } from '@cofhe/react/internal';
-import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
+import { useCofheReadContractAndDecrypt } from '@cofhe/react';
 
 function SharedVaultPosition() {
   const scope = useCofheACPScope();
@@ -131,7 +132,8 @@ function SharedAmount({ handle }: { handle: `0x${string}` }) {
 Shares posted to the on-chain registry need no copy-paste. The recipient lists them, imports one (without activating it) and dismisses the registry entry; the issuer posts, watches the status and revokes:
 
 ```tsx
-import { useCofheIncomingShares, useCofheImportShared, useCofheRemoveShare } from '@cofhe/react/internal';
+import { useCofheIncomingShares } from '@cofhe/react';
+import { useCofheImportShared, useCofheRemoveShare } from '@cofhe/react/internal';
 
 function Inbox() {
   const inbox = useCofheIncomingShares(); // polls every 15 s; shares already imported are left out

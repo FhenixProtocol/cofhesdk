@@ -1,5 +1,5 @@
 import React from 'react';
-import { useCofheContext } from '@cofhe/react/internal';
+import { useCofheContext } from '@cofhe/react';
 
 // Example with Material UI icons
 export const CofheFloatingButtonExample: React.FC = () => {

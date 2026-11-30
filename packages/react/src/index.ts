@@ -27,3 +27,41 @@ export { type CofheWriteInvalidationTarget } from '@/hooks/useCofheWriteContract
 export { useCofheACPs, useCofheActiveACP, useCofheRemoveACP, useCofheSelectACP } from '@/hooks/index';
 export { useCofheCreateACP } from '@/hooks/acps/useCofheCreateACP';
 export { CofheACPScope, useCofheACPStatus, type CofheACPStatus } from '@/hooks/useCofheACPScope';
+
+// ---------------------------------------------------------------------------------------------
+// Under review: hooks with known usage outside this package that are not part of the minimal
+// set above. Each needs a decision: keep it in this entry, or move it back to
+// `@cofhe/react/internal`.
+// ---------------------------------------------------------------------------------------------
+
+// Tokens
+export {
+  useCofheTokenApprove,
+  useCofheTokenClaimable,
+  useCofheTokenClaims,
+  useCofheTokenClaimUnshielded,
+  useCofheTokenDecryptedBalance,
+  useCofheTokenPublicBalance,
+  useCofheTokens,
+  useCofheTokensClaimable,
+  useCofheTokenShield,
+  useCofheTokensWithExistingEncryptedBalances,
+  useCofheTokenTransactions,
+  useCofheTokenTransfer,
+  useCofheTokenUnshield,
+  useKnownCofheToken,
+  useTokenAllowance,
+  useTokensWithPublicBalances,
+} from '@/hooks/index';
+export { useCustomTokensStore } from './stores/customTokensStore';
+
+// Transactions and activity
+export { useCofheTransactions } from '@/hooks/index';
+export { useTransactionStore } from './stores/transactionStore';
+export { useCofheDecryptionActivity } from '@/hooks/useCofheDecryptionActivity';
+
+// Other
+export { useCofheStatuses, useCofheTaskManagerAddress } from '@/hooks/index';
+export { useCofheIncomingShares } from '@/hooks/acps/useOnChainSharing';
+export { useCofheReadContractAndDecrypt } from '@/hooks/useCofheReadContractAndDecrypt';
+export { useCofheContext, useInternalQueryClient } from './providers/index';

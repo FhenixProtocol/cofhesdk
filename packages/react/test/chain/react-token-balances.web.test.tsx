@@ -42,7 +42,8 @@ import {
   findMatchingInvalidationContext,
   useInvalidationContextStore,
 } from '@cofhe/react/internal';
-import { useCofheTokenPublicBalance, useTokenAllowance, type ConfidentialToken } from '@cofhe/react/internal';
+import { useCofheTokenPublicBalance, useTokenAllowance } from '@cofhe/react';
+import { type ConfidentialToken } from '@cofhe/react/internal';
 import { freshAccount } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');

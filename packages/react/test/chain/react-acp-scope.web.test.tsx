@@ -19,7 +19,7 @@ import { simpleTestAbi } from '@cofhe/test-setup';
 import { CofheACPScope, CofheProvider, createCofheConfig, useCofheACPs } from '@cofhe/react';
 import { type CofheACPInput } from '@cofhe/react/internal';
 import { useCofheACPScope } from '@cofhe/react/internal';
-import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
+import { useCofheReadContractAndDecrypt } from '@cofhe/react';
 import { freshAccount, deploySimpleTest } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');

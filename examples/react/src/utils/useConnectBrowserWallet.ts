@@ -1,4 +1,4 @@
-import { useCofheContext } from '@cofhe/react/internal';
+import { useCofheContext } from '@cofhe/react';
 import { useCallback } from 'react';
 import { useConnect, type Connector, type CreateConnectorFn } from 'wagmi';
 import { injectedProvider } from './wagmi';

@@ -1,5 +1,5 @@
 import { CofheProvider, createCofheConfig } from '@cofhe/react';
-import { useInternalQueryClient } from '@cofhe/react/internal';
+import { useInternalQueryClient } from '@cofhe/react';
 import { CofheFloatingButtonWithProvider } from '@cofhe/react/ui';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi';

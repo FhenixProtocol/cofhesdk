@@ -7,7 +7,7 @@ Use this when your app submits a transaction that should appear alongside built-
 ## Add a transaction from React
 
 ```tsx
-import { useCofheTransactions } from '@cofhe/react/internal';
+import { useCofheTransactions } from '@cofhe/react';
 
 function VerifyKycButton({
   account,

@@ -62,7 +62,7 @@ import {
   invalidateQueriesWithContext,
   useInvalidationContextStore,
 } from '@cofhe/react/internal';
-import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
+import { useCofheReadContractAndDecrypt } from '@cofhe/react';
 import { freshAccount, deploySimpleTest } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');

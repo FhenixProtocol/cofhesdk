@@ -10,31 +10,12 @@ export {
   getCofheTokenShieldCallArgs,
   getCofheTokenUnshieldCallArgs,
   useCofheAllACPs,
-  useCofheTaskManagerAddress,
-  useCofheStatuses,
-  useCofheTokenClaimable,
-  useCofheTokenClaims,
-  useCofheTokenApprove,
-  useCofheTokenClaimUnshielded,
-  useCofheTokenDecryptedBalance,
-  useCofheTokenPublicBalance,
   useCofheTokenLists,
   useCofheToken,
-  useKnownCofheToken,
-  useCofheTokens,
-  useCofheTokensClaimable,
-  useCofheTokenShield,
-  useCofheTokensWithExistingEncryptedBalances,
-  useCofheTokenTransactions,
-  useCofheTokenTransfer,
   useResolvedCofheToken,
-  useCofheTransactions,
   addCofheTransaction,
-  useCofheTokenUnshield,
   useCoingeckoContractMarketChartRange,
   useCoingeckoUsdPrice,
-  useTokenAllowance,
-  useTokensWithPublicBalances,
   useTransactionReceiptsByHash,
   type ClaimableAmountByTokenAddress,
   type CoingeckoMarketChartPoint,
@@ -53,10 +34,8 @@ export {
 } from '@/hooks/index';
 
 export { useCofheEncryptAndWriteContract } from '@/hooks/useCofheEncryptAndWriteContract';
-export { useCofheReadContractAndDecrypt } from '@/hooks/useCofheReadContractAndDecrypt';
 
 export {
-  useCofheIncomingShares,
   useCofheShareOnChain,
   useCofheImportShared,
   useCofheRemoveShare,
@@ -82,7 +61,6 @@ export {
 } from './utils/index';
 
 // Stores
-export { useCustomTokensStore } from './stores/customTokensStore';
 
 export {
   actionToString,
@@ -91,7 +69,6 @@ export {
   transactionMatchesToken,
   TransactionActionType,
   TransactionStatus,
-  useTransactionStore,
   type Transaction,
   type BuiltInTransactionActionType,
   type CustomTransactionActionType,
@@ -115,7 +92,6 @@ export type { ConfidentialToken } from './types/token';
 export { getConfidentialDecimals, getPublicDecimals, getPublicSymbol } from './types/token';
 export { scaleAmount, quantizeAmount } from './utils/format';
 
-export { useCofheDecryptionActivity } from '@/hooks/useCofheDecryptionActivity';
 export type {
   DecryptionActivityRow,
   DecryptionActivityResult,
@@ -126,10 +102,8 @@ export type {
   ACPState,
 } from '@/hooks/useCofheDecryptionActivity';
 
-export { useInternalQueryClient } from './providers/index';
-
 // Thin accessors and setup helpers
-export { useCofheContext } from './providers/index';
+
 export { createCofheClient } from '@cofhe/sdk/web';
 export { useCofheEnabled, useCofhePublicClient, useCofheWalletClient } from '@/hooks/index';
 export { useCofheAutoConnect } from '@/hooks/useCofheAutoConnect';
