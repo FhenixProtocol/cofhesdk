@@ -1,6 +1,7 @@
 import { type KeysTarget, type VerifyBatchResult, zkVerifyBatch, constructZkPoKMetadata } from './zkPackProveVerify.js';
 import {
   mainThreadProvingPath,
+  ProvingWorkerFailure,
   workerProvingPath,
   type MainThreadProving,
   type ProvingParams,
@@ -507,7 +508,10 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
       try {
         proof = await this.proveOn(workerPath, metadata, { inWorker: true });
       } catch (error) {
-        workerFailedError = error instanceof Error ? error.message : String(error);
+        // A rejected input would be rejected on the main thread too, after it had started TFHE
+        // and loaded the keys for nothing.
+        if (!(error instanceof ProvingWorkerFailure)) throw error;
+        workerFailedError = error.message;
       }
     }
 
