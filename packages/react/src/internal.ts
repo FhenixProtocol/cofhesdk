@@ -35,20 +35,8 @@ export {
   useCoingeckoUsdPrice,
   useTokenAllowance,
   useTokensWithPublicBalances,
-  useTransactionReceiptsByHash,
-  type ClaimableAmountByTokenAddress,
-  type CoingeckoMarketChartPoint,
   type Erc20Pair,
-  type UnshieldClaim,
   type UnshieldClaimsSummary,
-  type UnshieldClaimsSummaryByTokenAddress,
-  type UseCoingeckoContractMarketChartRangeInput,
-  type UseCoingeckoContractMarketChartRangeOptions,
-  type UseCoingeckoUsdPriceInput,
-  type UseCoingeckoUsdPriceOptions,
-  type UseCofheTokenTransactionsInput,
-  type UseCofheTokenTransactionsResult,
-  type UseTransactionReceiptsByHashInput,
   type AddCofheTransactionInput,
 } from '@/hooks/index';
 
@@ -64,8 +52,6 @@ export {
   getBlockExplorerAddressUrl,
   getBlockExplorerTokenUrl,
   getBlockExplorerTxUrl,
-  getBlockExplorerUrl,
-  isEthPair,
   isWrappedEthToken,
   truncateHash,
 } from './utils/index';
@@ -102,14 +88,13 @@ export { COFHE_STATUS_IDS, CofheStatusActionIntents } from './components/CofheFl
 export type { CofheStatus, CofheStatusActionIntent, CofheStatusId } from './components/CofheFloatingButton/types';
 export type { ConfidentialToken } from './types/token';
 export { getConfidentialDecimals, getPublicDecimals, getPublicSymbol } from './types/token';
-export { scaleAmount, quantizeAmount } from './utils/format';
+export { quantizeAmount } from './utils/format';
 
 export { useCofheDecryptionActivity } from '@/hooks/useCofheDecryptionActivity';
 export type {
   DecryptionActivityRow,
   DecryptionActivityResult,
   DecryptionActivityCategory,
-  UseCofheDecryptionActivityOptions,
   FetchStageState,
   DecryptStageState,
   ACPState,
@@ -122,26 +107,12 @@ export { useCofheContext } from './providers/index';
 export { createCofheClient } from '@cofhe/sdk/web';
 export { useCofheEnabled, useCofhePublicClient, useCofheWalletClient } from '@/hooks/index';
 export { useCofheAutoConnect } from '@/hooks/useCofheAutoConnect';
-export { useCofheACPScope, type CofheACPScopeValue } from '@/hooks/useCofheACPScope';
-export type {
-  CofheReactLogger,
-  CofheReactLoggerMethod,
-  CofheConfigWithReact as CofhesdkConfigWithReact,
-} from './config';
-export type { CofheClientConfig, CofheContextValue } from './types/index';
+export { useCofheACPScope } from '@/hooks/useCofheACPScope';
+export type { CofheContextValue } from './types/index';
 export type { CofheDecryptMeta, CofheQueryMeta } from './meta';
 
 // Type bridges for apps whose viem version differs from this package's
-export {
-  asCofhePublicClient,
-  tryAsCofhePublicClient,
-  asCofheWalletClient,
-  tryAsCofheWalletClient,
-} from './utils/viemClientBridge';
-export type {
-  PublicClientLike as CofhePublicClientLike,
-  WalletClientLike as CofheWalletClientLike,
-} from './utils/viemClientBridge';
+export { asCofhePublicClient, asCofheWalletClient } from './utils/viemClientBridge';
 
 // What the read and write hooks use to keep reads fresh after a write
 export { constructCofheReadContractQueryForInvalidation } from '@/hooks/useCofheReadContract';
@@ -150,16 +121,13 @@ export {
   withInvalidationContext,
   findMatchingInvalidationContext,
   type InvalidationContextQueryFilters,
-  type QueryFunctionWithInvalidationContext,
 } from './utils/invalidationContext';
 export {
   maybeWaitUntilRpcAware,
   maybeWaitUntilRpcAwareAndReadContract,
-  type WaitUntilRpcAwareAndReadContractOptions,
-  type ReadContractResult,
 } from './utils/waitUntilRpcAwareAndReadContract';
 export { resolveReceiptBlockHash } from './utils/resolveReceiptBlockHash';
-export { useInvalidationContextStore, type InvalidationContextEntry } from './stores/invalidationContextStore';
+export { useInvalidationContextStore } from './stores/invalidationContextStore';
 
 // Option and result types of the hooks in the main entry
 export type { CofheProviderProps } from './types/index';
@@ -168,9 +136,6 @@ export type { UseCofheReadContractResult, UseCofheReadContractQueryOptions } fro
 export type {
   CofheReadContractsContract,
   CofheReadContractsData,
-  CofheReadContractsEntry,
-  CofheReadContractsEntries,
-  CofheReadContractsEntryResult,
   UseCofheReadContractsResult,
   UseCofheReadContractsQueryOptions,
 } from '@/hooks/useCofheReadContracts';
