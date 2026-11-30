@@ -54,8 +54,8 @@ import {
   useCofheReadContract,
   useCofheReadContracts,
   useCofheWriteContract,
-  type CofheWriteInvalidates,
 } from '@cofhe/react';
+import { type CofheWriteInvalidates } from '@cofhe/react/internal';
 import {
   constructCofheReadContractQueryForInvalidation,
   findMatchingInvalidationContext,

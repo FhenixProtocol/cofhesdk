@@ -171,3 +171,22 @@ export {
 } from './utils/waitUntilRpcAwareAndReadContract';
 export { resolveReceiptBlockHash } from './utils/resolveReceiptBlockHash';
 export { useInvalidationContextStore, type InvalidationContextEntry } from './stores/invalidationContextStore';
+
+// Option and result types of the hooks in the main entry
+export type { CofheProviderProps } from './types/index';
+export type { CofheACPInput } from '@/hooks/useCofheACPScope';
+export type { UseCofheReadContractResult, UseCofheReadContractQueryOptions } from '@/hooks/useCofheReadContract';
+export type {
+  CofheReadContractsContract,
+  CofheReadContractsData,
+  CofheReadContractsEntry,
+  CofheReadContractsEntries,
+  CofheReadContractsEntryResult,
+  UseCofheReadContractsResult,
+  UseCofheReadContractsQueryOptions,
+} from '@/hooks/useCofheReadContracts';
+export type {
+  useCofheWriteContractOptions,
+  CofheWriteInvalidates,
+  CofheReadInvalidationDescriptor,
+} from '@/hooks/useCofheWriteContract';
