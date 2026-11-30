@@ -51,6 +51,19 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
     await chainConfig.teardown?.();
   });
 
+  // waitForTransactionReceipt also resolves for a transaction that reverted. Without this check
+  // a test goes on to read the value the transaction did not change, and fails further down on a
+  // wrong number that says nothing about the cause.
+  async function waitForSuccess(args: Parameters<TestContext['publicClient']['waitForTransactionReceipt']>[0]) {
+    const receipt = await ctx.publicClient.waitForTransactionReceipt(args);
+    if (receipt.status !== 'success') {
+      throw new Error(
+        `Transaction ${receipt.transactionHash} ${receipt.status} in block ${receipt.blockNumber}, gas used ${receipt.gasUsed}`
+      );
+    }
+    return receipt;
+  }
+
   // A read pinned to a block throws "block not found" on a node of a load-balanced RPC that has
   // not seen that block yet. Ask again until a node that has it answers, for up to 30 seconds.
   async function readAtBlock<T>(read: () => Promise<T>): Promise<T> {
@@ -193,7 +206,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });
-      const { blockNumber: txBlock } = await ctx.publicClient.waitForTransactionReceipt({
+      const { blockNumber: txBlock } = await waitForSuccess({
         hash: txHash,
         retryCount: 30,
         pollingInterval: 4_000,
@@ -232,7 +245,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });
-      const { blockNumber: txBlock } = await ctx.publicClient.waitForTransactionReceipt({
+      const { blockNumber: txBlock } = await waitForSuccess({
         hash: txHash,
         retryCount: 30,
         pollingInterval: 4_000,
@@ -273,7 +286,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });
-      const { blockNumber: addBlock } = await ctx.publicClient.waitForTransactionReceipt({
+      const { blockNumber: addBlock } = await waitForSuccess({
         hash: addTxHash,
         retryCount: 30,
         pollingInterval: 4_000,
@@ -311,7 +324,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });
-      const { blockNumber: secondAddBlock } = await ctx.publicClient.waitForTransactionReceipt({
+      const { blockNumber: secondAddBlock } = await waitForSuccess({
         hash: secondAddTxHash,
         retryCount: 30,
         pollingInterval: 4_000,
@@ -343,7 +356,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });
-      const { blockNumber: publishBlock } = await ctx.publicClient.waitForTransactionReceipt({
+      const { blockNumber: publishBlock } = await waitForSuccess({
         hash: publishTxHash,
         retryCount: 30,
         pollingInterval: 4_000,
@@ -445,7 +458,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });
-      const { blockNumber: addBlock } = await ctx.publicClient.waitForTransactionReceipt({
+      const { blockNumber: addBlock } = await waitForSuccess({
         hash: addTxHash,
         retryCount: 30,
         pollingInterval: 4_000,
@@ -509,7 +522,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
           chain: chainConfig.viemChain,
           account: ctx.bobAccount,
         });
-        const { blockNumber: addBlock } = await ctx.publicClient.waitForTransactionReceipt({
+        const { blockNumber: addBlock } = await waitForSuccess({
           hash: addTxHash,
           retryCount: 30,
           pollingInterval: 4_000,
@@ -556,7 +569,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       chain: chainConfig.viemChain,
       account: ctx.bobAccount,
     });
-    const { blockNumber: storeBlock } = await ctx.publicClient.waitForTransactionReceipt({
+    const { blockNumber: storeBlock } = await waitForSuccess({
       hash: storeTxHash,
       retryCount: 30,
       pollingInterval: 4_000,
@@ -595,7 +608,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       chain: chainConfig.viemChain,
       account: ctx.bobAccount,
     });
-    const { blockNumber: publishBlock } = await ctx.publicClient.waitForTransactionReceipt({
+    const { blockNumber: publishBlock } = await waitForSuccess({
       hash: publishTxHash,
       retryCount: 30,
       pollingInterval: 4_000,
@@ -626,7 +639,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       chain: chainConfig.viemChain,
       account: ctx.bobAccount,
     });
-    const { blockNumber } = await ctx.publicClient.waitForTransactionReceipt({
+    const { blockNumber } = await waitForSuccess({
       hash,
       confirmations: chainConfig.txConfirmationsRequired,
     });
@@ -714,7 +727,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       chain: chainConfig.viemChain,
       account: ctx.bobAccount,
     });
-    const { blockNumber } = await ctx.publicClient.waitForTransactionReceipt({
+    const { blockNumber } = await waitForSuccess({
       hash: txHash,
       confirmations: chainConfig.txConfirmationsRequired,
     });
@@ -743,7 +756,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
     });
     const { txHash: shareTx, shareId } = await ctx.cofheClient.acp.shareOnChain(sharingACP);
     expect(shareId).toMatch(/^0x[0-9a-f]{64}$/);
-    await ctx.publicClient.waitForTransactionReceipt({
+    await waitForSuccess({
       hash: shareTx,
       confirmations: chainConfig.txConfirmationsRequired,
     });
@@ -782,7 +795,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       const removeTx = await removeOnceShareIsSeen(() =>
         aliceIsFunded ? ctx.cofheClient.acp.dismissShare(shareId) : ctx.cofheClient.acp.cancelShare(shareId)
       );
-      await ctx.publicClient.waitForTransactionReceipt({
+      await waitForSuccess({
         hash: removeTx,
         confirmations: chainConfig.txConfirmationsRequired,
       });
@@ -832,7 +845,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       // Bob revokes the share. Every check on it now says so, with or without a handle.
       await ctx.cofheClient.connect(ctx.publicClient, ctx.bobWalletClient);
       const revokeTx = await acp.revokeACP(sharing);
-      await ctx.publicClient.waitForTransactionReceipt({
+      await waitForSuccess({
         hash: revokeTx,
         confirmations: chainConfig.txConfirmationsRequired,
       });
@@ -866,7 +879,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       chain: chainConfig.viemChain,
       account: ctx.bobAccount,
     });
-    const { blockNumber } = await ctx.publicClient.waitForTransactionReceipt({
+    const { blockNumber } = await waitForSuccess({
       hash: txHash,
       confirmations: chainConfig.txConfirmationsRequired,
     });
@@ -890,14 +903,18 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
     expect(acp.revokerContract).not.toBe('0x0000000000000000000000000000000000000000');
     expect(acp.revokerData).toBeGreaterThan(0); // creation timestamp
 
-    // 3. decrypt with it
-    const value = await ctx.cofheClient.decryptForView(ctHash, FheTypes.Uint32).execute();
+    // 3. decrypt with it. The handle is one receipt old, and the network can still be a block
+    // behind and answer acp_denied for it, so let the SDK keep asking for up to 10 seconds.
+    const value = await ctx.cofheClient
+      .decryptForView(ctHash, FheTypes.Uint32)
+      .setAccessDeniedRetryTimeout(10_000)
+      .execute();
     expect(value).toBe(BigInt(testValue));
     await expectEventually(false, () => ctx.cofheClient.acp.isACPRevoked(acp));
 
     // 4. revoke on-chain
     const revokeTx = await ctx.cofheClient.acp.revokeACP(acp);
-    await ctx.publicClient.waitForTransactionReceipt({
+    await waitForSuccess({
       hash: revokeTx,
       confirmations: chainConfig.txConfirmationsRequired,
     });

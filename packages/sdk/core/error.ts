@@ -5,8 +5,11 @@ export enum CofheErrorCode {
   InitViemFailed = 'INIT_VIEM_FAILED',
   InitEthersFailed = 'INIT_ETHERS_FAILED',
   NotConnected = 'NOT_CONNECTED',
+  /** @deprecated No longer thrown: the builders do not use the connected public client. */
   MissingPublicClient = 'MISSING_PUBLIC_CLIENT',
+  /** @deprecated No longer thrown: the builders do not use the connected wallet client. */
   MissingWalletClient = 'MISSING_WALLET_CLIENT',
+  MissingMocksRequestFn = 'MISSING_MOCKS_REQUEST_FN',
   MissingProviderParam = 'MISSING_PROVIDER_PARAM',
   EmptySecurityZonesParam = 'EMPTY_SECURITY_ZONES_PARAM',
   InvalidACPData = 'INVALID_ACP_DATA',
@@ -78,6 +81,11 @@ export type CofheErrorParams = {
   context?: Record<string, unknown>;
   /** Raw backend `error` string, when this error originated from a threshold-network response. */
   apiErrorCode?: string;
+  /**
+   * HTTP status of the failed response, when this error came from one (verifier or threshold network).
+   * Unset when no response arrived, e.g. the network was unreachable.
+   */
+  httpStatus?: number;
 };
 
 /**
@@ -97,8 +105,9 @@ export class CofheError extends Error {
   public readonly hint?: string;
   public readonly context?: Record<string, unknown>;
   public readonly apiErrorCode?: string;
+  public readonly httpStatus?: number;
 
-  constructor({ code, message, cause, hint, context, apiErrorCode }: CofheErrorParams) {
+  constructor({ code, message, cause, hint, context, apiErrorCode, httpStatus }: CofheErrorParams) {
     // If there's a cause, append its message to provide full context
     const fullMessage = cause ? `${message} | Caused by: ${cause.message}` : message;
 
@@ -109,6 +118,7 @@ export class CofheError extends Error {
     this.hint = hint;
     this.context = context;
     this.apiErrorCode = apiErrorCode;
+    this.httpStatus = httpStatus;
 
     // Maintains proper stack trace for where our error was thrown (only available on V8)
     if (Error.captureStackTrace) {
@@ -132,6 +142,7 @@ export class CofheError extends Error {
       hint: wrapperError?.hint,
       context: wrapperError?.context,
       apiErrorCode: wrapperError?.apiErrorCode,
+      httpStatus: wrapperError?.httpStatus,
       cause: cause,
     });
   }
@@ -147,6 +158,7 @@ export class CofheError extends Error {
       hint: this.hint,
       context: this.context,
       apiErrorCode: this.apiErrorCode,
+      httpStatus: this.httpStatus,
       cause: this.cause
         ? {
             name: this.cause.name,
@@ -162,7 +174,9 @@ export class CofheError extends Error {
    * Returns a human-readable string representation of the error
    */
   toString(): string {
-    const codeSuffix = this.apiErrorCode ? ` (api: ${this.apiErrorCode})` : '';
+    const apiSuffix = this.apiErrorCode ? ` (api: ${this.apiErrorCode})` : '';
+    const httpSuffix = this.httpStatus != null ? ` (http: ${this.httpStatus})` : '';
+    const codeSuffix = `${apiSuffix}${httpSuffix}`;
     const parts = [`${this.name} [${this.code}]${codeSuffix}: ${this.message}`];
 
     if (this.hint) {

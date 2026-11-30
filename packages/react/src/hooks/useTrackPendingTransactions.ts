@@ -41,7 +41,9 @@ function useTrackPendingTransactionsBase({
   const publicClient = useCofhePublicClient();
 
   const queries: QueriesOptions<TransactionReceipt[]> = accountsPendingTxs.map((tx) => ({
-    queryKey: ['tx-receipt', tx.chainId, tx.hash],
+    // A key of its own: the queryFn updates the store and invalidates balances, so no other read of the
+    // same receipt may be deduplicated with it.
+    queryKey: ['pending-tx-receipt', tx.chainId, tx.hash],
     queryFn: async ({ signal }) => {
       assert(publicClient, 'Public client is guaranteed by enabled condition');
       let receipt: TransactionReceipt;

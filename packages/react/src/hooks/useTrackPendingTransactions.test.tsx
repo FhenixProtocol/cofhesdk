@@ -1,4 +1,5 @@
 import { renderToString } from 'react-dom/server';
+import type { QueryKey } from '@tanstack/react-query';
 import type { TransactionReceipt } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +24,10 @@ const mocks = vi.hoisted(() => {
   });
 
   return {
-    queries: [] as Array<{ queryFn: (ctx: { signal: AbortSignal }) => Promise<unknown> }>,
+    queries: [] as Array<{
+      queryKey: QueryKey;
+      queryFn: (ctx: { signal: AbortSignal }) => Promise<unknown>;
+    }>,
     waitForTransactionReceipt: vi.fn(),
     resolveReceiptBlockHash: vi.fn(),
     invalidateQueries: vi.fn(),
