@@ -512,7 +512,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     /**
      * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
      */
-    decryptHandle: createDecryptForViewBuilder,
+    decryptHandle: decryptForView,
     decryptForTx,
     verifyDecryptResult,
     acp: clientACPs,
