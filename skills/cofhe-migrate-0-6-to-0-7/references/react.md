@@ -151,8 +151,8 @@ These landed alongside the rename and change runtime behaviour without any compi
   — configured token lists, imported tokens, the chain's default token — and returns `undefined`
   for anything else. Its options parameter is deprecated and unused. If you relied on the
   on-chain interface probe for unlisted addresses, no exported hook does that probe any more: add
-  the token to a configured token list, or let the user import it through the floating button. The
-  new `useKnownCofheToken({ chainId, address })` is the non-probing resolver.
+  the token to a configured token list. The new `useKnownCofheToken({ chainId, address })` is the
+  non-probing resolver.
 - **Only successful queries are persisted.** Previously an errored query could be dehydrated and
   restored in its failed state, which never refetched — leaving a permanent error across reloads.
   Errored entries are now dropped from the snapshot.
