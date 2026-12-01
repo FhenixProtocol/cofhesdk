@@ -17,8 +17,8 @@ compile error:
 | `useCofheCreatePermit` | `useCofheCreateACP` |
 | type `PermitState`     | `ACPState`          |
 
-`useCofheNavigateToCreatePermit` has no exported replacement. It only opened the floating
-button's create page; the renamed hook is now internal to the package.
+`useCofheNavigateToCreatePermit` has no replacement. It only opened the floating button's create
+page, and the renamed hook is not available as a public interface.
 
 ## Not importable — do not go hunting for these
 
