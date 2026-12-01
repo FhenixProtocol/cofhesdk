@@ -137,19 +137,20 @@ try {
 
 Use `isCofheError(error)` rather than `error instanceof CofheError`: it also recognises an error from a second copy of the SDK in the same bundle.
 
-| Code                               | Meaning                                                       | Fix                                                                                           |
-| ---------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `INVALID_CONFIG`                   | Unknown, renamed or malformed config key                      | See `message`; `context.issues` lists each key                                                |
-| `NOT_CONNECTED`                    | No connection yet                                             | `await client.connect(publicClient, walletClient)`                                            |
-| `WALLET_CLIENT_ACCOUNT_MISSING`    | Wallet client created without `account`                       | Pass `account` to `createWalletClient`                                                        |
-| `UNSUPPORTED_CHAIN`                | The chain is not in the config's `supportedChains`            | Add the chain from `@cofhe/sdk/chains` to the config                                          |
-| `CONSUMING_CONTRACT_UNINITIALIZED` | `encryptInputs` without a consuming contract                  | `.setConsumingContract(address)`                                                              |
-| `INVALID_ARGUMENT`                 | A value the SDK cannot use, e.g. `300n` for a `uint8`         | See `hint`                                                                                    |
-| `ACP_NOT_FOUND`                    | No ACP for this account and chain                             | `await client.acp.getOrCreateSelfACP()`                                                       |
-| `ACP_EXPIRED`                      | The ACP is past its expiration                                | `await client.acp.getOrCreateSelfACP()` creates a new one                                     |
-| `ACP_DENIED`                       | No grant lets the ACP decrypt this handle (also: revoked ACP) | Grant access in the contract; right after the granting tx, `.setAccessDeniedRetryTimeout(ms)` |
-| `NOT_PUBLICLY_ALLOWED`             | `.withoutACP()` on a handle that is not public                | Use `.withACP()`                                                                              |
-| `CT_NOT_FOUND`                     | The network has no ciphertext for the handle                  | Check the handle and the chain                                                                |
+| Code                                              | Meaning                                                       | Fix                                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `INVALID_CONFIG`                                  | Unknown, renamed or malformed config key                      | See `message`; `context.issues` lists each key                                                |
+| `NOT_CONNECTED`                                   | No connection yet                                             | `await client.connect(publicClient, walletClient)`                                            |
+| `ACCOUNT_UNINITIALIZED`, `CHAIN_ID_UNINITIALIZED` | Encrypt or decrypt ran before `connect` finished              | `await client.connect(publicClient, walletClient)` first                                      |
+| `WALLET_CLIENT_ACCOUNT_MISSING`                   | Wallet client created without `account`                       | Pass `account` to `createWalletClient`                                                        |
+| `UNSUPPORTED_CHAIN`                               | The chain is not in the config's `supportedChains`            | Add the chain from `@cofhe/sdk/chains` to the config                                          |
+| `CONSUMING_CONTRACT_UNINITIALIZED`                | `encryptInputs` without a consuming contract                  | `.setConsumingContract(address)`                                                              |
+| `INVALID_ARGUMENT`                                | A value the SDK cannot use, e.g. `300n` for a `uint8`         | See `hint`                                                                                    |
+| `ACP_NOT_FOUND`                                   | No ACP for this account and chain                             | `await client.acp.getOrCreateSelfACP()`                                                       |
+| `ACP_EXPIRED`                                     | The ACP is past its expiration                                | `await client.acp.getOrCreateSelfACP()` creates a new one                                     |
+| `ACP_DENIED`                                      | No grant lets the ACP decrypt this handle (also: revoked ACP) | Grant access in the contract; right after the granting tx, `.setAccessDeniedRetryTimeout(ms)` |
+| `NOT_PUBLICLY_ALLOWED`                            | `.withoutACP()` on a handle that is not public                | Use `.withACP()`                                                                              |
+| `CT_NOT_FOUND`                                    | The network has no ciphertext for the handle                  | Check the handle and the chain                                                                |
 
 Every code has a section with its causes and fixes in [`skills/cofhe-errors/SKILL.md`](./skills/cofhe-errors/SKILL.md). The file ships in the package, and each error names its section: `error.repairGuide` is `node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#acp_not_found`. It is also an agent skill: copy or link the `cofhe-errors` folder into your agent's skills directory to have it loaded when a `CofheError` appears.
 

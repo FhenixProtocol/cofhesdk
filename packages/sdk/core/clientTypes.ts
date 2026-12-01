@@ -69,8 +69,9 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    * await walletClient.writeContract({ address, abi, functionName: 'deposit', args: [amount, flag, signature] });
    * ```
    *
-   * @throws {CofheError} `NOT_CONNECTED` before `connect`, `INVALID_ARGUMENT` for a value that does
-   * not fit its type, `ZK_VERIFY_FAILED` when the verifier rejects the proof. `error.hint` names the fix.
+   * @throws {CofheError} `ACCOUNT_UNINITIALIZED` or `CHAIN_ID_UNINITIALIZED` before `connect`,
+   * `INVALID_ARGUMENT` for a value that does not fit its type, `ZK_VERIFY_FAILED` when the verifier
+   * rejects the proof. `error.hint` names the fix.
    */
   encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
   /**
