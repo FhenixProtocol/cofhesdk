@@ -6,7 +6,6 @@
 // Hooks
 export {
   ETH_ADDRESS_LOWERCASE,
-  getCofheTokenClaimUnshieldedCallArgs,
   getCofheTokenShieldCallArgs,
   getCofheTokenUnshieldCallArgs,
   useCofheAllACPs,
@@ -27,12 +26,9 @@ export {
   useCofheTokensWithExistingEncryptedBalances,
   useCofheTokenTransactions,
   useCofheTokenTransfer,
-  useResolvedCofheToken,
   useCofheTransactions,
   addCofheTransaction,
   useCofheTokenUnshield,
-  useCoingeckoContractMarketChartRange,
-  useCoingeckoUsdPrice,
   useTokenAllowance,
   useTokensWithPublicBalances,
   type Erc20Pair,
@@ -46,15 +42,7 @@ export { useCofheReadContractAndDecrypt } from '@/hooks/useCofheReadContractAndD
 export { type CofheShareLabel, type UseCofheShareLabelsResult } from '@/hooks/acps/useCofheShareLabels';
 
 // Utils
-export {
-  FheTypesList,
-  formatRelativeTime,
-  getBlockExplorerAddressUrl,
-  getBlockExplorerTokenUrl,
-  getBlockExplorerTxUrl,
-  isWrappedEthToken,
-  truncateHash,
-} from './utils/index';
+export { formatRelativeTime, getBlockExplorerTxUrl, isWrappedEthToken, truncateHash } from './utils/index';
 
 // Stores
 export { useCustomTokensStore } from './stores/customTokensStore';
@@ -80,15 +68,12 @@ export {
 // Types
 export type { TransactionRenderer, TransactionRendererProps, TransactionRenderers } from './types/index';
 
-export { useCofheNavigateToCreateACP } from '@/hooks/acps/useCofheNavigateToCreateACP';
-
 export { CofheFloatingButtonProvider, sortCofheStatuses } from './components/index';
 export { COFHE_STATUS_IDS, CofheStatusActionIntents } from './components/CofheFloatingButton/types';
 
 export type { CofheStatus, CofheStatusActionIntent, CofheStatusId } from './components/CofheFloatingButton/types';
 export type { ConfidentialToken } from './types/token';
-export { getConfidentialDecimals, getPublicDecimals, getPublicSymbol } from './types/token';
-export { quantizeAmount } from './utils/format';
+export { getConfidentialDecimals, getPublicDecimals } from './types/token';
 
 export { useCofheDecryptionActivity } from '@/hooks/useCofheDecryptionActivity';
 export type {
