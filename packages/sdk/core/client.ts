@@ -18,7 +18,8 @@ import type {
   CofheClientACPs,
   CofheClientACPsClients,
 } from './clientTypes.js';
-import type { EncryptableItem, FheTypes } from './types.js';
+import { FheTypeValueUtype, FheTypeValues } from './types.js';
+import type { EncryptableItem, FheTypes, FheTypeValue, FheTypeValueUtypeMap } from './types.js';
 import type { CofheConfig } from './config.js';
 import { type MocksRequestFn } from './mockClients.js';
 
@@ -90,7 +91,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
         code: CofheErrorCode.NotConnected,
         message: 'Client must be connected, account and chainId must be initialized',
         hint: 'Ensure client.connect() has been called and awaited.',
-        context: { connected, account, chainId, publicClient, walletClient },
+        context: { connected, account, chainId, hasPublicClient: !!publicClient, hasWalletClient: !!walletClient },
       });
     }
     return { account, chainId, publicClient, walletClient };
@@ -184,7 +185,33 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     });
   }
 
-  function decryptForView<U extends FheTypes>(ctHash: bigint | string, utype: U): DecryptForViewBuilder<U> {
+  /** `'uint64'` -> `FheTypes.Uint64`; an `FheTypes` member passes through. */
+  function resolveUtype(utype: FheTypes | FheTypeValue): FheTypes {
+    if (typeof utype !== 'string') return utype;
+    if (!Object.hasOwn(FheTypeValueUtype, utype)) {
+      throw new CofheError({
+        code: CofheErrorCode.InvalidArgument,
+        message: `Unknown FHE type name <${utype}>`,
+        hint: `Use one of: ${FheTypeValues.join(', ')} (or the matching FheTypes member).`,
+        context: { utype },
+      });
+    }
+    return FheTypeValueUtype[utype];
+  }
+
+  function decryptForView<V extends FheTypeValue>(
+    ctHash: bigint | string,
+    utype: V
+  ): DecryptForViewBuilder<FheTypeValueUtypeMap<V>>;
+  function decryptForView<U extends FheTypes>(ctHash: bigint | string, utype: U): DecryptForViewBuilder<U>;
+  function decryptForView(ctHash: bigint | string, utype: FheTypes | FheTypeValue) {
+    return createDecryptForViewBuilder(ctHash, resolveUtype(utype));
+  }
+
+  function createDecryptForViewBuilder<U extends FheTypes>(
+    ctHash: bigint | string,
+    utype: U
+  ): DecryptForViewBuilder<U> {
     const state = connectStore.getState();
 
     return new DecryptForViewBuilder({

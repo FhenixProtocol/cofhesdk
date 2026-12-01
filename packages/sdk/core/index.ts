@@ -115,7 +115,7 @@ export {
 } from './consts.js';
 
 // Task Manager resolution (CoFHEAddressBook)
-export { getTaskManagerAddress } from './taskManager.js';
+export { getTaskManagerAddress, isCofheEnabled } from './taskManager.js';
 
 // Decrypt result verification
 export { verifyDecryptResult } from './decrypt/verifyDecryptResult.js';
