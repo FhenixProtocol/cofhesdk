@@ -88,9 +88,6 @@ export abstract class BaseBuilder {
       code: CofheErrorCode.MissingMocksRequestFn,
       message: 'Mocks request function is not set',
       hint: 'Ensure client.connect() has been called and awaited before using the mocks chain.',
-      context: {
-        _mocksRequestFn: this._mocksRequestFn,
-      },
     });
   }
 }
