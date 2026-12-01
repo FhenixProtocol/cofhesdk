@@ -1,6 +1,4 @@
-import { createPublicClient, createWalletClient, custom } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createCofheClient, createCofheConfig } from '../../node';
 import { CofheErrorCode } from '../error';
 import { DecryptForViewBuilder } from '../decrypt/decryptForViewBuilder';
@@ -8,15 +6,6 @@ import { FheTypes } from '../types';
 
 describe('decryptForView type names', () => {
   const client = createCofheClient(createCofheConfig({ supportedChains: [] }));
-  // Answers only what `connect` asks: the chain id (31337).
-  const transport = custom({ request: async ({ method }) => (method === 'eth_chainId' ? '0x7a69' : null) });
-
-  beforeAll(async () => {
-    await client.connect(
-      createPublicClient({ transport }),
-      createWalletClient({ account: privateKeyToAccount(`0x${'11'.repeat(32)}`), transport })
-    );
-  });
 
   it.each([
     ['bool', FheTypes.Bool],
