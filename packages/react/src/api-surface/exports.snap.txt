@@ -12,6 +12,7 @@ value useCofheClient
 value useCofheConnection
 value useCofheCreateACP
 value useCofheDecrypt
+value useCofheEnabled
 value useCofheEncrypt
 value useCofheImportShared
 value useCofheIncomingShares
@@ -24,6 +25,7 @@ value useCofheSelectACP
 value useCofheShareLabels
 value useCofheShareOnChain
 value useCofheSimulateWriteContract
+value useCofheTaskManagerAddress
 value useCofheWriteContract
 
 ## @cofhe/react/internal (src/internal.ts)
@@ -96,7 +98,6 @@ value useCofheAllACPs
 value useCofheAutoConnect
 value useCofheContext
 value useCofheDecryptionActivity
-value useCofheEnabled
 value useCofheEncryptAndWriteContract
 value useCofhePublicClient
 value useCofheReadContractAndDecrypt
@@ -106,7 +107,6 @@ type  UseCofheReadContractsQueryOptions
 type  UseCofheReadContractsResult
 type  UseCofheShareLabelsResult
 value useCofheStatuses
-value useCofheTaskManagerAddress
 value useCofheToken
 value useCofheTokenApprove
 value useCofheTokenClaimable

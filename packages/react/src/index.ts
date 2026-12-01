@@ -37,3 +37,6 @@ export {
   useCofheRemoveShare,
 } from '@/hooks/acps/useOnChainSharing';
 export { useCofheShareLabels } from '@/hooks/acps/useCofheShareLabels';
+
+// Thin wrappers over `@cofhe/sdk`: `isCofheEnabled` and `getTaskManagerAddress`
+export { useCofheEnabled, useCofheTaskManagerAddress } from '@/hooks/index';
