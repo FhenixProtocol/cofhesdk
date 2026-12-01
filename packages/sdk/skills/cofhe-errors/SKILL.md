@@ -138,7 +138,7 @@ A value the SDK cannot use. The message and `hint` say which; the usual cases:
 - **`Value out of range`**: the value does not fit the type, e.g. `Encryptable.uint8(300n)`. Use a wider type, and make the Solidity parameter match (`externalEuint16`).
 - **`Unable to convert to bigint`**: an empty string, a decimal such as `"1.5"`, or a non-numeric string. Uints take a `bigint` or an integer string; scale decimals first (`parseUnits`).
 - **`Bool encryptable data must be boolean`** / **`Uint encryptable data must be string or bigint`**: the value type does not match the `Encryptable` type.
-- **`Unsupported encryptable type`**: supported names are `bool`, `uint8`, `uint16`, `uint32`, `uint64`, `uint128`, `address`.
+- **`Unknown FHE type name`** / **`Unsupported encryptable type`**: supported names are `bool`, `uint8`, `uint16`, `uint32`, `uint64`, `uint128`, `address`.
 - **`missing acp selection`**: say who may decrypt before `.execute()`: `.withoutACP()` for a publicly decryptable handle, `.withACP()` for the active ACP, `.withACP(acp)` for a specific one.
 - **`can only be selected once`** / **`cannot call … after …`**: a `decryptForTx` builder had its ACP mode chosen twice. Start a new `client.decryptForTx(...)`.
 - **`setAccessDeniedRetryTimeout(timeoutMs) expects …`**: pass milliseconds, 0 or more.
@@ -269,7 +269,7 @@ The ACP was signed for one chain and the decrypt targets another. `context` has 
 
 ### INVALID_UTYPE
 
-`decryptForView` was given a type it cannot decrypt to. Pass `FheTypes.Bool`, `Uint8`, `Uint16`, `Uint32`, `Uint64`, `Uint128` or `Uint160` (an address), the one matching the Solidity type of the handle. The other `FheTypes` members are not supported.
+`decryptForView` was given a type it cannot decrypt to. Pass `'bool'`, `'uint8'`, `'uint16'`, `'uint32'`, `'uint64'`, `'uint128'` or `'address'` (or the matching `FheTypes` member), the one matching the Solidity type of the handle. The other `FheTypes` members are not supported.
 
 ### UNSUPPORTED_TYPE
 

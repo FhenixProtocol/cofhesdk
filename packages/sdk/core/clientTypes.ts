@@ -8,7 +8,7 @@ import { type ProvingParams } from './encrypt/provingPaths.js';
 import { type ZkBuilderAndCrsGenerator, type ProvingWorker } from './encrypt/zkPackProveVerify.js';
 import { type FheKeyDeserializer } from './fetchKeys.js';
 import { acps, type ImportSharedOptions, type ShareOnChainOptions } from './acps.js';
-import type { EncryptableItem, FheTypes, TfheInitializer } from './types.js';
+import type { EncryptableItem, FheTypes, FheTypeValue, FheTypeValueUtypeMap, TfheInitializer } from './types.js';
 import type { WalletClientWithAccount } from './utils.js';
 import type { ACPUtils } from 'acps/acp.js';
 import type {
@@ -52,15 +52,86 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    */
   disconnect(): void;
   /**
-   * Types docstring
+   * Encrypts values so a contract can take them as `externalEuint*` / `externalEbool` /
+   * `externalEaddress` arguments. Returns a builder; `.execute()` resolves to one hash per input, in
+   * input order, followed by the single signature that covers the whole batch.
+   *
+   * `.execute()` is only available after `.setConsumingContract(address)`: the contract that will
+   * call `FHE.asEuint*` with the result. The signature is bound to it: the hashes are rejected by
+   * any other contract.
+   *
+   * @example
+   * ```ts
+   * const [amount, flag, signature] = await client
+   *   .encryptInputs([Encryptable.uint64(100n), Encryptable.bool(true)])
+   *   .setConsumingContract('0xContract…')
+   *   .execute();
+   * await walletClient.writeContract({ address, abi, functionName: 'deposit', args: [amount, flag, signature] });
+   * ```
+   *
+   * @throws {CofheError} `ACCOUNT_UNINITIALIZED` or `CHAIN_ID_UNINITIALIZED` before `connect`,
+   * `INVALID_ARGUMENT` for a value that does not fit its type, `ZK_VERIFY_FAILED` when the verifier
+   * rejects the proof. `error.hint` names the fix.
    */
   encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
   /**
    * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
    */
   decryptHandle<U extends FheTypes>(ctHash: bigint | string, utype: U): DecryptForViewBuilder<U>;
+  /**
+   * Decrypts an encrypted value for display. The plaintext comes back to this client only;
+   * nothing is published on chain. Returns a builder; `.execute()` resolves to a `boolean` for
+   * `bool`, a checksummed address `string` for `address`, and a `bigint` for the uint types.
+   *
+   * Needs an ACP that covers the handle. By default the active ACP of the connected account is
+   * used; create one with `client.acp.getOrCreateSelfACP()`.
+   *
+   * @param ctHash - The handle of the encrypted value, as read from the contract (`euint64` etc.).
+   * @param utype - The FHE type of the handle: `'uint64'` or `FheTypes.Uint64`. It must match the
+   * Solidity type the contract stores.
+   *
+   * @example
+   * ```ts
+   * await client.acp.getOrCreateSelfACP();
+   * const handle = await publicClient.readContract({ address, abi, functionName: 'balanceOf', args: [account] });
+   * const balance = await client.decryptForView(handle, 'uint64').execute(); // bigint
+   * ```
+   *
+   * @throws {CofheError} `ACP_NOT_FOUND` without an ACP, `ACP_DENIED` when the ACP does not cover
+   * the handle, `CT_NOT_FOUND` for an unknown handle. `error.hint` names the fix.
+   */
+  decryptForView<V extends FheTypeValue>(
+    ctHash: bigint | string,
+    utype: V
+  ): DecryptForViewBuilder<FheTypeValueUtypeMap<V>>;
   decryptForView<U extends FheTypes>(ctHash: bigint | string, utype: U): DecryptForViewBuilder<U>;
+  /**
+   * Decrypts an encrypted value together with a Threshold Network signature, so a contract can
+   * verify the plaintext when you publish it in a transaction (`FHE.publishDecryptResult`).
+   *
+   * Returns a builder. `.execute()` is only available after choosing who is allowed to decrypt:
+   * - `.withoutACP()`: the handle is publicly decryptable (`FHE.allowPublic` / global allowance).
+   * - `.withACP()`: use the active ACP of the connected account.
+   * - `.withACP(acp)`: an `ACP`, or the hash of a stored one.
+   *
+   * @example
+   * ```ts
+   * const { decryptedValue, signature } = await client.decryptForTx(handle).withoutACP().execute();
+   * await walletClient.writeContract({ address, abi, functionName: 'reveal', args: [handle, decryptedValue, signature] });
+   * ```
+   *
+   * @throws {CofheError} `NOT_PUBLICLY_ALLOWED` for `.withoutACP()` on a handle that is not public,
+   * `ACP_NOT_FOUND` / `ACP_DENIED` for an ACP that is missing or does not cover the handle.
+   */
   decryptForTx(ctHash: bigint | string): DecryptForTxBuilderUnset;
+  /**
+   * Checks a `decryptForTx` result against the chain, the way a contract would. Resolves to
+   * `false` for a signature the `TaskManager` would reject.
+   *
+   * @param handle - The handle that was decrypted (`DecryptForTxResult.ctHash`).
+   * @param cleartext - `DecryptForTxResult.decryptedValue`.
+   * @param signature - `DecryptForTxResult.signature`.
+   */
   verifyDecryptResult(handle: bigint | string, cleartext: bigint, signature: Hex): Promise<boolean>;
   /** ACP (Access Control Permission) management — create, share, revoke, select. */
   acp: CofheClientACPs;
