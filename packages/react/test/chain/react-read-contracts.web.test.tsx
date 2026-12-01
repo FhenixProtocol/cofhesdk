@@ -51,16 +51,18 @@ import { simpleTestAbi } from '@cofhe/test-setup';
 import {
   CofheProvider,
   createCofheConfig,
+  useCofheReadContract,
+  useCofheReadContracts,
+  useCofheWriteContract,
+} from '@cofhe/react';
+import { type CofheWriteInvalidates } from '@cofhe/react/internal';
+import {
   constructCofheReadContractQueryForInvalidation,
   findMatchingInvalidationContext,
   invalidateQueriesWithContext,
-  useCofheReadContract,
-  useCofheReadContractAndDecrypt,
-  useCofheReadContracts,
-  useCofheWriteContract,
   useInvalidationContextStore,
-  type CofheWriteInvalidates,
-} from '@cofhe/react';
+} from '@cofhe/react/internal';
+import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
 import { freshAccount, deploySimpleTest } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');

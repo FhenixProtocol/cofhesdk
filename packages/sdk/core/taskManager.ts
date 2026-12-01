@@ -8,6 +8,8 @@ const ADDRESS_BOOK_ABI = parseAbi([
   'error TaskManagerNotSet(uint256 id)',
 ]);
 
+const TASK_MANAGER_ABI = parseAbi(['function isEnabled() view returns (bool)']);
+
 const taskManagerAddressCache = new Map<number, Promise<Address>>();
 
 /** Test hook: forget resolved addresses (e.g. between redeployments on one chainId). */
@@ -45,4 +47,18 @@ export const getTaskManagerAddress = async (publicClient: PublicClient, chainId?
 
   taskManagerAddressCache.set(id, pending);
   return pending;
+};
+
+/**
+ * Whether CoFHE is enabled on the chain: `TaskManager.isEnabled()`.
+ *
+ * While it is `false`, a transaction that performs an FHE operation or publishes a decrypt
+ * result reverts with `CofheIsUnavailable()`.
+ *
+ * The flag can change at any time, so the answer is not cached; only the Task Manager
+ * address is (see {@link getTaskManagerAddress}).
+ */
+export const isCofheEnabled = async (publicClient: PublicClient, chainId?: number): Promise<boolean> => {
+  const address = await getTaskManagerAddress(publicClient, chainId);
+  return publicClient.readContract({ address, abi: TASK_MANAGER_ABI, functionName: 'isEnabled' });
 };
