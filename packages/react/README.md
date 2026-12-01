@@ -45,7 +45,7 @@ function App() {
 }
 ```
 
-`@cofhe/react` exports the supported API: the provider, the config, the client and connection hooks, and the hooks for encrypting, decrypting, reading and writing contracts, and managing and sharing ACPs.
+`@cofhe/react` exports the supported API: the provider, the config, the client and connection hooks, and the hooks for encrypting, decrypting, reading and writing contracts, and managing and sharing ACPs. It also exports two thin wrappers over SDK functions: `useCofheEnabled` (`isCofheEnabled`) and `useCofheTaskManagerAddress` (`getTaskManagerAddress`).
 
 Everything else (tokens, transactions, prices, and lower-level helpers) is in `@cofhe/react/internal`. They are what the package's own UI is built on, and are not a supported API: they may change or be removed in any release.
 
