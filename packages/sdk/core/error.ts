@@ -143,7 +143,7 @@ export class CofheError extends Error {
     const repairGuide = repairGuideFor(code);
     const fullMessage = [
       message,
-      cause && `Caused by: ${cause.message}`,
+      cause && `Caused by: ${isCofheError(cause) ? cause.shortMessage : cause.message}`,
       hint && `Hint: ${hint}`,
       `Guide: ${repairGuide}`,
     ]
@@ -239,7 +239,9 @@ export class CofheError extends Error {
     }
 
     if (this.cause) {
-      parts.push(`\nCaused by: ${this.cause.name}: ${this.cause.message}`);
+      parts.push(
+        `\nCaused by: ${this.cause.name}: ${isCofheError(this.cause) ? this.cause.shortMessage : this.cause.message}`
+      );
       if (this.cause.stack) {
         parts.push(this.cause.stack);
       }

@@ -111,13 +111,9 @@ A builder has no account. Connect first, or name one with `.setAccount(address)`
 
 A builder has no chain id. Connect first, or name one with `.setChainId(id)`.
 
-### MISSING_PUBLIC_CLIENT
+### MISSING_MOCKS_REQUEST_FN
 
-A builder needed the public client and there is none. Call `await client.connect(publicClient, walletClient)` before creating the builder.
-
-### MISSING_WALLET_CLIENT
-
-A builder needed the wallet client and there is none. Call `await client.connect(publicClient, walletClient)` before creating the builder.
+The builder targets the local mocks chain (31337) but was created before the client connected, so it has no node to call. Create the builder after `await client.connect(publicClient, walletClient)`.
 
 ## Encrypting inputs
 
@@ -193,7 +189,7 @@ The stored FHE keys could not be read (IndexedDB in the browser, the filesystem 
 
 ### MISSING_ZK_BUILDER_AND_CRS_GENERATOR
 
-The client lacks its platform parts because it was created with `createCofheClientBase`. Create it with `createCofheClient` from `@cofhe/sdk/node` or `@cofhe/sdk/web`.
+The client lacks its platform parts. `createCofheClient` from `@cofhe/sdk/node` or `@cofhe/sdk/web` always supplies them, so this is an internal error: report it.
 
 ### MISSING_TFHE_PUBLIC_KEY_DESERIALIZER
 
@@ -372,6 +368,14 @@ Not thrown by this version.
 Not thrown by this version.
 
 ### INIT_ETHERS_FAILED
+
+Not thrown by this version.
+
+### MISSING_PUBLIC_CLIENT
+
+Not thrown by this version.
+
+### MISSING_WALLET_CLIENT
 
 Not thrown by this version.
 
