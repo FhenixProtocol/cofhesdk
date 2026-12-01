@@ -1,4 +1,4 @@
-import { useCofheWalletClient } from '@cofhe/react';
+import { useCofheWalletClient } from '@cofhe/react/internal';
 import { useWalletClient } from 'wagmi';
 
 export function useIsUsingBrowserWallet() {

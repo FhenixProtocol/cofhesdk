@@ -30,6 +30,22 @@ describe('CofheError message', () => {
     expect(error.shortMessage).toBe('Boom');
   });
 
+  it('a CofheError cause contributes its shortMessage, so its hint and guide are not repeated', () => {
+    const cause = new CofheError({
+      code: CofheErrorCode.ZkVerifyFailed,
+      message: 'HTTP error',
+      hint: 'Inner hint.',
+    });
+    const error = new CofheError({ code: CofheErrorCode.ZkVerifyFailed, message: 'Verification failed', cause });
+
+    expect(error.message).toBe(`Verification failed | Caused by: HTTP error | Guide: ${error.repairGuide}`);
+    const causedBy = error
+      .toString()
+      .split('\n')
+      .find((line) => line.startsWith('Caused by:'));
+    expect(causedBy).toBe('Caused by: CofheError: HTTP error');
+  });
+
   it('toString prints the hint on its own line, not inside the headline', () => {
     const [headline, hintLine] = notFound().toString().split('\n');
 

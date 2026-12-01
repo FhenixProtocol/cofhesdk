@@ -1,28 +1,24 @@
+import { type KeysTarget, type VerifyBatchResult, zkVerifyBatch, constructZkPoKMetadata } from './zkPackProveVerify.js';
 import {
-  type ZkBuilderAndCrsGenerator,
-  type ZkProveWorkerFunction,
-  type VerifyBatchResult,
-  zkPack,
-  assertZkPackable,
-  zkProve,
-  zkProveWithWorker,
-  zkVerifyBatch,
-  constructZkPoKMetadata,
-} from './zkPackProveVerify.js';
+  mainThreadProvingPath,
+  workerProvingPath,
+  type MainThreadProving,
+  type ProvingParams,
+  type ProvingPath,
+  type WorkerProving,
+} from './provingPaths.js';
 import { CofheError, CofheErrorCode } from '../error.js';
 import {
   type EncryptStepCallbackFunction,
   EncryptStep,
   type EncryptableItem,
-  type TfheInitializer,
   type EncryptStepCallbackContext,
   type HashPlusProofResult,
 } from '../types.js';
 import { cofheMocksCheckEncryptableBits, cofheMocksZkVerifySign } from './cofheMocksZkVerifySign.js';
 import { hardhat } from 'viem/chains';
-import { fetchKeys, type FheKeyDeserializer } from '../fetchKeys.js';
-import { getZkVerifierUrlOrThrow } from '../config.js';
-import { type WalletClient, isAddress } from 'viem';
+import { getCoFheUrlOrThrow, getZkVerifierUrlOrThrow } from '../config.js';
+import { isAddress } from 'viem';
 import { sleep } from '../utils.js';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { type KeysStorage } from '../keyStore.js';
@@ -31,15 +27,9 @@ type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams
   inputs: [...T];
   securityZone?: number;
 
-  zkvWalletClient?: WalletClient | undefined;
+  proving: ProvingParams;
 
-  tfhePublicKeyDeserializer: FheKeyDeserializer | undefined;
-  compactPkeCrsDeserializer: FheKeyDeserializer | undefined;
-  zkBuilderAndCrsGenerator: ZkBuilderAndCrsGenerator | undefined;
-  initTfhe: TfheInitializer | undefined;
-  zkProveWorkerFn: ZkProveWorkerFunction | undefined;
-  beforeMainThreadProve?: (() => Promise<void>) | undefined;
-
+  /** Where the calling thread keeps the keys. The worker has a store of its own. */
   keysStorage: KeysStorage | undefined;
 };
 
@@ -48,6 +38,10 @@ type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams
  * account, securityZone, and chainId can be overridden in the builder.
  * config, tfhePublicKeyDeserializer, compactPkeCrsDeserializer, and zkBuilderAndCrsGenerator are required to be set in the builder.
  */
+
+/** What every step event of one run of a proving path carries (see `EncryptStepCallbackContext`). */
+type ProvingRunContext = Required<Pick<EncryptStepCallbackContext, 'inWorker'>> &
+  Pick<EncryptStepCallbackContext, 'workerFailedError'>;
 
 /**
  * The builder as returned by `client.encryptInputs(...)`, before a consuming contract has been set.
@@ -58,13 +52,6 @@ type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams
  */
 export type EncryptInputsBuilderUnset<T extends EncryptableItem[]> = Omit<EncryptInputsBuilder<T>, 'execute'>;
 
-/** The name and message of the innermost `cause` of an error, for a serialisable error context. */
-function describeRootCause(error: unknown): { name: string; message: string } | undefined {
-  let current: unknown = error;
-  while (current instanceof Error && current.cause instanceof Error) current = current.cause;
-  return current instanceof Error ? { name: current.name, message: current.message } : undefined;
-}
-
 export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuilder {
   private securityZone: number;
   private securityZoneSet: boolean;
@@ -72,14 +59,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   private stepCallback?: EncryptStepCallbackFunction;
   private inputItems: [...T];
 
-  private zkvWalletClient: WalletClient | undefined;
-
-  private tfhePublicKeyDeserializer: FheKeyDeserializer;
-  private compactPkeCrsDeserializer: FheKeyDeserializer;
-  private zkBuilderAndCrsGenerator: ZkBuilderAndCrsGenerator;
-  private initTfhe: TfheInitializer | undefined;
-  private zkProveWorkerFn: ZkProveWorkerFunction | undefined;
-  private beforeMainThreadProve: (() => Promise<void>) | undefined;
+  private mainThread: MainThreadProving;
+  private worker: WorkerProving | undefined;
 
   private keysStorage: KeysStorage | undefined;
 
@@ -97,66 +78,51 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   constructor(params: EncryptInputsBuilderParams<T>) {
     super({
       config: params.config,
-      publicClient: params.publicClient,
-      walletClient: params.walletClient,
       chainId: params.chainId,
       account: params.account,
-      requireConnected: params.requireConnected,
+      _mocksRequestFn: params._mocksRequestFn,
     });
 
     this.inputItems = params.inputs;
     this.securityZone = params.securityZone ?? 0;
     this.securityZoneSet = params.securityZone != null;
 
-    this.zkvWalletClient = params.zkvWalletClient;
+    const { mainThread, worker } = params.proving;
 
-    // Check that tfhePublicKeyDeserializer is provided
-    if (!params.tfhePublicKeyDeserializer) {
+    // The types require these; the checks are for callers that are not type-checked.
+    if (!mainThread.tfhePublicKeyDeserializer) {
       throw new CofheError({
         code: CofheErrorCode.MissingTfhePublicKeyDeserializer,
         message: 'EncryptInputsBuilder tfhePublicKeyDeserializer is undefined',
         hint: 'Ensure client has been created with a tfhePublicKeyDeserializer.',
         context: {
-          tfhePublicKeyDeserializer: params.tfhePublicKeyDeserializer,
+          tfhePublicKeyDeserializer: mainThread.tfhePublicKeyDeserializer,
         },
       });
     }
-    this.tfhePublicKeyDeserializer = params.tfhePublicKeyDeserializer;
-
-    // Check that compactPkeCrsDeserializer is provided
-    if (!params.compactPkeCrsDeserializer) {
+    if (!mainThread.compactPkeCrsDeserializer) {
       throw new CofheError({
         code: CofheErrorCode.MissingCompactPkeCrsDeserializer,
         message: 'EncryptInputsBuilder compactPkeCrsDeserializer is undefined',
         hint: 'Ensure client has been created with a compactPkeCrsDeserializer.',
         context: {
-          compactPkeCrsDeserializer: params.compactPkeCrsDeserializer,
+          compactPkeCrsDeserializer: mainThread.compactPkeCrsDeserializer,
         },
       });
     }
-    this.compactPkeCrsDeserializer = params.compactPkeCrsDeserializer;
-
-    // Check that zkBuilderAndCrsGenerator is provided
-    if (!params.zkBuilderAndCrsGenerator) {
+    if (!mainThread.zkBuilderAndCrsGenerator) {
       throw new CofheError({
         code: CofheErrorCode.MissingZkBuilderAndCrsGenerator,
         message: 'EncryptInputsBuilder zkBuilderAndCrsGenerator is undefined',
         hint: 'Ensure client has been created with a zkBuilderAndCrsGenerator.',
         context: {
-          zkBuilderAndCrsGenerator: params.zkBuilderAndCrsGenerator,
+          zkBuilderAndCrsGenerator: mainThread.zkBuilderAndCrsGenerator,
         },
       });
     }
-    this.zkBuilderAndCrsGenerator = params.zkBuilderAndCrsGenerator;
 
-    // Optional tfhe initialization function, will be run if provided
-    this.initTfhe = params.initTfhe;
-
-    // Optional zkProve worker function, will be used on web if useWorkers is true and worker function is provided
-    this.zkProveWorkerFn = params.zkProveWorkerFn;
-
-    // Optional platform setup that only matters when this thread generates the proof
-    this.beforeMainThreadProve = params.beforeMainThreadProve;
+    this.mainThread = mainThread;
+    this.worker = worker;
 
     // Keys storage is used to store the FHE key and CRS
     this.keysStorage = params.keysStorage;
@@ -168,7 +134,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   /**
    * @param account - Account that will create the tx using the encrypted inputs.
    *
-   * If not provided, the account will be fetched from the connected walletClient.
+   * Overrides the account this builder was created with.
    *
    * Example:
    * ```typescript
@@ -193,7 +159,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   /**
    * @param chainId - Chain that will consume the encrypted inputs.
    *
-   * If not provided, the chainId will be fetched from the connected publicClient.
+   * Overrides the chainId this builder was created with.
    *
    * Example:
    * ```typescript
@@ -395,110 +361,6 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   }
 
   /**
-   * initTfhe is a platform-specific dependency injected into core/createCofheClientBase by web/createCofheClient and node/createCofheClient
-   * web/ uses zama "tfhe"
-   * node/ uses zama "node-tfhe"
-   * Users should not set this manually.
-   */
-  private async initTfheOrThrow(): Promise<boolean> {
-    if (!this.initTfhe) return false;
-
-    try {
-      return await this.initTfhe();
-    } catch (error) {
-      throw CofheError.fromError(error, {
-        code: CofheErrorCode.InitTfheFailed,
-        message: `Failed to initialize TFHE`,
-        context: {
-          initTfhe: this.initTfhe,
-        },
-      });
-    }
-  }
-
-  /**
-   * Fetches the FHE key and CRS from the CoFHE API
-   * If the key/crs already exists in the store it is returned, else it is fetched, stored, and returned
-   */
-  private async fetchFheKeyAndCrs(): Promise<{
-    fheKey: string;
-    fheKeyFetchedFromCoFHE: boolean;
-    crs: string;
-    crsFetchedFromCoFHE: boolean;
-  }> {
-    this.assertChainId();
-    const securityZone = this.getSecurityZone();
-
-    try {
-      await this.keysStorage?.rehydrateKeysStore();
-    } catch (error) {
-      // A storage that cannot be read no longer ends up here: the keys store gives it up and keeps
-      // the keys in memory (see `guardStorage` in keyStore.ts). What still ends up here is a stored
-      // value of the wrong shape, which `merge` rejects. The context names the original error, not
-      // the wrappers around it, so the failure can be told apart in error tracking.
-      throw CofheError.fromError(error, {
-        code: CofheErrorCode.RehydrateKeysStoreFailed,
-        message: `Failed to rehydrate keys store`,
-        context: {
-          storage: this.keysStorage?.storageStatus() ?? 'memory',
-          storageError: describeRootCause(error),
-        },
-      });
-    }
-
-    let fheKey: string | undefined;
-    let fheKeyFetchedFromCoFHE: boolean = false;
-    let crs: string | undefined;
-    let crsFetchedFromCoFHE: boolean = false;
-
-    try {
-      [[fheKey, fheKeyFetchedFromCoFHE], [crs, crsFetchedFromCoFHE]] = await fetchKeys(
-        this.config,
-        this.chainId,
-        securityZone,
-        this.tfhePublicKeyDeserializer,
-        this.compactPkeCrsDeserializer,
-        this.keysStorage
-      );
-    } catch (error) {
-      throw CofheError.fromError(error, {
-        code: CofheErrorCode.FetchKeysFailed,
-        message: `Failed to fetch FHE key and CRS`,
-        context: {
-          config: this.config,
-          chainId: this.chainId,
-          securityZone,
-          compactPkeCrsDeserializer: this.compactPkeCrsDeserializer,
-          tfhePublicKeyDeserializer: this.tfhePublicKeyDeserializer,
-        },
-      });
-    }
-
-    if (!fheKey) {
-      throw new CofheError({
-        code: CofheErrorCode.MissingFheKey,
-        message: `FHE key not found`,
-        context: {
-          chainId: this.chainId,
-          securityZone,
-        },
-      });
-    }
-
-    if (!crs) {
-      throw new CofheError({
-        code: CofheErrorCode.MissingCrs,
-        message: `CRS not found for chainId <${this.chainId}>`,
-        context: {
-          chainId: this.chainId,
-        },
-      });
-    }
-
-    return { fheKey, fheKeyFetchedFromCoFHE, crs, crsFetchedFromCoFHE };
-  }
-
-  /**
    * Resolves the encryptDelay config into an array of 5 per-step delays.
    * A single number is broadcast to all steps; a tuple is used as-is.
    */
@@ -519,9 +381,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    */
   private async mocksExecute(): Promise<VerifyBatchResult> {
     this.assertAccount();
-    this.assertPublicClient();
-    this.assertWalletClient();
     this.assertConsumingContract();
+    this.assertMocksRequestFn();
 
     const [initTfheDelay, fetchKeysDelay, packDelay, proveDelay, verifyDelay] = this.resolveEncryptDelays();
 
@@ -558,23 +419,57 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
       this.account,
       this.securityZone,
       this.consumingContract,
-      this.publicClient,
-      this.walletClient,
-      this.zkvWalletClient
+      this._mocksRequestFn
     );
     this.fireStepEnd(EncryptStep.Verify, { isMocks: true, mockSleep: verifyDelay });
 
     return result;
   }
 
+  /** Which keys this encrypt is made with: all a proving path needs to get them by itself. */
+  private keysTarget(): KeysTarget {
+    this.assertChainId();
+    return {
+      coFheUrl: getCoFheUrlOrThrow(this.config, this.chainId),
+      chainId: this.chainId,
+      securityZone: this.getSecurityZone(),
+    };
+  }
+
   /**
-   * Deserializes the FHE key and the CRS and packs the inputs, ready for a proof on this thread.
-   * Synchronous and heavy (the CRS alone is several megabytes): not to be called when a worker
-   * makes the proof, since the worker does the same from the hex strings.
+   * Runs the four proving steps on one path and reports each of them.
+   * @param about Goes into every event of the run: which thread the path works on and, for the
+   * run that follows a failed worker, why the worker failed.
+   * @returns The serialized proven ciphertext list.
    */
-  private packOnThisThread(fheKey: string, crs: string) {
-    const { zkBuilder, zkCrs } = this.zkBuilderAndCrsGenerator(fheKey, crs);
-    return { zkBuilder: zkPack(this.inputItems, zkBuilder), zkCrs };
+  private async proveOn(path: ProvingPath, metadata: Uint8Array, about: ProvingRunContext): Promise<Uint8Array> {
+    this.fireStepStart(EncryptStep.InitTfhe, about);
+
+    const tfheInit = await path.initTfhe();
+
+    this.fireStepEnd(EncryptStep.InitTfhe, { ...about, ...tfheInit });
+
+    this.fireStepStart(EncryptStep.FetchKeys, about);
+
+    const keysFetched = await path.fetchKeys();
+
+    this.fireStepEnd(EncryptStep.FetchKeys, { ...about, ...keysFetched });
+
+    this.fireStepStart(EncryptStep.Pack, about);
+
+    path.pack();
+
+    // `packedInWorker` is the older name of `inWorker` on this event.
+    this.fireStepEnd(EncryptStep.Pack, { ...about, packedInWorker: about.inWorker });
+
+    this.fireStepStart(EncryptStep.Prove, about);
+
+    const proof = await path.prove(metadata);
+
+    // `usedWorker` is the older name of `inWorker` on this event.
+    this.fireStepEnd(EncryptStep.Prove, { ...about, useWorker: this.useWorker, usedWorker: about.inWorker });
+
+    return proof;
   }
 
   /**
@@ -585,75 +480,42 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     this.assertChainId();
     this.assertConsumingContract();
 
-    this.fireStepStart(EncryptStep.InitTfhe);
+    // The proof is made in a worker when one is to be used, and on this thread otherwise. Each
+    // path is whole in itself (see provingPaths.ts); this method only picks one and reports its
+    // steps. When the worker path fails, the main-thread path runs from its first step, and
+    // those steps are reported as well: a listener sees everything that ran.
+    const items = this.inputItems;
+    const createMainThreadPath = () =>
+      mainThreadProvingPath({
+        items,
+        target: () => this.keysTarget(),
+        parts: this.mainThread,
+        keysStorage: this.keysStorage,
+        readWorkerStoredKeys: this.worker?.readStoredKeys,
+      });
+    const workerPath =
+      this.useWorker && this.worker
+        ? workerProvingPath({ items, target: () => this.keysTarget(), worker: this.worker.instance })
+        : undefined;
 
-    // Deferred initialization of tfhe wasm until encrypt is called
-    // Returns true if tfhe was initialized, false if already initialized
-    const tfheInitializationExecuted = await this.initTfheOrThrow();
-
-    this.fireStepEnd(EncryptStep.InitTfhe, { tfheInitializationExecuted });
-
-    this.fireStepStart(EncryptStep.FetchKeys);
-
-    // Deferred fetching of fheKey and crs until encrypt is called
-    // if the key/crs is already in the store, it is not fetched from the CoFHE API
-    const { fheKey, fheKeyFetchedFromCoFHE, crs, crsFetchedFromCoFHE } = await this.fetchFheKeyAndCrs();
-
-    this.fireStepEnd(EncryptStep.FetchKeys, { fheKeyFetchedFromCoFHE, crsFetchedFromCoFHE });
-
-    // The proof is made in one of two places, and each needs a different preparation:
-    //  - In the worker (the default in a browser). The worker deserializes the key and the CRS,
-    //    packs the inputs and proves, all from the hex strings. This thread only checks the inputs.
-    //  - On this thread, when workers are off or unavailable, and as the fallback when the worker
-    //    fails. This thread then deserializes, packs and proves itself.
-    // Doing the second preparation when the worker proves would be wasted, and it is heavy enough
-    // to freeze the page, so it runs only when this thread is the one that proves.
-    const worker = this.useWorker ? this.zkProveWorkerFn : undefined;
-
-    this.fireStepStart(EncryptStep.Pack);
-
-    let packedOnThisThread: ReturnType<typeof this.packOnThisThread> | undefined;
-    if (worker) {
-      // The worker packs. The checks that packing makes still run here, so a bad input fails
-      // before the worker is asked.
-      assertZkPackable(this.inputItems);
-    } else {
-      packedOnThisThread = this.packOnThisThread(fheKey, crs);
-    }
-
-    this.fireStepEnd(EncryptStep.Pack, { packedInWorker: worker != null });
-
-    this.fireStepStart(EncryptStep.Prove);
-
-    // Construct metadata once (used by both worker and main thread paths)
     const metadata = constructZkPoKMetadata(this.account, this.securityZone, this.chainId, this.consumingContract);
 
+    // First choice: the worker.
     let proof: Uint8Array | undefined;
-    let usedWorker = false;
     let workerFailedError: string | undefined;
-
-    if (worker) {
+    if (workerPath) {
       try {
-        proof = await zkProveWithWorker(worker, fheKey, crs, this.inputItems, metadata);
-        usedWorker = true;
+        proof = await this.proveOn(workerPath, metadata, { inWorker: true });
       } catch (error) {
-        // Kept for the step event; the proof is then made on this thread.
         workerFailedError = error instanceof Error ? error.message : String(error);
       }
     }
 
-    if (proof == null) {
-      // This thread proves. After a failed worker nothing has been packed here yet, so it packs now.
-      const { zkBuilder, zkCrs } = packedOnThisThread ?? this.packOnThisThread(fheKey, crs);
-      await this.beforeMainThreadProve?.();
-      proof = await zkProve(zkBuilder, zkCrs, metadata);
+    // The main thread: when there is no worker to use, or as the fallback when the worker failed.
+    // It starts from its own first step either way.
+    if (!proof) {
+      proof = await this.proveOn(createMainThreadPath(), metadata, { inWorker: false, workerFailedError });
     }
-
-    this.fireStepEnd(EncryptStep.Prove, {
-      useWorker: this.useWorker,
-      usedWorker,
-      workerFailedError,
-    });
 
     this.fireStepStart(EncryptStep.Verify);
 

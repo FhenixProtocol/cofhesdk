@@ -1,5 +1,6 @@
 import React from 'react';
-import { useCofheConnection, useCofheContext, useCofheEncrypt } from '@cofhe/react';
+import { useCofheConnection, useCofheEncrypt } from '@cofhe/react';
+import { useCofheContext } from '@cofhe/react/internal';
 import { Encryptable } from '@cofhe/sdk';
 
 /** Stand-in for the contract this example would hand the encrypted inputs to. */

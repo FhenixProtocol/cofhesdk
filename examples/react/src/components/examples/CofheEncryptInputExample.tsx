@@ -1,6 +1,5 @@
 import React from 'react';
-import { FheTypesList } from '@cofhe/react';
-import { CofheEncryptInput } from '@cofhe/react/ui';
+import { CofheEncryptInput, FheTypesList } from '@cofhe/react/ui';
 
 /** Stand-in for the contract this example would hand the encrypted inputs to. */
 const EXAMPLE_CONSUMING_CONTRACT = '0xbeefbeefbeefbeefbeefbeefbeefbeefbeefbeef';

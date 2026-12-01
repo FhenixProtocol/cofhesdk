@@ -24,6 +24,7 @@ import type {
 import { FheTypeValueUtype, FheTypeValues } from './types.js';
 import type { EncryptableItem, FheTypes, FheTypeValue } from './types.js';
 import type { CofheConfig } from './config.js';
+import { type MocksRequestFn } from './mockClients.js';
 
 export const InitialConnectStore: CofheClientConnectionState = {
   connected: false,
@@ -37,6 +38,10 @@ export const InitialConnectStore: CofheClientConnectionState = {
 
 /**
  * Creates a CoFHE client instance (base implementation)
+ *
+ * Not exported from the package. `@cofhe/sdk/node` and `@cofhe/sdk/web` wrap it as
+ * `createCofheClient`.
+ *
  * @param {CofheClientParams} opts - Initialization options including config and platform-specific serializers
  * @returns {CofheClient} - The CoFHE client instance
  */
@@ -158,6 +163,13 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
 
   // CLIENT OPERATIONS
 
+  /**
+   * The request function the builders reach the mock contracts through. Only used on a mocks chain.
+   * Falls back to the connected node, so a client connected to a local mocks chain needs no extra config.
+   */
+  const getMocksRequestFn = (): MocksRequestFn | undefined =>
+    opts.config._internal?.mocksRequestFn ?? connectStore.getState().publicClient?.request;
+
   // Each operation has two forms: with an options object it runs and returns a promise, without
   // one it returns the builder. The options form is a thin layer over the builder, so both behave
   // the same.
@@ -187,20 +199,12 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
       chainId: state.chainId ?? undefined,
 
       config: opts.config,
-      publicClient: state.publicClient ?? undefined,
-      walletClient: state.walletClient ?? undefined,
-      zkvWalletClient: opts.config._internal?.zkvWalletClient,
 
-      tfhePublicKeyDeserializer: opts.tfhePublicKeyDeserializer,
-      compactPkeCrsDeserializer: opts.compactPkeCrsDeserializer,
-      zkBuilderAndCrsGenerator: opts.zkBuilderAndCrsGenerator,
-      initTfhe: opts.initTfhe,
-      zkProveWorkerFn: opts.zkProveWorkerFn,
-      beforeMainThreadProve: opts.beforeMainThreadProve,
+      proving: opts.proving,
 
       keysStorage,
 
-      requireConnected: _requireConnected,
+      _mocksRequestFn: getMocksRequestFn(),
     });
   }
 
@@ -252,10 +256,8 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
       account: state.account,
 
       config: opts.config,
-      publicClient: state.publicClient,
-      walletClient: state.walletClient,
 
-      requireConnected: _requireConnected,
+      _mocksRequestFn: getMocksRequestFn(),
     });
   }
 
@@ -298,10 +300,8 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
       account: state.account,
 
       config: opts.config,
-      publicClient: state.publicClient,
-      walletClient: state.walletClient,
 
-      requireConnected: _requireConnected,
+      _mocksRequestFn: getMocksRequestFn(),
     });
   }
 

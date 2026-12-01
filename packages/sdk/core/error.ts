@@ -9,8 +9,11 @@ export enum CofheErrorCode {
   InitViemFailed = 'INIT_VIEM_FAILED',
   InitEthersFailed = 'INIT_ETHERS_FAILED',
   NotConnected = 'NOT_CONNECTED',
+  /** @deprecated No longer thrown: the builders do not use the connected public client. */
   MissingPublicClient = 'MISSING_PUBLIC_CLIENT',
+  /** @deprecated No longer thrown: the builders do not use the connected wallet client. */
   MissingWalletClient = 'MISSING_WALLET_CLIENT',
+  MissingMocksRequestFn = 'MISSING_MOCKS_REQUEST_FN',
   MissingProviderParam = 'MISSING_PROVIDER_PARAM',
   EmptySecurityZonesParam = 'EMPTY_SECURITY_ZONES_PARAM',
   InvalidACPData = 'INVALID_ACP_DATA',
@@ -140,7 +143,7 @@ export class CofheError extends Error {
     const repairGuide = repairGuideFor(code);
     const fullMessage = [
       message,
-      cause && `Caused by: ${cause.message}`,
+      cause && `Caused by: ${isCofheError(cause) ? cause.shortMessage : cause.message}`,
       hint && `Hint: ${hint}`,
       `Guide: ${repairGuide}`,
     ]
@@ -236,7 +239,9 @@ export class CofheError extends Error {
     }
 
     if (this.cause) {
-      parts.push(`\nCaused by: ${this.cause.name}: ${this.cause.message}`);
+      parts.push(
+        `\nCaused by: ${this.cause.name}: ${isCofheError(this.cause) ? this.cause.shortMessage : this.cause.message}`
+      );
       if (this.cause.stack) {
         parts.push(this.cause.stack);
       }
