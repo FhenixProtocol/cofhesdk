@@ -70,8 +70,7 @@ The `@cofhe/react/ui` entrypoint includes the package styles automatically.
 ### 2. Use the CofheEncryptInput component
 
 ```tsx
-import { FheTypesList } from '@cofhe/react/internal';
-import { CofheEncryptInput } from '@cofhe/react/ui';
+import { CofheEncryptInput, FheTypesList } from '@cofhe/react/ui';
 
 function MyComponent({ contractAddress }: { contractAddress: string }) {
   return (
