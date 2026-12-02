@@ -5,7 +5,9 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Records every name this package exports, per entry point, in `exports.snap.txt`.
+ * Records every name this package exports, per entry point, in `exports.snap.txt`. A name whose
+ * declaration carries `@deprecated` is marked so. Deprecated members of an export (a method, an enum
+ * member) are not listed.
  *
  * An export is a promise to outside users, so adding or removing one should be a decision someone
  * sees in review. When this test fails, check that the change to the public surface is intended,
@@ -56,7 +58,11 @@ function listExports(): string {
       }
       // A class or an enum is both a type and a value: it is listed as a value.
       const isValue = (target.flags & ts.SymbolFlags.Value) !== 0;
-      return `${isValue ? 'value' : 'type '} ${exported.getName()}`;
+      // Deprecating a name is a change to the promise too, so the tag is part of the record.
+      const isDeprecated = [exported, target].some((symbol) =>
+        symbol.getJsDocTags(checker).some((tag) => tag.name === 'deprecated')
+      );
+      return `${isValue ? 'value' : 'type '} ${exported.getName()}${isDeprecated ? '  @deprecated' : ''}`;
     });
     lines.sort((a, b) => a.slice(6).localeCompare(b.slice(6), 'en') || a.localeCompare(b, 'en'));
 

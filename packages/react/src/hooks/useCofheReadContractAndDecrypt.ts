@@ -57,6 +57,10 @@ const onPoll = (context: DecryptPollCallbackContext) => {
  *
  * ACP: the read gates on, and the value decrypts with, `acp` if given, else the enclosing
  * `<CofheACPScope>`, else the active ACP.
+ *
+ * @deprecated Use `useCofheReadContract` and pass its `data` to `useCofheDecrypt` as `input`. The
+ *   decrypt result reports what this hook did: `isUninitialized` (here `isKnownZero`) and
+ *   `isOutOfScope`. This hook will be removed in a future major version.
  */
 // TODO: useCofheReadContractAndDecrypt only works for a scenario when the contract function returns a signle plain encrypted value (i.e. not struct etc)
 export function useCofheReadContractAndDecrypt<
