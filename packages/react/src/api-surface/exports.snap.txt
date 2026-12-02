@@ -94,13 +94,13 @@ type  TransactionStore
 value truncateHash
 type  UnshieldClaimsSummary
 value useCofheACPScope
-value useCofheAllACPs
+value useCofheAllACPs  @deprecated
 value useCofheAutoConnect
 value useCofheContext
 value useCofheDecryptionActivity
 value useCofheEncryptAndWriteContract
 value useCofhePublicClient
-value useCofheReadContractAndDecrypt
+value useCofheReadContractAndDecrypt  @deprecated
 type  UseCofheReadContractQueryOptions
 type  UseCofheReadContractResult
 type  UseCofheReadContractsQueryOptions
