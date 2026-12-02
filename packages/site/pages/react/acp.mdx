@@ -76,19 +76,16 @@ function SharedWithMe({ onOpen }: { onOpen: (hash: string) => void }) {
 
 - `useCofheReadContract(s)` and `useCofheDecrypt` gate on and decrypt with the scope ACP.
 - The scope checks its ACP on chain when it mounts, every minute and on window focus. Until the check passes, and once the ACP is revoked, expired, removed or unknown, the hooks are disabled (`disabledDueToMissingValidACP`); they never fall back to the active ACP. `useCofheACPStatus(acp).status` says which: `checking`, `valid`, `expired`, `revoked`, `invalid`, or `unverified` when the check itself failed (it is retried). It is the same check as the scope's, answered from the same cache entry.
-- For a SNAPSHOT share, a value the share does not list is never sent for decryption: `useCofheDecrypt` stays without data. LIVE shares are not pre-checked: a value they do not cover shows as a decrypt error.
-- A handle of zero is a value that was never written. There is nothing to decrypt, so `useCofheDecrypt` stays without data for it too.
+- For a SNAPSHOT share, a value the share does not list is never sent for decryption: `useCofheDecrypt` stays without data and reports `isOutOfScope`. LIVE shares are not pre-checked: a value they do not cover shows as a decrypt error.
+- A handle of zero is a value the contract never wrote. There is nothing to decrypt, so `useCofheDecrypt` stays without data for it too and reports `isUninitialized`. For a balance that means 0; for other values the app decides what to show.
 - Nested scopes: the innermost wins. Outside any scope nothing changes.
 
 The shared data belongs to the issuer of the ACP, so a read names the issuer in its arguments. `useCofheACPStatus(acp)` returns `{ acp, issuer, isValid, status }`:
 
 ```tsx
 import { useCofheACPStatus, useCofheDecrypt, useCofheReadContract } from '@cofhe/react';
-import { ACPScope, ERC7984_ABI, type ACP } from '@cofhe/sdk/acps';
+import { ERC7984_ABI } from '@cofhe/sdk/acps';
 import type { Address } from 'viem';
-
-const covers = (acp: ACP, ctHash: bigint | string) =>
-  acp.scope !== ACPScope.Handles || acp.handles.some((listed) => BigInt(listed) === BigInt(ctHash));
 
 function SharedBalance({ acp, token }: { acp: string; token: Address }) {
   const share = useCofheACPStatus(acp);
@@ -98,16 +95,15 @@ function SharedBalance({ acp, token }: { acp: string; token: Address }) {
     functionName: 'confidentialBalanceOf',
     args: share.issuer ? [share.issuer] : undefined,
   });
-  const handle = read.data;
-  const balance = useCofheDecrypt({ input: handle });
+  const balance = useCofheDecrypt({ input: read.data });
 
   if (share.status === 'checking') return <p>…</p>;
   if (share.status === 'revoked') return <p>The owner revoked this share.</p>;
   if (read.disabledDueToMissingValidACP) return <p>This share has expired or was removed.</p>;
-  // A zero handle: a balance that was never written.
-  if (handle && BigInt(handle.ctHash) === 0n) return <p>0</p>;
-  // A SNAPSHOT share that does not list this handle.
-  if (handle && share.acp && !covers(share.acp, handle.ctHash)) return <p>Not included in this share.</p>;
+  // A balance that was never written.
+  if (balance.isUninitialized) return <p>0</p>;
+  // A SNAPSHOT share that does not list this value.
+  if (balance.isOutOfScope) return <p>Not included in this share.</p>;
   return <p>{balance.data?.toString() ?? '…'}</p>;
 }
 ```
