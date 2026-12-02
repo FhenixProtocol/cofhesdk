@@ -139,7 +139,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    * Example:
    * ```typescript
    * const encrypted = await encryptInputs([Encryptable.uint128(10n)])
-   *   .setAccount("0x123")
+   *   .setAccount('0x1234567890123456789012345678901234567890')
    *   .execute();
    * ```
    *
@@ -268,6 +268,24 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   }
 
   /**
+   * Asserts that this.account is an address. Like the consuming contract, the account is bound
+   * into the proof, so a non-address is rejected before TFHE init, key fetching and proving.
+   * @throws {CofheError} If account is not an address
+   */
+  private assertAccountAddress(): void {
+    // strict: false, as for the consuming contract: no EIP-55 checksum check.
+    if (this.account && isAddress(this.account, { strict: false })) return;
+    throw new CofheError({
+      code: CofheErrorCode.InvalidArgument,
+      message: 'Account is not an address',
+      hint: 'setAccount(...) takes the 20-byte address of the account the inputs are encrypted for.',
+      context: {
+        account: this.account,
+      },
+    });
+  }
+
+  /**
    * @param useWorker - Whether to use Web Workers for ZK proof generation.
    *
    * Overrides the config-level useWorkers setting for this specific encryption.
@@ -381,6 +399,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    */
   private async mocksExecute(): Promise<VerifyBatchResult> {
     this.assertAccount();
+    this.assertAccountAddress();
     this.assertConsumingContract();
     this.assertMocksRequestFn();
 
@@ -477,6 +496,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    */
   private async productionExecute(): Promise<VerifyBatchResult> {
     this.assertAccount();
+    this.assertAccountAddress();
     this.assertChainId();
     this.assertConsumingContract();
 

@@ -138,6 +138,7 @@ A value the SDK cannot use. The message and `hint` say which; the usual cases:
 - **`Value out of range`**: the value does not fit the type, e.g. `Encryptable.uint8(300n)`. Use a wider type, and make the Solidity parameter match (`externalEuint16`).
 - **`Unable to convert to bigint`**: an empty string, a decimal such as `"1.5"`, or a non-numeric string. Uints take a `bigint` or an integer string; scale decimals first (`parseUnits`).
 - **`Bool encryptable data must be boolean`** / **`Uint encryptable data must be string or bigint`**: the value type does not match the `Encryptable` type.
+- **`Account is not an address`**: `encryptInputs(...).setAccount(...)` was given a value that is not a 20-byte hex address. Pass the account's address.
 - **`Unknown FHE type name`** / **`Unsupported encryptable type`**: supported names are `bool`, `uint8`, `uint16`, `uint32`, `uint64`, `uint128`, `address`.
 - **`missing acp selection`**: say who may decrypt before `.execute()`: `.withoutACP()` for a publicly decryptable handle, `.withACP()` for the active ACP, `.withACP(acp)` for a specific one.
 - **`can only be selected once`** / **`cannot call … after …`**: a `decryptForTx` builder had its ACP mode chosen twice. Start a new `client.decryptForTx(...)`.
