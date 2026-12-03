@@ -75,30 +75,6 @@ export class DecryptForTxBuilder extends BaseBuilder {
   }
 
   /**
-   * @param account - Kept for symmetry with `decryptForView`. `decryptForTx` does not use it: the
-   * request carries no ACP, so it does not depend on an account.
-   *
-   * Overrides the account this builder was created with.
-   *
-   * Example:
-   * ```typescript
-   * const result = await decryptForTx(ctHash)
-   *   .setAccount('0x1234567890123456789012345678901234567890')
-   *   .execute();
-   * ```
-   *
-   * @returns The chainable DecryptForTxBuilder instance.
-   */
-  setAccount(account: string): DecryptForTxBuilder {
-    this.account = account;
-    return this;
-  }
-
-  getAccount(): string | undefined {
-    return this.account;
-  }
-
-  /**
    * Registers a callback that runs before each retry of the request: while the network answers
    * that the result is not ready yet (204), or that access is denied inside the window set by
    * `setAccessDeniedRetryTimeout`.

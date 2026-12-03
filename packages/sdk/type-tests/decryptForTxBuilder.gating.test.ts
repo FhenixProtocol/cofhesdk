@@ -13,10 +13,13 @@ declare const ctHash: bigint | string;
 if (false) {
   // OK
   client.decryptForTx(ctHash).execute();
-  client.decryptForTx(ctHash).setChainId(1).setAccount('0x0000000000000000000000000000000000000000').execute();
+  client.decryptForTx(ctHash).setChainId(1).execute();
 
   // @ts-expect-error decryptForTx has no withACP()
   client.decryptForTx(ctHash).withACP();
+
+  // @ts-expect-error decryptForTx has no setAccount(): the request does not depend on an account
+  client.decryptForTx(ctHash).setAccount('0x0000000000000000000000000000000000000000');
 
   // @ts-expect-error decryptForTx has no withoutACP()
   client.decryptForTx(ctHash).withoutACP();

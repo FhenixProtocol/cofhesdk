@@ -92,22 +92,13 @@ describe('DecryptForTxBuilder', () => {
     });
   });
 
-  // --- setAccount / getAccount ---
+  // --- no account, no ACP ---
 
-  describe('setAccount / getAccount', () => {
-    it('should store and return the account', () => {
-      const builder = createTxBuilder({ account: undefined });
-      expect(builder.getAccount()).toBeUndefined();
+  it('has no account setter: the request does not depend on an account', () => {
+    const builder = createTxBuilder() as unknown as Record<string, unknown>;
 
-      builder.setAccount('0xdeadbeef');
-      expect(builder.getAccount()).toBe('0xdeadbeef');
-    });
-
-    it('should allow overriding', () => {
-      const builder = createTxBuilder();
-      builder.setAccount('0xnewaccount');
-      expect(builder.getAccount()).toBe('0xnewaccount');
-    });
+    expect(builder.setAccount).toBeUndefined();
+    expect(builder.getAccount).toBeUndefined();
   });
 
   // --- chaining ---
@@ -115,11 +106,10 @@ describe('DecryptForTxBuilder', () => {
   describe('chaining', () => {
     it('should return the builder from each setter for fluent chaining', () => {
       const builder = createTxBuilder({ chainId: undefined, account: undefined });
-      const result = builder.setChainId(TEST_CHAIN_ID).setAccount(account.address);
+      const result = builder.setChainId(TEST_CHAIN_ID).onPoll(() => {});
 
       expect(result).toBe(builder);
       expect(result.getChainId()).toBe(TEST_CHAIN_ID);
-      expect(result.getAccount()).toBe(account.address);
     });
 
     it('accepts the deprecated set404RetryTimeout and ignores it', () => {

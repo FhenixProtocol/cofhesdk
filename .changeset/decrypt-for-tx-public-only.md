@@ -6,4 +6,4 @@ Changes `decryptForTx` to never send an ACP. It now works only for a handle the 
 
 `.execute()` is called on the builder directly: `client.decryptForTx(handle).execute()`.
 
-Removes `withACP(...)`, `withoutACP()`, `getACP()` and `getACPHash()` from the `decryptForTx` builder. Remove `.withoutACP()` from your calls; `.withACP(...)` has no replacement.
+Removes `withACP(...)`, `withoutACP()`, `getACP()`, `getACPHash()`, `setAccount(...)` and `getAccount()` from the `decryptForTx` builder: the request does not depend on an ACP or an account. Remove `.withoutACP()` and `.setAccount(...)` from your calls; `.withACP(...)` has no replacement.
