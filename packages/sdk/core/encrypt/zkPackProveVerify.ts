@@ -280,8 +280,9 @@ export const constructZkPoKMetadata = (
 const ZK_VERIFY_MAX_RETRIES = 3;
 const ZK_VERIFY_BASE_DELAY_MS = 1000;
 /**
- * No attempt starts after this. A verifier that fails to store the ciphertexts answers after about
- * 31 s; without this limit, a full storage outage would hold the encrypt for minutes.
+ * No attempt starts after this, but it does not cut an attempt short. A verifier whose storage
+ * fails answers after 31 s or more; without this limit, a full storage outage would hold the
+ * encrypt for minutes.
  */
 const ZK_VERIFY_RETRY_DEADLINE_MS = 30_000;
 
