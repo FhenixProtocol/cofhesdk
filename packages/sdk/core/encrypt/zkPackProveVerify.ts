@@ -338,8 +338,9 @@ export const zkVerifyBatch = async (
 
       const delay = verifyRetryDelayMs(retry);
       if (retry >= ZK_VERIFY_MAX_RETRIES || Date.now() - startedAt + delay >= ZK_VERIFY_RETRY_DEADLINE_MS) break;
-      // Nothing reads the body of an answer we retry; cancel it so it frees its connection.
-      await response?.body?.cancel();
+      // Nothing reads the body of an answer we retry; cancel it so it frees its connection. A body
+      // that already failed (a reset mid-body) rejects the cancel; that must not end the retry.
+      await response?.body?.cancel().catch(() => undefined);
       await sleep(delay);
     }
     if (!response) throw networkError;
