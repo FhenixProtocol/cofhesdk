@@ -1,6 +1,19 @@
 import { CofheError, CofheErrorCode } from '../error.js';
 import { mapApiErrorCodeToCofheErrorCode, parseApiErrorResponseBody } from './apiError.js';
 
+const SUBMIT_RETRY_BASE_DELAY_MS = 1000;
+const SUBMIT_RETRY_MAX_DELAY_MS = 10_000;
+
+/**
+ * Wait before sending a submit again after a 204. It doubles from about 1 s up to about 10 s, and
+ * each wait is random in the upper half of its window: clients that got a 204 together, for
+ * example while the network sheds load, do not all come back at the same moment.
+ */
+export function submitRetryDelayMs(attemptIndex: number): number {
+  const ceiling = Math.min(SUBMIT_RETRY_MAX_DELAY_MS, SUBMIT_RETRY_BASE_DELAY_MS * 2 ** attemptIndex);
+  return ceiling / 2 + Math.random() * (ceiling / 2);
+}
+
 /** No retry of an access-denied answer unless the caller asks for one. */
 export const DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS = 0;
 

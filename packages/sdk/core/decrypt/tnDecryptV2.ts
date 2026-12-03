@@ -8,11 +8,12 @@ import {
   classifySubmitResponse,
   normalizeAccessDeniedRetryTimeoutMs,
   shouldRetryAccessDenied,
+  submitRetryDelayMs,
   throwIfSubmitRetryTimedOut,
 } from './submitRetry.js';
 
 const DECRYPT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes total across submit retries
-const SUBMIT_RETRY_INTERVAL_MS = 1000; // 1 second
+const SUBMIT_RETRY_INTERVAL_MS = 1000; // access-denied retries; a 204 waits submitRetryDelayMs
 
 type DecryptSubmitResponseV2 = {
   request_id: string | null;
@@ -242,16 +243,17 @@ async function submitDecryptRequestV2(
       attemptIndex,
     });
 
+    const delayMs = submitRetryDelayMs(attemptIndex);
     onPoll?.({
       operation: 'decrypt',
       requestId: '',
       attemptIndex,
       elapsedMs,
-      intervalMs: SUBMIT_RETRY_INTERVAL_MS,
+      intervalMs: delayMs,
       timeoutMs: DECRYPT_TIMEOUT_MS,
     });
 
-    await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_INTERVAL_MS));
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
     attemptIndex += 1;
   }
 }

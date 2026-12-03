@@ -44,6 +44,8 @@ describe('decrypt request retries and onPoll', () => {
   });
 
   it('tnDecryptV2 calls onPoll for 204 submit retries', async () => {
+    // Middle of the first jitter window (500 ms to 1 s).
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const onPoll = vi.fn();
 
     let submitCalls = 0;
@@ -96,12 +98,12 @@ describe('decrypt request retries and onPoll', () => {
         operation: 'decrypt',
         requestId: '',
         attemptIndex: 0,
-        intervalMs: 1000,
+        intervalMs: 750,
         timeoutMs: 5 * 60 * 1000,
       })
     );
 
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(750);
     await promise;
 
     expect(onPoll).toHaveBeenCalledTimes(1);
@@ -340,6 +342,8 @@ describe('decrypt request retries and onPoll', () => {
   });
 
   it('tnSealOutputV2 calls onPoll for 204 submit retries', async () => {
+    // Middle of the first jitter window (500 ms to 1 s).
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const onPoll = vi.fn();
 
     let submitCalls = 0;
@@ -393,12 +397,12 @@ describe('decrypt request retries and onPoll', () => {
         operation: 'sealoutput',
         requestId: '',
         attemptIndex: 0,
-        intervalMs: 1000,
+        intervalMs: 750,
         timeoutMs: 5 * 60 * 1000,
       })
     );
 
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(750);
     await promise;
 
     expect(onPoll).toHaveBeenCalledTimes(1);

@@ -7,11 +7,12 @@ import {
   classifySubmitResponse,
   normalizeAccessDeniedRetryTimeoutMs,
   shouldRetryAccessDenied,
+  submitRetryDelayMs,
   throwIfSubmitRetryTimedOut,
 } from './submitRetry.js';
 
 const SEAL_OUTPUT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes total across submit retries
-const SUBMIT_RETRY_INTERVAL_MS = 1000; // 1 second
+const SUBMIT_RETRY_INTERVAL_MS = 1000; // access-denied retries; a 204 waits submitRetryDelayMs
 
 // V2 API response types
 type SealOutputSubmitResponse = {
@@ -237,16 +238,17 @@ async function submitSealOutputRequest(
       attemptIndex,
     });
 
+    const delayMs = submitRetryDelayMs(attemptIndex);
     onPoll?.({
       operation: 'sealoutput',
       requestId: '',
       attemptIndex,
       elapsedMs,
-      intervalMs: SUBMIT_RETRY_INTERVAL_MS,
+      intervalMs: delayMs,
       timeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
     });
 
-    await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_INTERVAL_MS));
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
     attemptIndex += 1;
   }
 }

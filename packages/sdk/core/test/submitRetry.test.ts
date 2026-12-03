@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { classifySubmitResponse, throwIfSubmitRetryTimedOut } from '../decrypt/submitRetry.js';
+import { classifySubmitResponse, submitRetryDelayMs, throwIfSubmitRetryTimedOut } from '../decrypt/submitRetry.js';
 import { CofheError, CofheErrorCode } from '../error.js';
 
 const makeResponse = (opts: {
@@ -70,6 +70,21 @@ describe('classifySubmitResponse', () => {
       apiErrorCode: 'internal_error',
       errorMessage: 'decrypt task panicked',
     });
+  });
+});
+
+describe('submitRetryDelayMs', () => {
+  it('doubles from about 1 s to a 10 s cap, random in the upper half of each window', () => {
+    const random = vi.spyOn(Math, 'random');
+
+    random.mockReturnValue(0);
+    expect([0, 1, 2, 3, 4, 10].map(submitRetryDelayMs)).toEqual([500, 1000, 2000, 4000, 5000, 5000]);
+
+    random.mockReturnValue(0.999999);
+    expect(submitRetryDelayMs(0)).toBeCloseTo(1000, 0);
+    expect(submitRetryDelayMs(10)).toBeCloseTo(10_000, 0);
+
+    random.mockRestore();
   });
 });
 
