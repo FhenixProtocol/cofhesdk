@@ -110,7 +110,7 @@ export type UseCofheReadContractsQueryOptions = Omit<
   enabled?: boolean;
 };
 
-export type UseCofheReadContractsResult<TContracts extends readonly unknown[] = readonly unknown[]> = {
+export type UseCofheReadContractsReturnType<TContracts extends readonly unknown[] = readonly unknown[]> = {
   /**
    * One item per contract entry, in input order, typed by its entry (see `CofheReadContractsData`).
    * An index is `undefined` while that read has not resolved yet — entries settle independently, so
@@ -139,6 +139,30 @@ export type UseCofheReadContractsResult<TContracts extends readonly unknown[] = 
   /** True when the batch is pinned to a `chainId` the client able to serve it is not on (see `CofheReadChainParams`). */
   disabledDueToWrongChain: boolean;
 };
+
+/** @deprecated Use `UseCofheReadContractsReturnType`. */
+export type UseCofheReadContractsResult<TContracts extends readonly unknown[] = readonly unknown[]> =
+  UseCofheReadContractsReturnType<TContracts>;
+
+/** What `useCofheReadContracts` takes: the list of reads, their ACP gating, and the chain and client. */
+export type UseCofheReadContractsParameters<
+  TContracts extends readonly unknown[] = readonly CofheReadContractsContract[],
+> = {
+  contracts?: CofheReadContractsEntries<Narrow<TContracts>>;
+  /**
+   * Kept for API compatibility with the multicall-based implementation; only `allowFailure` is
+   * honored (see `UseCofheReadContractsReturnType.error`). Other multicall options are obsolete —
+   * the reads are individual calls now.
+   */
+  multicallOptions?: { allowFailure?: boolean; [key: string]: unknown };
+  /** Gate every read on a valid ACP (see `acp`), like `useCofheReadContract`. Defaults to `false`. */
+  requiresACP?: boolean;
+  /**
+   * Gate on this ACP (or the hash of a stored one) instead of the enclosing `<CofheACPScope>` or
+   * the active ACP. The active ACP is not changed.
+   */
+  acp?: CofheACPInput;
+} & CofheReadChainParams;
 
 /**
  * Plural companion of `useCofheReadContract`: a DYNAMIC-length list of reads in one hook call —
@@ -169,24 +193,9 @@ export type UseCofheReadContractsResult<TContracts extends readonly unknown[] = 
 export function useCofheReadContracts<
   const TContracts extends readonly unknown[] = readonly CofheReadContractsContract[],
 >(
-  params: {
-    contracts?: CofheReadContractsEntries<Narrow<TContracts>>;
-    /**
-     * Kept for API compatibility with the multicall-based implementation; only `allowFailure` is
-     * honored (see `UseCofheReadContractsResult.error`). Other multicall options are obsolete —
-     * the reads are individual calls now.
-     */
-    multicallOptions?: { allowFailure?: boolean; [key: string]: unknown };
-    /** Gate every read on a valid ACP (see `acp`), like `useCofheReadContract`. Defaults to `false`. */
-    requiresACP?: boolean;
-    /**
-     * Gate on this ACP (or the hash of a stored one) instead of the enclosing `<CofheACPScope>` or
-     * the active ACP. The active ACP is not changed.
-     */
-    acp?: CofheACPInput;
-  } & CofheReadChainParams,
+  params: UseCofheReadContractsParameters<TContracts>,
   queryOptions?: UseCofheReadContractsQueryOptions
-): UseCofheReadContractsResult<TContracts> {
+): UseCofheReadContractsReturnType<TContracts> {
   const { contracts, multicallOptions, requiresACP = false, acp } = params;
   const allowFailure = multicallOptions?.allowFailure ?? true;
   // The per-entry types live at the signature; the batch itself runs on the loose entry shape,

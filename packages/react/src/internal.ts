@@ -113,7 +113,8 @@ export {
 export { resolveReceiptBlockHash } from './utils/resolveReceiptBlockHash';
 export { useInvalidationContextStore } from './stores/invalidationContextStore';
 
-// Option and result types of the hooks in the main entry
+// Option and result types of the hooks in the main entry. The main entry exports them now, some
+// under a new name (`Use<Hook>Parameters`, `Use<Hook>ReturnType`); the old names are deprecated.
 export type { CofheProviderProps } from './types/index';
 export type { CofheACPInput } from '@/hooks/useCofheACPScope';
 export type { UseCofheReadContractResult, UseCofheReadContractQueryOptions } from '@/hooks/useCofheReadContract';

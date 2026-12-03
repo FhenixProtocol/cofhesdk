@@ -5,14 +5,14 @@ import type { CofheFirstReturnFheType, CofheReturnType, EncryptedReturnTypeByUty
 import { FheTypes, type DecryptPollCallbackContext, type UnsealedItem } from '@cofhe/sdk';
 import { type UseQueryOptions } from '@tanstack/react-query';
 import { type Abi, type Address, type ContractFunctionArgs, type ContractFunctionName } from 'viem';
-import { constructCofheDecryptQueryKey, useCofheDecrypt, type UseCofheDecryptResult } from './useCofheDecrypt';
+import { constructCofheDecryptQueryKey, useCofheDecrypt, type UseCofheDecryptReturnType } from './useCofheDecrypt';
 import { useCofheChainId } from './useCofheConnection';
 import { useCofheEffectiveACP, type CofheACPInput } from './useCofheACPScope';
 import {
   useCofheReadContract,
   type CofheReadChainParams,
   type UseCofheReadContractQueryOptions,
-  type UseCofheReadContractResult,
+  type UseCofheReadContractReturnType,
 } from './useCofheReadContract';
 import type { CofheDecryptMeta } from '@/meta';
 
@@ -96,8 +96,8 @@ export function useCofheReadContractAndDecrypt<
     meta?: CofheDecryptMeta;
   } = {}
 ): {
-  encrypted: UseCofheReadContractResult<TAbi, TfunctionName>;
-  decrypted: UseCofheDecryptResult<TDecryptedSelectedData>;
+  encrypted: UseCofheReadContractReturnType<TAbi, TfunctionName>;
+  decrypted: UseCofheDecryptReturnType<TDecryptedSelectedData>;
   disabledDueToMissingValidACP: boolean;
   /** The read is pinned to a `chainId` the client able to serve it is not on (see `CofheReadChainParams`). */
   disabledDueToWrongChain: boolean;

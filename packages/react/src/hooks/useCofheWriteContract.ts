@@ -95,7 +95,7 @@ export type CofheWriteInvalidates =
   | readonly CofheWriteInvalidationTarget[]
   | ((receipt: TransactionReceipt) => readonly CofheWriteInvalidationTarget[]);
 
-export type useCofheWriteContractOptions<TExtras = unknown> = Omit<
+export type UseCofheWriteContractParameters<TExtras = unknown> = Omit<
   UseMutationOptions<Hash, Error, WalletWriteContractMutationVariables<TExtras>, unknown>,
   'mutationFn'
 > & {
@@ -118,6 +118,57 @@ export type useCofheWriteContractOptions<TExtras = unknown> = Omit<
    * or none.
    */
   invalidates?: CofheWriteInvalidates;
+};
+
+/** @deprecated Use `UseCofheWriteContractParameters`. */
+export type useCofheWriteContractOptions<TExtras = unknown> = UseCofheWriteContractParameters<TExtras>;
+
+/**
+ * What `writeContract` and `writeContractAsync` take: the write (see `WalletWriteContractParams`),
+ * or the write with `extras` that the mutation callbacks receive.
+ */
+export type UseCofheWriteContractVariables<
+  TAbi extends Abi | readonly unknown[] = Abi,
+  TFunctionName extends ContractFunctionName<TAbi, 'payable' | 'nonpayable'> = ContractFunctionName<
+    TAbi,
+    'payable' | 'nonpayable'
+  >,
+  TArgs extends ContractFunctionArgs<TAbi, 'payable' | 'nonpayable', TFunctionName> = ContractFunctionArgs<
+    TAbi,
+    'payable' | 'nonpayable',
+    TFunctionName
+  >,
+  TChainOverride extends Chain | undefined = undefined,
+  TExtras = unknown,
+> =
+  | WalletWriteContractParams<TAbi, TFunctionName, TArgs, TChainOverride>
+  | {
+      writeContractInput: WalletWriteContractParams<TAbi, TFunctionName, TArgs, TChainOverride>;
+      extras: TExtras;
+    };
+
+export type UseCofheWriteContractReturnType<TExtras = unknown> = UseMutationResult<
+  Hash,
+  Error,
+  WalletWriteContractMutationVariables<TExtras>,
+  unknown
+> & {
+  writeContractAsync: <
+    TAbi extends Abi | readonly unknown[],
+    TFunctionName extends ContractFunctionName<TAbi, 'payable' | 'nonpayable'>,
+    TArgs extends ContractFunctionArgs<TAbi, 'payable' | 'nonpayable', TFunctionName>,
+    TChainOverride extends Chain | undefined = undefined,
+  >(
+    params: UseCofheWriteContractVariables<TAbi, TFunctionName, TArgs, TChainOverride, TExtras>
+  ) => Promise<Hash>;
+  writeContract: <
+    TAbi extends Abi | readonly unknown[],
+    TFunctionName extends ContractFunctionName<TAbi, 'payable' | 'nonpayable'>,
+    TArgs extends ContractFunctionArgs<TAbi, 'payable' | 'nonpayable', TFunctionName>,
+    TChainOverride extends Chain | undefined = undefined,
+  >(
+    params: UseCofheWriteContractVariables<TAbi, TFunctionName, TArgs, TChainOverride, TExtras>
+  ) => void;
 };
 
 function isQueryKeyTarget(target: CofheWriteInvalidationTarget): target is QueryKey {
@@ -258,35 +309,8 @@ async function invalidateOnceMined(params: {
  * Unlike `useCofheWriteContract`, this accepts viem's full `writeContract` parameter type.
  */
 export function useCofheWriteContract<TExtras = unknown>(
-  options?: useCofheWriteContractOptions<TExtras>
-): UseMutationResult<Hash, Error, WalletWriteContractMutationVariables<TExtras>, unknown> & {
-  writeContractAsync: <
-    TAbi extends Abi | readonly unknown[],
-    TFunctionName extends ContractFunctionName<TAbi, 'payable' | 'nonpayable'>,
-    TArgs extends ContractFunctionArgs<TAbi, 'payable' | 'nonpayable', TFunctionName>,
-    TChainOverride extends Chain | undefined = undefined,
-  >(
-    params:
-      | WalletWriteContractParams<TAbi, TFunctionName, TArgs, TChainOverride>
-      | {
-          writeContractInput: WalletWriteContractParams<TAbi, TFunctionName, TArgs, TChainOverride>;
-          extras: TExtras;
-        }
-  ) => Promise<Hash>;
-  writeContract: <
-    TAbi extends Abi | readonly unknown[],
-    TFunctionName extends ContractFunctionName<TAbi, 'payable' | 'nonpayable'>,
-    TArgs extends ContractFunctionArgs<TAbi, 'payable' | 'nonpayable', TFunctionName>,
-    TChainOverride extends Chain | undefined = undefined,
-  >(
-    params:
-      | WalletWriteContractParams<TAbi, TFunctionName, TArgs, TChainOverride>
-      | {
-          writeContractInput: WalletWriteContractParams<TAbi, TFunctionName, TArgs, TChainOverride>;
-          extras: TExtras;
-        }
-  ) => void;
-} {
+  options?: UseCofheWriteContractParameters<TExtras>
+): UseCofheWriteContractReturnType<TExtras> {
   const walletClient = useCofheWalletClient();
   const publicClient = useCofhePublicClient();
   const queryClient = useInternalQueryClient();

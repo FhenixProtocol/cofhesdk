@@ -1,32 +1,82 @@
 ## @cofhe/react (src/index.ts)
+type  CofheACPInput
 value CofheACPScope
 type  CofheACPStatus
 value CofheProvider
 type  CofheReadContractsItem
+type  CofheShareLabel
 type  CofheWriteInvalidationTarget
 value createCofheConfig
 value useCofheACPs
+type  UseCofheACPsParameters
+type  UseCofheACPsReturnType
 value useCofheACPStatus
+type  UseCofheACPStatusReturnType
 value useCofheActiveACP
+type  UseCofheActiveACPReturnType
 value useCofheClient
+type  UseCofheClientReturnType
 value useCofheConnection
+type  UseCofheConnectionReturnType
 value useCofheCreateACP
+type  UseCofheCreateACPParameters
+type  UseCofheCreateACPReturnType
+type  UseCofheCreateACPVariables
 value useCofheDecrypt
+type  UseCofheDecryptParameters
+type  UseCofheDecryptQueryOptions
+type  UseCofheDecryptReturnType
 value useCofheEnabled
+type  UseCofheEnabledReturnType
 value useCofheEncrypt
+type  UseCofheEncryptParameters
+type  UseCofheEncryptReturnType
+type  UseCofheEncryptVariables
 value useCofheImportShared
+type  UseCofheImportSharedParameters
+type  UseCofheImportSharedReturnType
+type  UseCofheImportSharedVariables
 value useCofheIncomingShares
+type  UseCofheIncomingSharesParameters
+type  UseCofheIncomingSharesReturnType
 value useCofheReadContract
+type  UseCofheReadContractParameters
+type  UseCofheReadContractQueryOptions
+type  UseCofheReadContractReturnType
 value useCofheReadContracts
+type  UseCofheReadContractsParameters
+type  UseCofheReadContractsQueryOptions
+type  UseCofheReadContractsReturnType
 value useCofheRemoveACP
+type  UseCofheRemoveACPParameters
+type  UseCofheRemoveACPReturnType
 value useCofheRemoveShare
+type  UseCofheRemoveShareParameters
+type  UseCofheRemoveShareReturnType
 value useCofheRevokeACP
+type  UseCofheRevokeACPParameters
+type  UseCofheRevokeACPReturnType
 value useCofheSelectACP
+type  UseCofheSelectACPParameters
+type  UseCofheSelectACPReturnType
 value useCofheShareLabels
+type  UseCofheShareLabelsOptions
+type  UseCofheShareLabelsParameters
+type  UseCofheShareLabelsReturnType
 value useCofheShareOnChain
+type  UseCofheShareOnChainParameters
+type  UseCofheShareOnChainReturnType
+type  UseCofheShareOnChainVariables
 value useCofheSimulateWriteContract
+type  UseCofheSimulateWriteContractParameters
+type  UseCofheSimulateWriteContractQueryOptions
+type  UseCofheSimulateWriteContractReturnType
 value useCofheTaskManagerAddress
+type  UseCofheTaskManagerAddressReturnType
 value useCofheWriteContract
+type  UseCofheWriteContractParameters
+type  UseCofheWriteContractReturnType
+type  UseCofheWriteContractVariables
 
 ## @cofhe/react/internal (src/internal.ts)
 type  ACPState
@@ -102,10 +152,10 @@ value useCofheEncryptAndWriteContract
 value useCofhePublicClient
 value useCofheReadContractAndDecrypt  @deprecated
 type  UseCofheReadContractQueryOptions
-type  UseCofheReadContractResult
+type  UseCofheReadContractResult  @deprecated
 type  UseCofheReadContractsQueryOptions
-type  UseCofheReadContractsResult
-type  UseCofheShareLabelsResult
+type  UseCofheReadContractsResult  @deprecated
+type  UseCofheShareLabelsResult  @deprecated
 value useCofheStatuses
 value useCofheToken
 value useCofheTokenApprove
@@ -124,7 +174,7 @@ value useCofheTokenTransfer
 value useCofheTokenUnshield
 value useCofheTransactions
 value useCofheWalletClient
-type  useCofheWriteContractOptions
+type  useCofheWriteContractOptions  @deprecated
 value useCustomTokensStore
 value useInternalQueryClient
 value useInvalidationContextStore

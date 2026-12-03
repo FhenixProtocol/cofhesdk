@@ -30,7 +30,7 @@ export function constructCofheDecryptQueryKey(params: {
  * What `useCofheDecrypt` returns: the query result of the decrypt, and the two cases in which no
  * decrypt is sent and no value will arrive.
  */
-export type UseCofheDecryptResult<TData> = UseQueryResult<TData, Error> & {
+export type UseCofheDecryptReturnType<TData> = UseQueryResult<TData, Error> & {
   /**
    * The handle is 0: the contract never wrote this value, so there is no ciphertext. Nothing is sent
    * for decryption and `data` stays undefined. The contract library computes with such a handle as
@@ -46,6 +46,35 @@ export type UseCofheDecryptResult<TData> = UseQueryResult<TData, Error> & {
   isOutOfScope: boolean;
 };
 
+/** @deprecated Use `UseCofheDecryptReturnType`. */
+export type UseCofheDecryptResult<TData> = UseCofheDecryptReturnType<TData>;
+
+/** What `useCofheDecrypt` takes: the ciphertext, and where and with which ACP to decrypt it. */
+export type UseCofheDecryptParameters<U extends FheTypes = FheTypes> = {
+  input?: EncryptedReturnTypeByUtype<U>;
+  onPoll?: DecryptPollCallbackFunction;
+  /** Consumer-supplied metadata for debug/activity views. */
+  meta?: CofheDecryptMeta;
+  /** Structural context from the originating read (address/method), for recognition. */
+  context?: { chainId?: number; address?: string; functionName?: string };
+  /**
+   * The chain the ciphertext lives on — the connected chain by default. Gates on and decrypts
+   * with THAT chain's active ACP, e.g. for a value read through a chain-pinned read.
+   */
+  chainId?: number;
+  /**
+   * Decrypt with this ACP (or the hash of a stored one) instead of the enclosing
+   * `<CofheACPScope>` or the active ACP. The active ACP is not changed.
+   */
+  acp?: CofheACPInput;
+};
+
+/** The React Query options of `useCofheDecrypt`, its second argument. */
+export type UseCofheDecryptQueryOptions<U extends FheTypes = FheTypes, TSelectedData = UnsealedItem<U>> = Omit<
+  UseQueryOptions<UnsealedItem<U>, Error, TSelectedData>,
+  'queryKey' | 'queryFn'
+>;
+
 /**
  * Hook to decrypt a ciphertext using the Cofhe client.
  * @param input - Ciphertext and FHE type
@@ -57,33 +86,9 @@ export type UseCofheDecryptResult<TData> = UseQueryResult<TData, Error> & {
  *   `isOutOfScope` for the two cases in which nothing is sent
  */
 export function useCofheDecrypt<U extends FheTypes, TSeletedData = UnsealedItem<U>>(
-  {
-    input,
-    onPoll,
-    meta,
-    context,
-    chainId,
-    acp,
-  }: {
-    input?: EncryptedReturnTypeByUtype<U>;
-    onPoll?: DecryptPollCallbackFunction;
-    /** Consumer-supplied metadata for debug/activity views. */
-    meta?: CofheDecryptMeta;
-    /** Structural context from the originating read (address/method), for recognition. */
-    context?: { chainId?: number; address?: string; functionName?: string };
-    /**
-     * The chain the ciphertext lives on — the connected chain by default. Gates on and decrypts
-     * with THAT chain's active ACP, e.g. for a value read through a chain-pinned read.
-     */
-    chainId?: number;
-    /**
-     * Decrypt with this ACP (or the hash of a stored one) instead of the enclosing
-     * `<CofheACPScope>` or the active ACP. The active ACP is not changed.
-     */
-    acp?: CofheACPInput;
-  },
-  queryOptions?: Omit<UseQueryOptions<UnsealedItem<U>, Error, TSeletedData>, 'queryKey' | 'queryFn'>
-): UseCofheDecryptResult<TSeletedData> {
+  { input, onPoll, meta, context, chainId, acp }: UseCofheDecryptParameters<U>,
+  queryOptions?: UseCofheDecryptQueryOptions<U, TSeletedData>
+): UseCofheDecryptReturnType<TSeletedData> {
   const { client } = useCofheContext();
   // The chain this decrypt runs on: the one given, else the connected chain. It picks the ACP
   // below and the threshold network inside the builder, so it is part of the cache key.

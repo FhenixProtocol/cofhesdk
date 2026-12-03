@@ -12,8 +12,10 @@ const getConnectionSnapshotConstructor = (client: CofheClient) => () => client.g
 
 const DEFAULT_SNAPSHOT_GETTER = () => CONNECT_STORE_DEFAULTS;
 
+export type UseCofheConnectionReturnType = CofheClientConnectionState;
+
 // sync core store
-export const useCofheConnection = (): CofheClientConnectionState => {
+export const useCofheConnection = (): UseCofheConnectionReturnType => {
   const client = useCofheContext().client;
   const { subscribeToConnection, getConnectionSnapshot } = useMemo(() => {
     return {
