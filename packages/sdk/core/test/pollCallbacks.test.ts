@@ -17,6 +17,8 @@ describe('decrypt request retries and onPoll', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    // Middle of each jitter window: a first 204 waits 750 ms.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
   });
 
   afterEach(() => {
@@ -44,8 +46,6 @@ describe('decrypt request retries and onPoll', () => {
   });
 
   it('tnDecryptV2 calls onPoll for 204 submit retries', async () => {
-    // Middle of the first jitter window (500 ms to 1 s).
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const onPoll = vi.fn();
 
     let submitCalls = 0;
@@ -174,22 +174,22 @@ describe('decrypt request retries and onPoll', () => {
     expect(onPoll).not.toHaveBeenCalled();
   });
 
-  it('tnDecryptV2 starts the 204 wait at its first window after access-denied retries', async () => {
-    // Middle of each jitter window: the first 204 waits 750 ms.
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  it('tnDecryptV2 retries not_publicly_allowed inside the access-denied retry window, then waits a first 204 window, then returns the result', async () => {
     const onPoll = vi.fn();
     let calls = 0;
     const fetchMock = vi.fn(async (url: string, options?: any) => {
       if (url === `${thresholdNetworkUrl}/v2/decrypt` && options?.method === 'POST') {
         calls += 1;
-        if (calls <= 3) {
+        // The network has not seen the grant for the first two requests.
+        if (calls <= 2) {
           return makeMockResponse({
             ok: false,
             status: 403,
             json: async () => ({ error: 'not_publicly_allowed' }),
           });
         }
-        if (calls === 4) {
+        // Then the result is not ready yet, once.
+        if (calls === 3) {
           return makeMockResponse({
             ok: true,
             status: 204,
@@ -209,52 +209,6 @@ describe('decrypt request retries and onPoll', () => {
           }),
         });
       }
-      throw new Error(`Unexpected fetch: ${url}`);
-    });
-
-    global.fetch = fetchMock as any;
-
-    const promise = tnDecryptV2({
-      ctHash: 1n,
-      chainId: 1,
-      acp: null,
-      thresholdNetworkUrl,
-      onPoll,
-      accessDeniedRetryTimeoutMs: 30_000,
-    });
-
-    await vi.advanceTimersByTimeAsync(3_750);
-    await promise;
-
-    expect(fetchMock).toHaveBeenCalledTimes(5);
-    expect(onPoll).toHaveBeenLastCalledWith(expect.objectContaining({ attemptIndex: 3, intervalMs: 750 }));
-  });
-
-  it('tnDecryptV2 retries not_publicly_allowed inside the access-denied retry window, then returns the result', async () => {
-    const onPoll = vi.fn();
-    let calls = 0;
-    const fetchMock = vi.fn(async (url: string, options?: any) => {
-      if (url === `${thresholdNetworkUrl}/v2/decrypt` && options?.method === 'POST') {
-        calls += 1;
-        // The network has not seen the grant for the first two requests.
-        if (calls <= 2) {
-          return makeMockResponse({
-            ok: false,
-            status: 403,
-            json: async () => ({ error: 'not_publicly_allowed' }),
-          });
-        }
-        return makeMockResponse({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            request_id: 'req-after-grant',
-            decrypted: [0x00, 0x00, 0x00, 0x5c],
-            signature: `${'01'.repeat(32)}${'02'.repeat(32)}1b`,
-            encryption_type: 4,
-          }),
-        });
-      }
 
       throw new Error(`Unexpected fetch: ${url}`);
     });
@@ -270,13 +224,15 @@ describe('decrypt request retries and onPoll', () => {
       accessDeniedRetryTimeoutMs: 30_000,
     });
 
-    await vi.advanceTimersByTimeAsync(2_000);
+    // Two 1 s access-denied waits, then the first 204 window: the denials do not lengthen it.
+    await vi.advanceTimersByTimeAsync(2_750);
     const result = await promise;
 
     expect(result.decryptedValue).toBe(92n);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(onPoll).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(onPoll).toHaveBeenCalledTimes(3);
     expect(onPoll).toHaveBeenCalledWith(expect.objectContaining({ requestId: '', attemptIndex: 0 }));
+    expect(onPoll).toHaveBeenLastCalledWith(expect.objectContaining({ attemptIndex: 2, intervalMs: 750 }));
   });
 
   it('tnDecryptV2 fails with the denial once the access-denied retry window ends', async () => {
@@ -400,8 +356,6 @@ describe('decrypt request retries and onPoll', () => {
   });
 
   it('tnSealOutputV2 calls onPoll for 204 submit retries', async () => {
-    // Middle of the first jitter window (500 ms to 1 s).
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const onPoll = vi.fn();
 
     let submitCalls = 0;
