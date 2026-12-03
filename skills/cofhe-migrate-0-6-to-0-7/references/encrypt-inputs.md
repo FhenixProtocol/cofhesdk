@@ -90,8 +90,7 @@ Internal HTTP clients `zkVerify` / `VerifyResult` / `VerifyResultRaw` are replac
 
 ## `@cofhe/abi` — ABI detection and helpers
 
-Only relevant if the project calls `@cofhe/abi` directly, or uses
-`useCofheEncryptAndWriteContract` against hand-written ABI types.
+Only relevant if the project calls `@cofhe/abi` directly.
 
 - **Detection changed shape.** `extractEncryptableValues` / `insertEncryptedValues` no longer
   recognise the `struct InEuintXX` tuple shapes. They now detect `externalEbool` … `externalEaddress`

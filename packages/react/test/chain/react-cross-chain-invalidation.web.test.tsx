@@ -24,8 +24,8 @@ import { QueryClient } from '@tanstack/react-query';
 import { createPublicClient, createWalletClient, custom, defineChain, type Address, type Chain, type Hash } from 'viem';
 import { hardhat as hardhatCofheChain } from '@cofhe/sdk/chains';
 import { CofheProvider, createCofheConfig, useCofheReadContract, useCofheWriteContract } from '@cofhe/react';
-import { type CofheWriteInvalidates } from '@cofhe/react/internal';
-import { useInvalidationContextStore } from '@cofhe/react/internal';
+import { type CofheWriteInvalidates } from '@cofhe/react';
+import { useInvalidationContextStore } from '@/stores/invalidationContextStore';
 import { freshAccount } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');
