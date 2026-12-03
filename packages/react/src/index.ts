@@ -65,7 +65,6 @@ export {
   type UseCofheWriteContractVariables,
   type UseCofheWriteContractReturnType,
 } from '@/hooks/useCofheWriteContract';
-export { type InvalidationContextQueryFilters } from './utils/invalidationContext';
 
 // ACPs
 export { useCofheACPs, useCofheActiveACP, useCofheRemoveACP, useCofheSelectACP } from '@/hooks/index';

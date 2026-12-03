@@ -12,7 +12,6 @@ type  CofheShareLabel
 type  CofheWriteInvalidates
 type  CofheWriteInvalidationTarget
 value createCofheConfig
-type  InvalidationContextQueryFilters
 value useCofheACPs
 type  UseCofheACPsParameters
 type  UseCofheACPsReturnType
@@ -90,20 +89,8 @@ value actionToString
 value addCofheTransaction
 type  AddCofheTransactionInput
 type  BuiltInTransactionActionType
-value COFHE_STATUS_IDS
-type  CofheACPInput
-type  CofheDecryptMeta
-value CofheFloatingButtonProvider
-type  CofheProviderProps
 type  CofheReadContractsContract
 type  CofheReadContractsData
-type  CofheReadInvalidationDescriptor
-type  CofheShareLabel
-type  CofheStatus
-type  CofheStatusActionIntent
-value CofheStatusActionIntents
-type  CofheStatusId
-type  CofheWriteInvalidates
 type  ConfidentialToken
 type  CustomTransactionActionType
 type  DecryptionActivityCategory
@@ -118,12 +105,10 @@ value getCofheTokenShieldCallArgs
 value getCofheTokenUnshieldCallArgs
 value getConfidentialDecimals
 value getPublicDecimals
-type  InvalidationContextQueryFilters
 value isCustomTransactionActionType
 value isWrappedEthToken
 type  JsonValue
 type  NewTransaction
-value sortCofheStatuses
 value statusToString
 type  Transaction
 type  TransactionActionString
@@ -139,12 +124,9 @@ value useCofheAllACPs  @deprecated
 value useCofheContext
 value useCofheDecryptionActivity
 value useCofheReadContractAndDecrypt  @deprecated
-type  UseCofheReadContractQueryOptions
 type  UseCofheReadContractResult  @deprecated
-type  UseCofheReadContractsQueryOptions
 type  UseCofheReadContractsResult  @deprecated
 type  UseCofheShareLabelsResult  @deprecated
-value useCofheStatuses
 value useCofheTokenApprove
 value useCofheTokenClaimable
 value useCofheTokenClaims

@@ -9,7 +9,6 @@ export {
   getCofheTokenShieldCallArgs,
   getCofheTokenUnshieldCallArgs,
   useCofheAllACPs,
-  useCofheStatuses,
   useCofheTokenClaimable,
   useCofheTokenClaims,
   useCofheTokenApprove,
@@ -34,7 +33,7 @@ export {
 
 export { useCofheReadContractAndDecrypt } from '@/hooks/useCofheReadContractAndDecrypt';
 
-export { type CofheShareLabel, type UseCofheShareLabelsResult } from '@/hooks/acps/useCofheShareLabels';
+export { type UseCofheShareLabelsResult } from '@/hooks/acps/useCofheShareLabels';
 
 // Utils
 export { formatRelativeTime, getBlockExplorerTxUrl, isWrappedEthToken, truncateHash } from './utils/index';
@@ -62,10 +61,6 @@ export {
 // Types
 export type { TransactionRenderer, TransactionRendererProps, TransactionRenderers } from './types/index';
 
-export { CofheFloatingButtonProvider, sortCofheStatuses } from './components/index';
-export { COFHE_STATUS_IDS, CofheStatusActionIntents } from './components/CofheFloatingButton/types';
-
-export type { CofheStatus, CofheStatusActionIntent, CofheStatusId } from './components/CofheFloatingButton/types';
 export type { ConfidentialToken } from './types/token';
 export { getConfidentialDecimals, getPublicDecimals } from './types/token';
 
@@ -83,24 +78,14 @@ export { useInternalQueryClient } from './providers/index';
 
 // Thin accessors and setup helpers
 export { useCofheContext } from './providers/index';
-export type { CofheDecryptMeta } from './meta';
 
-// A type of the `invalidates` option; the main entry exports it too
-export { type InvalidationContextQueryFilters } from './utils/invalidationContext';
-
-// Option and result types of the hooks in the main entry. The main entry exports them now, some
-// under a new name (`Use<Hook>Parameters`, `Use<Hook>ReturnType`); the old names are deprecated.
-export type { CofheProviderProps } from './types/index';
-export type { CofheACPInput } from '@/hooks/useCofheACPScope';
-export type { UseCofheReadContractResult, UseCofheReadContractQueryOptions } from '@/hooks/useCofheReadContract';
+// Types of the read and write hooks that the main entry does not export: two building blocks of
+// `useCofheReadContracts`, and the former names of types the main entry now exports as
+// `Use<Hook>Parameters` and `Use<Hook>ReturnType`.
+export type { UseCofheReadContractResult } from '@/hooks/useCofheReadContract';
 export type {
   CofheReadContractsContract,
   CofheReadContractsData,
   UseCofheReadContractsResult,
-  UseCofheReadContractsQueryOptions,
 } from '@/hooks/useCofheReadContracts';
-export type {
-  useCofheWriteContractOptions,
-  CofheWriteInvalidates,
-  CofheReadInvalidationDescriptor,
-} from '@/hooks/useCofheWriteContract';
+export type { useCofheWriteContractOptions } from '@/hooks/useCofheWriteContract';
