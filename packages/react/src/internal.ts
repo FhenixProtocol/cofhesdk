@@ -86,17 +86,10 @@ export { useInternalQueryClient } from './providers/index';
 export { useCofheContext } from './providers/index';
 export { createCofheClient } from '@cofhe/sdk/web';
 export { useCofheWalletClient } from '@/hooks/index';
-export { useCofheACPScope } from '@/hooks/useCofheACPScope';
 export type { CofheDecryptMeta } from './meta';
 
-// What the read and write hooks use to keep reads fresh after a write
-export { constructCofheReadContractQueryForInvalidation } from '@/hooks/useCofheReadContract';
-export {
-  invalidateQueriesWithContext,
-  findMatchingInvalidationContext,
-  type InvalidationContextQueryFilters,
-} from './utils/invalidationContext';
-export { useInvalidationContextStore } from './stores/invalidationContextStore';
+// A type of the `invalidates` option; the main entry exports it too
+export { type InvalidationContextQueryFilters } from './utils/invalidationContext';
 
 // Option and result types of the hooks in the main entry. The main entry exports them now, some
 // under a new name (`Use<Hook>Parameters`, `Use<Hook>ReturnType`); the old names are deprecated.

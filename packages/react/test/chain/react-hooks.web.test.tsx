@@ -46,12 +46,9 @@ import {
   useCofheWriteContract,
   type CofheWriteInvalidationTarget,
 } from '@cofhe/react';
-import {
-  constructCofheReadContractQueryForInvalidation,
-  findMatchingInvalidationContext,
-  invalidateQueriesWithContext,
-  useInvalidationContextStore,
-} from '@cofhe/react/internal';
+import { constructCofheReadContractQueryForInvalidation } from '@/hooks/useCofheReadContract';
+import { findMatchingInvalidationContext, invalidateQueriesWithContext } from '@/utils/invalidationContext';
+import { useInvalidationContextStore } from '@/stores/invalidationContextStore';
 import { freshAccount } from './fixtures';
 
 const ANVIL_RPC = inject('anvilRpc');
