@@ -376,6 +376,8 @@ describe('decrypt request retries and onPoll', () => {
     expect(onPoll).toHaveBeenLastCalledWith(
       expect.objectContaining({ operation: 'decrypt', requestId: '', timeoutMs: 5 * 60 * 1000 })
     );
+    // The last wait ends at the budget, and no submit goes out with no wait.
+    expect(onPoll.mock.calls.every(([ctx]) => ctx.intervalMs > 0)).toBe(true);
   });
 
   it('tnSealOutputV2 fails when a 200 carries a request_id and no result, without asking a status endpoint', async () => {
@@ -678,5 +680,7 @@ describe('decrypt request retries and onPoll', () => {
     expect(onPoll).toHaveBeenLastCalledWith(
       expect.objectContaining({ operation: 'sealoutput', requestId: '', timeoutMs: 5 * 60 * 1000 })
     );
+    // The last wait ends at the budget, and no submit goes out with no wait.
+    expect(onPoll.mock.calls.every(([ctx]) => ctx.intervalMs > 0)).toBe(true);
   });
 });

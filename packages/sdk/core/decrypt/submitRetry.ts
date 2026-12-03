@@ -121,7 +121,7 @@ export function throwIfSubmitRetryTimedOut(params: {
   const { operationLabel, errorCode, status, elapsedMs, overallTimeoutMs, thresholdNetworkUrl, body, attemptIndex } =
     params;
 
-  if (elapsedMs > overallTimeoutMs) {
+  if (elapsedMs >= overallTimeoutMs) {
     throw new CofheError({
       code: errorCode,
       message: `${operationLabel} result was not ready after retrying for ${overallTimeoutMs}ms`,
