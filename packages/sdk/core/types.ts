@@ -472,6 +472,7 @@ export type DecryptPollCallbackContext = {
   requestId: string;
   attemptIndex: number;
   elapsedMs: number;
+  /** Wait before the next attempt, in ms. It varies from one retry to the next. */
   intervalMs: number;
   timeoutMs: number;
 };

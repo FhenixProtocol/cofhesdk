@@ -12,7 +12,7 @@ import {
 } from './submitRetry.js';
 
 const SEAL_OUTPUT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes total across submit retries
-const SUBMIT_RETRY_INTERVAL_MS = 1000; // access-denied retries; a 204 waits submitRetryDelayMs
+const ACCESS_DENIED_RETRY_INTERVAL_MS = 1000;
 
 // V2 API response types
 type SealOutputSubmitResponse = {
@@ -130,6 +130,8 @@ async function submitSealOutputRequest(
     acp,
   };
   let attemptIndex = 0;
+  // Only 204s grow the wait; an access-denied retry has its own fixed interval.
+  let notReadyRetries = 0;
 
   for (;;) {
     let response: Response;
@@ -177,10 +179,10 @@ async function submitSealOutputRequest(
           requestId: '',
           attemptIndex,
           elapsedMs,
-          intervalMs: SUBMIT_RETRY_INTERVAL_MS,
+          intervalMs: ACCESS_DENIED_RETRY_INTERVAL_MS,
           timeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
         });
-        await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_INTERVAL_MS));
+        await new Promise((resolve) => setTimeout(resolve, ACCESS_DENIED_RETRY_INTERVAL_MS));
         attemptIndex += 1;
         continue;
       }
@@ -238,7 +240,8 @@ async function submitSealOutputRequest(
       attemptIndex,
     });
 
-    const delayMs = submitRetryDelayMs(attemptIndex);
+    // Never sleep past the budget: the next check would only throw.
+    const delayMs = Math.min(submitRetryDelayMs(notReadyRetries), SEAL_OUTPUT_TIMEOUT_MS - elapsedMs);
     onPoll?.({
       operation: 'sealoutput',
       requestId: '',
@@ -249,6 +252,7 @@ async function submitSealOutputRequest(
     });
 
     await new Promise((resolve) => setTimeout(resolve, delayMs));
+    notReadyRetries += 1;
     attemptIndex += 1;
   }
 }

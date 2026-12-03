@@ -74,15 +74,15 @@ describe('classifySubmitResponse', () => {
 });
 
 describe('submitRetryDelayMs', () => {
-  it('doubles from about 1 s to a 10 s cap, random in the upper half of each window', () => {
+  it('waits 0.5–1 s first, then 1–2 s, random in the upper half of each window', () => {
     const random = vi.spyOn(Math, 'random');
 
     random.mockReturnValue(0);
-    expect([0, 1, 2, 3, 4, 10].map(submitRetryDelayMs)).toEqual([500, 1000, 2000, 4000, 5000, 5000]);
+    expect([0, 1, 2, 10].map(submitRetryDelayMs)).toEqual([500, 1000, 1000, 1000]);
 
     random.mockReturnValue(0.999999);
     expect(submitRetryDelayMs(0)).toBeCloseTo(1000, 0);
-    expect(submitRetryDelayMs(10)).toBeCloseTo(10_000, 0);
+    expect(submitRetryDelayMs(10)).toBeCloseTo(2000, 0);
 
     random.mockRestore();
   });
