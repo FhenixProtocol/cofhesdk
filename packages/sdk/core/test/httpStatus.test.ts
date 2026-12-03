@@ -42,15 +42,6 @@ describe('httpStatus on errors from an HTTP response', () => {
     expect(error.toString()).toContain('[ZK_VERIFY_FAILED] (http: 400)');
   });
 
-  it('zkVerifyBatch leaves httpStatus unset when no response arrived', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-
-    const error = await rejection(verify());
-
-    expect(error.code).toBe(CofheErrorCode.ZkVerifyFailed);
-    expect(error.httpStatus).toBeUndefined();
-  });
-
   it('tnDecryptV1 keeps the status of a threshold network error', async () => {
     vi.stubGlobal(
       'fetch',

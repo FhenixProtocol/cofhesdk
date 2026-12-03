@@ -1,6 +1,6 @@
 import { TFHE_RS_ZK_MAX_BITS, TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT } from '../consts';
 import { CofheError, CofheErrorCode, isCofheError } from '../error';
-import { type EncryptableItem, FheTypes, type TfheThreadsSetting } from '../types';
+import { type EncryptableItem, FheTypes } from '../types';
 import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes, sleep } from '../utils';
 
 // ===== TYPES =====
@@ -299,21 +299,16 @@ export const zkVerifyBatch = async (
   chainId: number,
   consumingContract: string
 ): Promise<VerifyBatchResult> => {
-  // Convert bytearray to hex string
-  const packed_list = toHexString(serializedBytes);
-
   const sz_byte = new Uint8Array([securityZone]);
 
-  // Construct request payload
-  const payload = {
-    packed_list,
+  // Built once, and the only copy of the hex proof kept across retries: every attempt sends it.
+  const body = JSON.stringify({
+    packed_list: toHexString(serializedBytes),
     account_addr: address,
     security_zone: sz_byte[0],
     chain_id: chainId,
     contract_address: consumingContract,
-  };
-
-  const body = JSON.stringify(payload);
+  });
 
   // Send request to verification server
   try {
@@ -321,27 +316,25 @@ export const zkVerifyBatch = async (
     let response: Response | undefined;
     let networkError: unknown;
     for (let retry = 0; ; retry++) {
-      try {
-        response = await fetch(`${verifierUrl}/verifyBatch`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body,
-        });
-      } catch (e) {
+      response = await fetch(`${verifierUrl}/verifyBatch`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body,
+      }).catch((e: unknown) => {
         // No answer arrived: usually a network error. A bad URL or a CORS block also lands here,
         // and fails the same way once the retries run out.
-        response = undefined;
         networkError = e;
-      }
+        return undefined;
+      });
       if (response && !isTemporaryVerifyStatus(response.status)) break;
 
       const delay = verifyRetryDelayMs(retry);
       if (retry >= ZK_VERIFY_MAX_RETRIES || Date.now() - startedAt + delay >= ZK_VERIFY_RETRY_DEADLINE_MS) break;
-      // Nothing reads the body of an answer we retry; cancel it so it frees its connection. A body
-      // that already failed (a reset mid-body) rejects the cancel; that must not end the retry.
-      await response?.body?.cancel().catch(() => undefined);
+      // Nothing reads the body of an answer we retry; cancel it during the wait so it frees its
+      // connection. A body that already failed (a reset mid-body) rejects the cancel, which is ignored.
+      void response?.body?.cancel().catch(() => undefined);
       await sleep(delay);
     }
     if (!response) throw networkError;
