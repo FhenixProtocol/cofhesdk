@@ -84,4 +84,14 @@ describe('public exports', () => {
   it('match the recorded list', async () => {
     await expect(listExports()).toMatchFileSnapshot('./exports.snap.txt');
   }, 120_000);
+
+  // A hook whose types cannot be named leaves the app that wraps it to rebuild them by hand.
+  it('exports the return type of every hook in the main entry', () => {
+    const main = listExports().split('\n\n')[0].split('\n').slice(1);
+    const names = new Set(main.map((line) => line.slice(6).split(' ')[0]));
+    const hooks = [...names].filter((name) => /^use[A-Z]/.test(name));
+    expect(hooks.length).toBeGreaterThan(0);
+    const missing = hooks.map((hook) => `U${hook.slice(1)}ReturnType`).filter((type) => !names.has(type));
+    expect(missing).toEqual([]);
+  }, 120_000);
 });

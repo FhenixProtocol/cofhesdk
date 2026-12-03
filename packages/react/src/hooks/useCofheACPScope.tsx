@@ -127,12 +127,15 @@ export function useCofheACPScope(): CofheACPScopeValue | null {
   return useContext(CofheACPScopeContext);
 }
 
+/** What `useCofheACPStatus` returns; the same shape a `<CofheACPScope>` gives its subtree. */
+export type UseCofheACPStatusReturnType = CofheACPScopeValue;
+
 /**
  * The on-chain status of one ACP (or of a stored ACP given by hash), checked when mounted, every
  * minute and on window focus; see `CofheACPStatus`. `status === 'revoked'` after
  * `useCofheRevokeACP` mines. Independent of any scope.
  */
-export function useCofheACPStatus(acp: CofheACPInput | undefined, chainId?: number): CofheACPScopeValue {
+export function useCofheACPStatus(acp: CofheACPInput | undefined, chainId?: number): UseCofheACPStatusReturnType {
   const resolved = useResolvedACP(acp, chainId);
   const status = useChosenACPStatus(resolved, chainId);
   return useMemo(() => describeACP(resolved, status), [resolved, status]);

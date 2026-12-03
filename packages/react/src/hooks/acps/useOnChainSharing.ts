@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import type { Hex } from 'viem';
 import type { ACP, ImportSharedACPOptions, IncomingShare, RecipientACP, ShareLabel } from '@cofhe/sdk/acps';
 import { CofheError, isCofheError, CofheErrorCode } from '@cofhe/sdk';
@@ -32,6 +33,31 @@ async function mined(client: ReturnType<typeof useCofheClient>, hash: Hex): Prom
   return hash;
 }
 
+export type UseCofheIncomingSharesParameters = { enabled?: boolean; refetchIntervalMs?: number };
+export type UseCofheIncomingSharesReturnType = UseQueryResult<IncomingShare[], Error>;
+
+export type UseCofheShareOnChainParameters = MutationCallbacks;
+/** The signed sharing ACP to post, alone or with the labels (or encoded metadata) of its handles. */
+export type UseCofheShareOnChainVariables = ACP | ({ acp: ACP } & ShareOnChainOptions);
+export type UseCofheShareOnChainReturnType = UseMutationResult<
+  { txHash: Hex; shareId: Hex },
+  Error,
+  UseCofheShareOnChainVariables
+>;
+
+export type UseCofheImportSharedParameters = MutationCallbacks & { activate?: boolean };
+/** The share to import: its exported JSON, import options, or a share read from the registry. */
+export type UseCofheImportSharedVariables = string | ImportSharedACPOptions | IncomingShare;
+export type UseCofheImportSharedReturnType = UseMutationResult<RecipientACP, Error, UseCofheImportSharedVariables>;
+
+export type UseCofheRemoveShareParameters = MutationCallbacks;
+/** `mutate` takes the share id; `data` is the hash of the mined transaction. */
+export type UseCofheRemoveShareReturnType = UseMutationResult<Hex, Error, Hex>;
+
+export type UseCofheRevokeACPParameters = MutationCallbacks;
+/** `mutate` takes the ACP to revoke; `data` is the hash of the mined transaction. */
+export type UseCofheRevokeACPReturnType = UseMutationResult<Hex, Error, ACP>;
+
 /**
  * Importable on-chain shares addressed to the connected account: unexpired, not revoked, and not
  * yet imported by this account (matched by issuer signature). Polls the share registry, resolved
@@ -41,7 +67,7 @@ async function mined(client: ReturnType<typeof useCofheClient>, hash: Hex): Prom
 export const useCofheIncomingShares = ({
   enabled = true,
   refetchIntervalMs = INCOMING_SHARES_REFETCH_MS,
-}: { enabled?: boolean; refetchIntervalMs?: number } = {}) => {
+}: UseCofheIncomingSharesParameters = {}): UseCofheIncomingSharesReturnType => {
   const cofheClient = useCofheClient();
   const account = useCofheAccount();
   const chainId = useCofheChainId();
@@ -78,10 +104,13 @@ export const useCofheIncomingShares = ({
  * Issuer side: post a signed sharing ACP to the on-chain share registry, optionally with the labels
  * of its handles (`{ acp, labels }`, one label per handle). Resolves once mined.
  */
-export const useCofheShareOnChain = ({ onSuccess, onError }: MutationCallbacks = {}) => {
+export const useCofheShareOnChain = ({
+  onSuccess,
+  onError,
+}: UseCofheShareOnChainParameters = {}): UseCofheShareOnChainReturnType => {
   const cofheClient = useCofheClient();
 
-  return useInternalMutation<{ txHash: Hex; shareId: Hex }, Error, ACP | ({ acp: ACP } & ShareOnChainOptions)>({
+  return useInternalMutation<{ txHash: Hex; shareId: Hex }, Error, UseCofheShareOnChainVariables>({
     onSuccess,
     onError,
     mutationFn: async (input) => {
@@ -103,11 +132,11 @@ export const useCofheImportShared = ({
   activate = true,
   onSuccess,
   onError,
-}: MutationCallbacks & { activate?: boolean } = {}) => {
+}: UseCofheImportSharedParameters = {}): UseCofheImportSharedReturnType => {
   const cofheClient = useCofheClient();
   const queryClient = useInternalQueryClient();
 
-  return useInternalMutation<RecipientACP, Error, string | ImportSharedACPOptions | IncomingShare>({
+  return useInternalMutation<RecipientACP, Error, UseCofheImportSharedVariables>({
     onSuccess,
     onError,
     onSettled: () => queryClient.invalidateQueries({ queryKey: [INCOMING_SHARES_KEY] }),
@@ -122,7 +151,10 @@ export const useCofheImportShared = ({
  * Remove a share from the registry: the recipient dismisses it (after importing, or to decline),
  * the issuer retracts a pending one. Resolves once mined.
  */
-export const useCofheRemoveShare = ({ onSuccess, onError }: MutationCallbacks = {}) => {
+export const useCofheRemoveShare = ({
+  onSuccess,
+  onError,
+}: UseCofheRemoveShareParameters = {}): UseCofheRemoveShareReturnType => {
   const cofheClient = useCofheClient();
   const queryClient = useInternalQueryClient();
 
@@ -138,7 +170,10 @@ export const useCofheRemoveShare = ({ onSuccess, onError }: MutationCallbacks = 
  * Issuer side: revoke an ACP through its revoker contract. Resolves once mined, then the ACP
  * on-chain status (`useCofheACPStatus`, `<CofheACPScope>`) re-reads as revoked.
  */
-export const useCofheRevokeACP = ({ onSuccess, onError }: MutationCallbacks = {}) => {
+export const useCofheRevokeACP = ({
+  onSuccess,
+  onError,
+}: UseCofheRevokeACPParameters = {}): UseCofheRevokeACPReturnType => {
   const cofheClient = useCofheClient();
   const queryClient = useInternalQueryClient();
 

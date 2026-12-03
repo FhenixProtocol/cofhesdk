@@ -190,6 +190,26 @@ const {
 
 The variables are `{ items, consumingContract, account?, chainId?, securityZone?, onStepChange? }`. `consumingContract` is required: the verifier binds it into the signature, so the batch can only be consumed by that contract.
 
+## Hook types
+
+Every hook exports the types of what it takes and returns, named after the hook, so a wrapper can spell them:
+
+| Name                                        | What it is                                |
+| ------------------------------------------- | ----------------------------------------- |
+| `Use<Hook>Parameters`                       | The first argument                        |
+| `Use<Hook>QueryOptions`, `Use<Hook>Options` | The second argument, where there is one   |
+| `Use<Hook>Variables`                        | What the returned mutation is called with |
+| `Use<Hook>ReturnType`                       | What the hook returns                     |
+
+```tsx
+import { useCofheDecrypt, type UseCofheDecryptParameters, type UseCofheDecryptReturnType } from '@cofhe/react';
+import { FheTypes } from '@cofhe/sdk';
+
+function useBalance(params: UseCofheDecryptParameters<FheTypes.Uint64>): UseCofheDecryptReturnType<bigint> {
+  return useCofheDecrypt(params);
+}
+```
+
 ## Styling
 
 The root `@cofhe/react` entrypoint is headless and does not load package styles.
