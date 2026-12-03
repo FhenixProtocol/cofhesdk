@@ -272,18 +272,23 @@ export const constructZkPoKMetadata = (
 };
 
 /**
- * The verifier sheds load with 503 + `Retry-After` before it looks at the request, so the same
- * proof can be sent again. Bounded so a verifier that stays down still fails the encrypt.
+ * The verifier answers 503 for every temporary failure, with no cause and no `Retry-After`. The
+ * load balancer in front of it answers its own 502 or 503 while the verifier restarts. So any 5xx
+ * except 500 is temporary; 500 is a server fault and a 4xx is a problem with the request. The
+ * verifier stores each object only if it is absent, so sending the same proof again is safe.
  */
-const ZK_VERIFY_BUSY_MAX_RETRIES = 3;
-const ZK_VERIFY_BUSY_DEFAULT_DELAY_MS = 1000;
-const ZK_VERIFY_BUSY_MAX_DELAY_MS = 5000;
+const ZK_VERIFY_MAX_RETRIES = 3;
+const ZK_VERIFY_BASE_DELAY_MS = 1000;
+/**
+ * No new attempt after this. A verifier that fails to store the ciphertexts answers after about
+ * 31 s; without this limit, a full storage outage would hold the encrypt for minutes.
+ */
+const ZK_VERIFY_RETRY_DEADLINE_MS = 30_000;
 
-const busyRetryDelayMs = (response: Response): number => {
-  const seconds = Number(response.headers.get('Retry-After'));
-  if (!Number.isFinite(seconds) || seconds <= 0) return ZK_VERIFY_BUSY_DEFAULT_DELAY_MS;
-  return Math.min(seconds * 1000, ZK_VERIFY_BUSY_MAX_DELAY_MS);
-};
+const isTemporaryVerifyStatus = (status: number): boolean => status > 500 && status < 600;
+
+/** Full jitter: clients that failed together do not all come back at the same moment. */
+const verifyRetryDelayMs = (retry: number): number => Math.random() * ZK_VERIFY_BASE_DELAY_MS * 2 ** retry;
 
 export const zkVerifyBatch = async (
   verifierUrl: string,
@@ -311,17 +316,26 @@ export const zkVerifyBatch = async (
 
   // Send request to verification server
   try {
+    const startedAt = Date.now();
+    const mayRetry = (retry: number) =>
+      retry < ZK_VERIFY_MAX_RETRIES && Date.now() - startedAt < ZK_VERIFY_RETRY_DEADLINE_MS;
+
     let response: Response;
-    for (let attempt = 0; ; attempt++) {
-      response = await fetch(`${verifierUrl}/verifyBatch`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body,
-      });
-      if (response.status !== 503 || attempt >= ZK_VERIFY_BUSY_MAX_RETRIES) break;
-      await sleep(busyRetryDelayMs(response));
+    for (let retry = 0; ; retry++) {
+      try {
+        response = await fetch(`${verifierUrl}/verifyBatch`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body,
+        });
+        if (!isTemporaryVerifyStatus(response.status) || !mayRetry(retry)) break;
+      } catch (e) {
+        // fetch rejects only when the request did not get an answer: a network error.
+        if (!mayRetry(retry)) throw e;
+      }
+      await sleep(verifyRetryDelayMs(retry));
     }
 
     if (!response.ok) {

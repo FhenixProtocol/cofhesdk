@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { zkVerifyBatch } from '../encrypt/zkPackProveVerify';
 import { CofheError, CofheErrorCode } from '../error';
 
-const busy = (retryAfter?: string) =>
-  new Response(JSON.stringify({ status: 'error', error: 'Server busy, retry shortly' }), {
-    status: 503,
-    headers: retryAfter === undefined ? {} : { 'Retry-After': retryAfter },
+const failure = (status: number, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify({ status: 'error', data: { message: 'temporary failure, try again' } }), {
+    status,
+    headers,
   });
 
 const ok = () =>
@@ -27,22 +27,25 @@ const verify = () =>
     '0x00000000000000000000000000000000000000bb'
   );
 
-describe('zkVerifyBatch when the verifier is busy', () => {
+describe('zkVerifyBatch retry on a temporary verifier failure', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    // Half of each jitter window: the waits are 500 ms, 1 s and 2 s.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it('sends the proof again after a 503 and returns the verified result', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(busy('1')).mockResolvedValueOnce(ok());
+  it('sends the same proof again after a 503 and returns the verified result', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(failure(503)).mockResolvedValueOnce(ok());
     vi.stubGlobal('fetch', fetchMock);
 
     const pending = verify();
-    await vi.advanceTimersByTimeAsync(999);
+    await vi.advanceTimersByTimeAsync(499);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
 
@@ -52,45 +55,73 @@ describe('zkVerifyBatch when the verifier is busy', () => {
     expect(fetchMock.mock.calls[1][1].body).toBe(fetchMock.mock.calls[0][1].body);
   });
 
-  it('waits one second when Retry-After is missing and caps a long Retry-After at five seconds', async () => {
+  it('retries a load-balancer 502, a 504 and a network error, with growing waits', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(busy())
-      .mockResolvedValueOnce(busy('120'))
+      .mockResolvedValueOnce(failure(502))
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(failure(504))
       .mockResolvedValueOnce(ok());
     vi.stubGlobal('fetch', fetchMock);
 
     const pending = verify();
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(500);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(2000);
 
     await expect(pending).resolves.toBeDefined();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
-  it('fails with ZK_VERIFY_FAILED once the verifier is still busy after three retries', async () => {
-    const fetchMock = vi.fn().mockImplementation(async () => busy('1'));
+  it('ignores Retry-After', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(failure(503, { 'Retry-After': '120' }))
+      .mockResolvedValueOnce(ok());
     vi.stubGlobal('fetch', fetchMock);
 
     const pending = verify();
-    const assertion = expect(pending).rejects.toMatchObject({ code: CofheErrorCode.ZkVerifyFailed });
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(500);
+
+    await expect(pending).resolves.toBeDefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails with ZK_VERIFY_FAILED after three retries', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => failure(503));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pending = verify();
+    const assertion = expect(pending).rejects.toMatchObject({ code: CofheErrorCode.ZkVerifyFailed, httpStatus: 503 });
+    await vi.advanceTimersByTimeAsync(3500);
 
     await assertion;
     await expect(pending).rejects.toBeInstanceOf(CofheError);
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
-  it('does not retry other HTTP errors', async () => {
+  it('starts no new attempt after 30 s', async () => {
+    // A verifier that fails to store the ciphertexts answers after about 31 s.
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ status: 'error', error: 'invalid proof' }), { status: 400 })
-      );
+      .mockImplementation(() => new Promise<Response>((resolve) => setTimeout(() => resolve(failure(503)), 31_000)));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(verify()).rejects.toMatchObject({ code: CofheErrorCode.ZkVerifyFailed });
+    const pending = verify();
+    const assertion = expect(pending).rejects.toMatchObject({ code: CofheErrorCode.ZkVerifyFailed });
+    await vi.advanceTimersByTimeAsync(31_000);
+
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([500, 400])('does not retry a %i', async (status) => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(failure(status));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(verify()).rejects.toMatchObject({ code: CofheErrorCode.ZkVerifyFailed, httpStatus: status });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
