@@ -7,9 +7,12 @@ value CofheProvider
 type  CofheProviderProps
 type  CofheReadContractsItem  @deprecated
 type  CofheReadContractsResponse
+type  CofheReadInvalidationDescriptor
 type  CofheShareLabel
+type  CofheWriteInvalidates
 type  CofheWriteInvalidationTarget
 value createCofheConfig
+type  InvalidationContextQueryFilters
 value useCofheACPs
 type  UseCofheACPsParameters
 type  UseCofheACPsReturnType

@@ -58,11 +58,14 @@ export {
   type UseCofheSimulateWriteContractReturnType,
 } from '@/hooks/useCofheSimulateWriteContract';
 export {
+  type CofheWriteInvalidates,
   type CofheWriteInvalidationTarget,
+  type CofheReadInvalidationDescriptor,
   type UseCofheWriteContractParameters,
   type UseCofheWriteContractVariables,
   type UseCofheWriteContractReturnType,
 } from '@/hooks/useCofheWriteContract';
+export { type InvalidationContextQueryFilters } from './utils/invalidationContext';
 
 // ACPs
 export { useCofheACPs, useCofheActiveACP, useCofheRemoveACP, useCofheSelectACP } from '@/hooks/index';
