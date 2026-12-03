@@ -125,7 +125,7 @@ The builder targets the local mocks chain (31337) but was created before the cli
 await client.encryptInputs(inputs).setConsumingContract(contractAddress).execute();
 ```
 
-It is the contract that calls `FHE.asEuint*` on the values, which is not always the contract the transaction is sent to. In `@cofhe/react`, `useCofheEncrypt` takes `consumingContract` in its variables and `useCofheEncryptAndWriteContract` defaults it to the written contract.
+It is the contract that calls `FHE.asEuint*` on the values, which is not always the contract the transaction is sent to. In `@cofhe/react`, `useCofheEncrypt` takes `consumingContract` in its variables.
 
 ### CONSUMING_CONTRACT_INVALID
 

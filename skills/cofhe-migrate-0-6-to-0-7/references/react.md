@@ -117,19 +117,33 @@ const result = await encrypt({
 The return type changed with it — `readonly EncryptedItemInput[]` is now
 ``readonly `0x${string}`[]`` holding `[...hashes, signature]`. See [encrypt-inputs.md](encrypt-inputs.md).
 
-## `useCofheEncryptAndWriteContract` — unchanged
+## `useCofheEncryptAndWriteContract` — no longer exported
 
-It defaults `consumingContract` to the write's target address, since that is already known. No
-change needed at call sites. An explicit `encryptionOptions.consumingContract` still wins.
+Later releases of `@cofhe/react` do not export this hook. Replace a call with the two hooks it was
+built from: encrypt with `useCofheEncrypt`, then write with `useCofheWriteContract`.
 
 ```tsx
-// works exactly as before
+// BEFORE
 const { encryptAndWrite } = useCofheEncryptAndWriteContract();
 await encryptAndWrite({
   params: { address: contractAddress, abi, functionName: 'setValue' },
   args: [Encryptable.uint32(5n)],
 });
+
+// AFTER
+const { encryptInputsAsync } = useCofheEncrypt();
+const { writeContractAsync } = useCofheWriteContract();
+
+const [hash, signature] = await encryptInputsAsync({
+  items: [Encryptable.uint32(5n)],
+  consumingContract: contractAddress,
+});
+await writeContractAsync({ address: contractAddress, abi, functionName: 'setValue', args: [hash, signature] });
 ```
+
+The old hook defaulted `consumingContract` to the written contract; now it is passed explicitly.
+For a function with several plain and encrypted arguments, `extractEncryptableValues` and
+`insertEncryptedValues` from `@cofhe/abi` place the hashes and the signature for you.
 
 ## `CofheEncryptInput` — new required prop
 

@@ -138,7 +138,6 @@ value truncateHash
 value useCofheAllACPs  @deprecated
 value useCofheContext
 value useCofheDecryptionActivity
-value useCofheEncryptAndWriteContract
 value useCofheReadContractAndDecrypt  @deprecated
 type  UseCofheReadContractQueryOptions
 type  UseCofheReadContractResult  @deprecated

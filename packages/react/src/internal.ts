@@ -32,7 +32,6 @@ export {
   type AddCofheTransactionInput,
 } from '@/hooks/index';
 
-export { useCofheEncryptAndWriteContract } from '@/hooks/useCofheEncryptAndWriteContract';
 export { useCofheReadContractAndDecrypt } from '@/hooks/useCofheReadContractAndDecrypt';
 
 export { type CofheShareLabel, type UseCofheShareLabelsResult } from '@/hooks/acps/useCofheShareLabels';
