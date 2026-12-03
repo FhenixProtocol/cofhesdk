@@ -280,7 +280,7 @@ export const constructZkPoKMetadata = (
 const ZK_VERIFY_MAX_RETRIES = 3;
 const ZK_VERIFY_BASE_DELAY_MS = 1000;
 /**
- * No new attempt after this. A verifier that fails to store the ciphertexts answers after about
+ * No attempt starts after this. A verifier that fails to store the ciphertexts answers after about
  * 31 s; without this limit, a full storage outage would hold the encrypt for minutes.
  */
 const ZK_VERIFY_RETRY_DEADLINE_MS = 30_000;
@@ -317,10 +317,8 @@ export const zkVerifyBatch = async (
   // Send request to verification server
   try {
     const startedAt = Date.now();
-    const mayRetry = (retry: number) =>
-      retry < ZK_VERIFY_MAX_RETRIES && Date.now() - startedAt < ZK_VERIFY_RETRY_DEADLINE_MS;
-
-    let response: Response;
+    let response: Response | undefined;
+    let networkError: unknown;
     for (let retry = 0; ; retry++) {
       try {
         response = await fetch(`${verifierUrl}/verifyBatch`, {
@@ -330,13 +328,21 @@ export const zkVerifyBatch = async (
           },
           body,
         });
-        if (!isTemporaryVerifyStatus(response.status) || !mayRetry(retry)) break;
       } catch (e) {
-        // fetch rejects only when the request did not get an answer: a network error.
-        if (!mayRetry(retry)) throw e;
+        // No answer arrived: usually a network error. A bad URL or a CORS block also lands here,
+        // and fails the same way once the retries run out.
+        response = undefined;
+        networkError = e;
       }
-      await sleep(verifyRetryDelayMs(retry));
+      if (response && !isTemporaryVerifyStatus(response.status)) break;
+
+      const delay = verifyRetryDelayMs(retry);
+      if (retry >= ZK_VERIFY_MAX_RETRIES || Date.now() - startedAt + delay >= ZK_VERIFY_RETRY_DEADLINE_MS) break;
+      // Nothing reads the body of an answer we retry; cancel it so it frees its connection.
+      await response?.body?.cancel();
+      await sleep(delay);
     }
+    if (!response) throw networkError;
 
     if (!response.ok) {
       // Get the response body as text for better error details
