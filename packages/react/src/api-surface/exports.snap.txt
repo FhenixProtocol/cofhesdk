@@ -3,7 +3,8 @@ type  CofheACPInput
 value CofheACPScope
 type  CofheACPStatus
 value CofheProvider
-type  CofheReadContractsItem
+type  CofheReadContractsItem  @deprecated
+type  CofheReadContractsResponse
 type  CofheShareLabel
 type  CofheWriteInvalidationTarget
 value createCofheConfig

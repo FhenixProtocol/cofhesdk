@@ -11,6 +11,7 @@ export { useCofheReadContract, type UseCofheReadContractQueryOptions } from './u
 export {
   useCofheReadContracts,
   type CofheReadContractsContract,
+  type CofheReadContractsResponse,
   type CofheReadContractsItem,
   type CofheReadContractsData,
   type CofheReadContractsEntry,

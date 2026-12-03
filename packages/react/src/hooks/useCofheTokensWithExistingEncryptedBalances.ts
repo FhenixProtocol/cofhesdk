@@ -115,7 +115,7 @@ export function useCofheTokensWithExistingEncryptedBalances(
       const token = tokens[index];
       const item = items[index];
       if (!token || !item) continue;
-      if (item.error) continue;
+      if (item.status === 'failure') continue;
 
       const ctHash = asCtHash(item.result);
       if (ctHash == null) continue;
