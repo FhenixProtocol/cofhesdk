@@ -162,7 +162,6 @@ value useCofheTokenTransactions
 value useCofheTokenTransfer
 value useCofheTokenUnshield
 value useCofheTransactions
-value useCofheWalletClient
 type  useCofheWriteContractOptions  @deprecated
 value useCustomTokensStore
 value useInternalQueryClient
