@@ -2,7 +2,9 @@
 type  CofheACPInput
 value CofheACPScope
 type  CofheACPStatus
+type  CofheDecryptMeta
 value CofheProvider
+type  CofheProviderProps
 type  CofheReadContractsItem  @deprecated
 type  CofheReadContractsResponse
 type  CofheShareLabel
@@ -84,16 +86,12 @@ type  ACPState
 value actionToString
 value addCofheTransaction
 type  AddCofheTransactionInput
-value asCofhePublicClient
-value asCofheWalletClient
 type  BuiltInTransactionActionType
 value COFHE_STATUS_IDS
 type  CofheACPInput
-type  CofheContextValue
 type  CofheDecryptMeta
 value CofheFloatingButtonProvider
 type  CofheProviderProps
-type  CofheQueryMeta
 type  CofheReadContractsContract
 type  CofheReadContractsData
 type  CofheReadInvalidationDescriptor
@@ -111,7 +109,6 @@ type  DecryptionActivityCategory
 type  DecryptionActivityResult
 type  DecryptionActivityRow
 type  DecryptStageState
-type  Erc20Pair
 value ETH_ADDRESS_LOWERCASE
 type  FetchStageState
 value findMatchingInvalidationContext
@@ -126,16 +123,12 @@ type  InvalidationContextQueryFilters
 value isCustomTransactionActionType
 value isWrappedEthToken
 type  JsonValue
-value maybeWaitUntilRpcAware
-value maybeWaitUntilRpcAwareAndReadContract
 type  NewTransaction
-value resolveReceiptBlockHash
 value sortCofheStatuses
 value statusToString
 type  Transaction
 type  TransactionActionString
 value TransactionActionType
-value transactionMatchesToken
 type  TransactionRenderer
 type  TransactionRendererProps
 type  TransactionRenderers
@@ -143,14 +136,11 @@ value TransactionStatus
 type  TransactionStatusString
 type  TransactionStore
 value truncateHash
-type  UnshieldClaimsSummary
 value useCofheACPScope
 value useCofheAllACPs  @deprecated
-value useCofheAutoConnect
 value useCofheContext
 value useCofheDecryptionActivity
 value useCofheEncryptAndWriteContract
-value useCofhePublicClient
 value useCofheReadContractAndDecrypt  @deprecated
 type  UseCofheReadContractQueryOptions
 type  UseCofheReadContractResult  @deprecated
@@ -158,7 +148,6 @@ type  UseCofheReadContractsQueryOptions
 type  UseCofheReadContractsResult  @deprecated
 type  UseCofheShareLabelsResult  @deprecated
 value useCofheStatuses
-value useCofheToken
 value useCofheTokenApprove
 value useCofheTokenClaimable
 value useCofheTokenClaims
@@ -183,7 +172,6 @@ value useKnownCofheToken
 value useTokenAllowance
 value useTokensWithPublicBalances
 value useTransactionStore
-value withInvalidationContext
 
 ## @cofhe/react/ui (src/ui-base.ts)
 value COFHE_STATUS_IDS

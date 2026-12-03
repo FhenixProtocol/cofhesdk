@@ -17,7 +17,6 @@ export {
   useCofheTokenDecryptedBalance,
   useCofheTokenPublicBalance,
   useCofheTokenLists,
-  useCofheToken,
   useKnownCofheToken,
   useCofheTokens,
   useCofheTokensClaimable,
@@ -30,8 +29,6 @@ export {
   useCofheTokenUnshield,
   useTokenAllowance,
   useTokensWithPublicBalances,
-  type Erc20Pair,
-  type UnshieldClaimsSummary,
   type AddCofheTransactionInput,
 } from '@/hooks/index';
 
@@ -50,7 +47,6 @@ export {
   actionToString,
   isCustomTransactionActionType,
   statusToString,
-  transactionMatchesToken,
   TransactionActionType,
   TransactionStatus,
   useTransactionStore,
@@ -89,28 +85,17 @@ export { useInternalQueryClient } from './providers/index';
 // Thin accessors and setup helpers
 export { useCofheContext } from './providers/index';
 export { createCofheClient } from '@cofhe/sdk/web';
-export { useCofhePublicClient, useCofheWalletClient } from '@/hooks/index';
-export { useCofheAutoConnect } from '@/hooks/useCofheAutoConnect';
+export { useCofheWalletClient } from '@/hooks/index';
 export { useCofheACPScope } from '@/hooks/useCofheACPScope';
-export type { CofheContextValue } from './types/index';
-export type { CofheDecryptMeta, CofheQueryMeta } from './meta';
-
-// Type bridges for apps whose viem version differs from this package's
-export { asCofhePublicClient, asCofheWalletClient } from './utils/viemClientBridge';
+export type { CofheDecryptMeta } from './meta';
 
 // What the read and write hooks use to keep reads fresh after a write
 export { constructCofheReadContractQueryForInvalidation } from '@/hooks/useCofheReadContract';
 export {
   invalidateQueriesWithContext,
-  withInvalidationContext,
   findMatchingInvalidationContext,
   type InvalidationContextQueryFilters,
 } from './utils/invalidationContext';
-export {
-  maybeWaitUntilRpcAware,
-  maybeWaitUntilRpcAwareAndReadContract,
-} from './utils/waitUntilRpcAwareAndReadContract';
-export { resolveReceiptBlockHash } from './utils/resolveReceiptBlockHash';
 export { useInvalidationContextStore } from './stores/invalidationContextStore';
 
 // Option and result types of the hooks in the main entry. The main entry exports them now, some

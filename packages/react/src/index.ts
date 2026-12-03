@@ -10,6 +10,7 @@
 
 // Setup
 export { CofheProvider } from './providers/index';
+export { type CofheProviderProps } from './types/index';
 export { createCofheConfig } from './config';
 
 // Client and connection
@@ -30,6 +31,8 @@ export {
   type UseCofheDecryptQueryOptions,
   type UseCofheDecryptReturnType,
 } from '@/hooks/useCofheDecrypt';
+// The `meta` field of `UseCofheDecryptParameters`
+export { type CofheDecryptMeta } from './meta';
 
 // Read contracts
 export {
