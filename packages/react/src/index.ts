@@ -40,6 +40,7 @@ export {
 } from '@/hooks/useCofheReadContract';
 export {
   useCofheReadContracts,
+  type CofheReadContractsResponse,
   type CofheReadContractsItem,
   type UseCofheReadContractsParameters,
   type UseCofheReadContractsQueryOptions,
