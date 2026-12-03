@@ -20,21 +20,14 @@ import {
   type Hex,
 } from 'viem';
 import { CofheErrorCode, Encryptable, FheTypes } from '@cofhe/sdk';
-import {
-  ACPUtils,
-  describeShareMetadata,
-  encodeShareMetadata,
-  viewFunctionLabel,
-  type ACPPublic,
-} from '@cofhe/sdk/acps';
+import { describeShareMetadata, encodeShareMetadata, viewFunctionLabel } from '@cofhe/sdk/acps';
 import { simpleTestAbi, TEST_ALICE_KEY_PROVIDED } from '@cofhe/test-setup';
 import type { TestChainConfig, ClientFactory, TestContext } from '../types.js';
 
-function makeThresholdRequestBody(chainConfig: TestChainConfig, ctHash: bigint | string, acp: ACPPublic) {
+function makeThresholdRequestBody(chainConfig: TestChainConfig, ctHash: bigint | string) {
   return {
     ct_tempkey: BigInt(ctHash).toString(16).padStart(64, '0'),
     host_chain_id: chainConfig.cofheChain.id,
-    acp,
   };
 }
 
@@ -183,6 +176,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
   }, 30_000);
 
   let alreadyFetchedCtHash: bigint | string;
+  let publicCtHashAlreadyFetched: bigint | string | undefined;
   describe('Full encrypt->increment->decrypt flow + refetch cached response', () => {
     const testValue = 100n;
     it('Should encrypt a multi-input batch under one shared signature', async () => {
@@ -306,7 +300,10 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       expect(unsealedResult).toBe(expectedViewValue);
     }, 180_000);
 
-    it('decrypts a freshly produced on-chain ctHash with decryptForTx right after the receipt, then publishes the result', async () => {
+    // decryptForTx never sends an ACP: its result is published on-chain, so the network only
+    // answers for a publicly decryptable handle. The stored value is allowed to its sender only,
+    // so the owner can read it with decryptForView but cannot get a publishable result for it.
+    it('refuses decryptForTx for a fresh on-chain ctHash that is not publicly decryptable, while decryptForView reads it', async () => {
       const secondValueToAdd = 11n;
       const expectedTxValue = expectedViewValue + secondValueToAdd;
       const [secondAddendHash, secondAddendSignature] = await ctx.cofheClient
@@ -314,8 +311,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         .setConsumingContract(ctx.contractAddress)
         .execute();
 
-      // This second on-chain FHE op again produces a fresh ctHash for decryptForTx.
-      // As above: a check that the fresh handle decrypts, not of the SDK's retry.
+      // This second on-chain FHE op again produces a fresh ctHash.
       const secondAddTxHash = await ctx.bobWalletClient.writeContract({
         address: ctx.contractAddress,
         abi: simpleTestAbi,
@@ -340,80 +336,21 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         })
       );
 
-      const decryptResult = await ctx.cofheClient.decryptForTx(updatedCtHash).withACP().execute();
-      // now that it was fetched - next time it should fetch from cache
+      await expect(ctx.cofheClient.decryptForTx(updatedCtHash).execute()).rejects.toMatchObject({
+        code: CofheErrorCode.NotPubliclyAllowed,
+      });
+      // The deprecated withACP() changes nothing: the ACP is not sent.
+      await expect(ctx.cofheClient.decryptForTx(updatedCtHash).withACP().execute()).rejects.toMatchObject({
+        code: CofheErrorCode.NotPubliclyAllowed,
+      });
+
+      const viewed = await ctx.cofheClient
+        .decryptForView(updatedCtHash, FheTypes.Uint32)
+        .setAccessDeniedRetryTimeout(30_000)
+        .execute();
+      expect(viewed).toBe(expectedTxValue);
       alreadyFetchedCtHash = updatedCtHash;
-
-      expect(decryptResult.ctHash).toBe(updatedCtHash);
-      expect(decryptResult.decryptedValue).toBe(expectedTxValue);
-      expect(typeof decryptResult.signature).toBe('string');
-
-      const publishTxHash = await ctx.bobWalletClient.writeContract({
-        address: ctx.contractAddress,
-        abi: simpleTestAbi,
-        functionName: 'publishDecryptResult',
-        args: [updatedCtHash, Number(decryptResult.decryptedValue), decryptResult.signature],
-        chain: chainConfig.viemChain,
-        account: ctx.bobAccount,
-      });
-      const { blockNumber: publishBlock } = await waitForSuccess({
-        hash: publishTxHash,
-        retryCount: 30,
-        pollingInterval: 4_000,
-        confirmations: chainConfig.txConfirmationsRequired,
-      });
-
-      const [publishedValue, isDecrypted] = await readAtBlock(() =>
-        ctx.publicClient.readContract({
-          address: ctx.contractAddress,
-          abi: simpleTestAbi,
-          functionName: 'getDecryptResultSafe',
-          args: [updatedCtHash],
-          blockNumber: publishBlock,
-        })
-      );
-
-      expect(isDecrypted).toBe(true);
-      expect(BigInt(publishedValue)).toBe(expectedTxValue);
     }, 180_000);
-
-    it.skipIf(chainConfig.id === 31337)(
-      '200 -> from cache',
-      async () => {
-        const activeACP = ctx.cofheClient.acp.getActiveACP();
-
-        const secondSubmitResponse = await fetch(`${chainConfig.cofheChain.thresholdNetworkUrl}/v2/decrypt`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(
-            makeThresholdRequestBody(chainConfig, alreadyFetchedCtHash, ACPUtils.getPublic(activeACP!, true))
-          ),
-        });
-
-        expect(secondSubmitResponse.status).toBe(200);
-
-        const secondSubmitBody = (await secondSubmitResponse.json()) as {
-          request_id?: string | null;
-          decrypted?: number[];
-          signature?: string;
-          encryption_type?: number;
-          error_message?: string | null;
-          message?: string;
-        };
-
-        expect(secondSubmitBody.error_message ?? secondSubmitBody.message).toBeUndefined();
-        expect(secondSubmitBody.request_id).toEqual(expect.any(String));
-        expect(secondSubmitBody.request_id).not.toBe('');
-        expect(secondSubmitBody.decrypted).toEqual(expect.any(Array));
-        expect(secondSubmitBody.decrypted?.length).toBeGreaterThan(0);
-        expect(secondSubmitBody.signature).toEqual(expect.any(String));
-        expect(secondSubmitBody.signature).not.toBe('');
-        expect(secondSubmitBody.encryption_type).toBe(FheTypes.Uint32);
-      },
-      180_000
-    );
 
     // The task manager derives an op's handle from its operands alone, so the handle of an add is
     // known before the add is sent. Its layout: the last two bytes carry the type and the security
@@ -428,9 +365,10 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
     }
 
     // Before the transaction that creates a handle is mined, the network has no grant for it and
-    // answers acp_denied, not "not found". That answer is final: the SDK does not retry it, however
+    // answers with a denial (acp_denied for decryptForView, not_publicly_allowed for decryptForTx),
+    // not "not found". That answer is final: the SDK does not retry it, however
     // long the not-found retry window is. Once the transaction is mined, the same handle decrypts.
-    it('refuses a handle whose transaction is not mined yet with ACP_DENIED, without retrying, then decrypts it once mined', async () => {
+    it('refuses a handle whose transaction is not mined yet, without retrying, then decrypts it once mined', async () => {
       const stored = toHex(BigInt(alreadyFetchedCtHash), { size: 32 });
       const storedValue = await ctx.cofheClient.decryptForView(stored, FheTypes.Uint32).execute();
       const addend = 1n;
@@ -445,10 +383,10 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       await expect(
         ctx.cofheClient.decryptForView(predicted, FheTypes.Uint32).onPoll(onPoll).execute()
       ).rejects.toMatchObject({ code: CofheErrorCode.ACPDenied });
-      await expect(ctx.cofheClient.decryptForTx(predicted).withACP().onPoll(onPoll).execute()).rejects.toMatchObject({
-        code: CofheErrorCode.ACPDenied,
+      await expect(ctx.cofheClient.decryptForTx(predicted).onPoll(onPoll).execute()).rejects.toMatchObject({
+        code: CofheErrorCode.NotPubliclyAllowed,
       });
-      expect(polls, 'acp_denied is not retried').toBe(0);
+      expect(polls, 'a denial is not retried').toBe(0);
 
       const addTxHash = await ctx.bobWalletClient.writeContract({
         address: ctx.contractAddress,
@@ -554,7 +492,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
     // A test of the real sequence belongs here once a network can hold a handle in that state.
   });
 
-  it('Decrypt for Tx (without acp) - should encrypt → store public → decryptForTx → publishDecryptResult → verify', async () => {
+  it('Decrypt for Tx - should encrypt → store public → decryptForTx → publishDecryptResult → verify', async () => {
     const testValue = 42n;
     const [hash, signature] = await ctx.cofheClient
       .encryptInputs([Encryptable.uint32(testValue)])
@@ -585,7 +523,8 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       })
     );
 
-    const decryptResult = await ctx.cofheClient.decryptForTx(ctHash).withoutACP().execute();
+    const decryptResult = await ctx.cofheClient.decryptForTx(ctHash).execute();
+    publicCtHashAlreadyFetched = ctHash;
 
     expect(decryptResult.ctHash).toBe(ctHash);
     expect(decryptResult.decryptedValue).toBe(testValue);
@@ -628,6 +567,44 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
     expect(BigInt(publishedValue)).toBe(testValue);
     expect(isDecrypted).toBe(true);
   }, 180_000);
+
+  // A second request for a handle the network already decrypted is answered at once, from its
+  // cache. Sent as a raw request, with no ACP, the way the SDK sends it.
+  it.skipIf(chainConfig.id === 31337)(
+    '200 -> from cache',
+    async () => {
+      expect(publicCtHashAlreadyFetched, 'the public decryptForTx test ran first').toBeDefined();
+
+      const secondSubmitResponse = await fetch(`${chainConfig.cofheChain.thresholdNetworkUrl}/v2/decrypt`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(makeThresholdRequestBody(chainConfig, publicCtHashAlreadyFetched!)),
+      });
+
+      expect(secondSubmitResponse.status).toBe(200);
+
+      const secondSubmitBody = (await secondSubmitResponse.json()) as {
+        request_id?: string | null;
+        decrypted?: number[];
+        signature?: string;
+        encryption_type?: number;
+        error_message?: string | null;
+        message?: string;
+      };
+
+      expect(secondSubmitBody.error_message ?? secondSubmitBody.message).toBeUndefined();
+      expect(secondSubmitBody.request_id).toEqual(expect.any(String));
+      expect(secondSubmitBody.request_id).not.toBe('');
+      expect(secondSubmitBody.decrypted).toEqual(expect.any(Array));
+      expect(secondSubmitBody.decrypted?.length).toBeGreaterThan(0);
+      expect(secondSubmitBody.signature).toEqual(expect.any(String));
+      expect(secondSubmitBody.signature).not.toBe('');
+      expect(secondSubmitBody.encryption_type).toBe(FheTypes.Uint32);
+    },
+    180_000
+  );
 
   // Bob stores a plain value and returns its handle.
   async function storeValue(value: bigint): Promise<`0x${string}`> {

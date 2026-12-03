@@ -57,12 +57,17 @@ describe('Inherited SDK Tests', async () => {
     assert.equal(decrypted, testValue);
   });
 
-  it('encrypt → store on-chain → decryptForTx → publish → verify', async () => {
+  it('encrypt → store public on-chain → decryptForTx → publish → verify', async () => {
     const testValue = 55n;
     const client = await cofhe.createClientWithBatteries(bobWalletClient);
-    const { ctHash } = await storeEncrypted(client, testValue);
+    const [hash, signature] = await client
+      .encryptInputs([Encryptable.uint32(testValue)])
+      .setConsumingContract(simpleTest.address)
+      .execute();
+    await simpleTest.write.setPublicValueBatch([[hash], signature]);
+    const ctHash = await simpleTest.read.publicValueHash();
 
-    const result = await client.decryptForTx(ctHash).withACP().execute();
+    const result = await client.decryptForTx(ctHash).execute();
     assert.equal(result.decryptedValue, testValue);
     assert.equal(typeof result.signature, 'string');
 
@@ -86,11 +91,16 @@ describe('Inherited SDK Tests', async () => {
     });
   });
 
-  it('decryptForTx without an ACP on a value that is not public → NotPubliclyAllowed', async () => {
+  // The batteries client holds a self-ACP that covers this value. decryptForTx does not send it.
+  it('decryptForTx on a value that is not public → NotPubliclyAllowed, also for its owner', async () => {
     const client = await cofhe.createClientWithBatteries(bobWalletClient);
     const { ctHash } = await storeEncrypted(client, 8n);
 
-    await assert.rejects(client.decryptForTx(ctHash).withoutACP().execute(), {
+    await assert.rejects(client.decryptForTx(ctHash).execute(), {
+      code: CofheErrorCode.NotPubliclyAllowed,
+      apiErrorCode: 'not_publicly_allowed',
+    });
+    await assert.rejects(client.decryptForTx(ctHash).withACP().execute(), {
       code: CofheErrorCode.NotPubliclyAllowed,
       apiErrorCode: 'not_publicly_allowed',
     });

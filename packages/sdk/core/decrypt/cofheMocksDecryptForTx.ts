@@ -1,5 +1,3 @@
-import { type ACP, ACPUtils } from '@/acps';
-
 import { encodePacked, keccak256 } from 'viem';
 import { sign } from 'viem/accounts';
 import { MockThresholdNetworkAbi } from './MockThresholdNetworkAbi.js';
@@ -23,7 +21,6 @@ export type DecryptForTxMocksResult = {
 
 export async function cofheMocksDecryptForTx(
   ctHash: bigint | string,
-  acp: ACP | null,
   _mocksRequestFn: MocksRequestFn
 ): Promise<DecryptForTxMocksResult> {
   let allowed: boolean;
@@ -32,33 +29,16 @@ export async function cofheMocksDecryptForTx(
 
   const mocksPublicClient = createMocksPublicClient(_mocksRequestFn);
 
-  // With acp
-  if (acp !== null) {
-    const wireAcp = ACPUtils.getPublic(acp, true);
-    const permissionWithBigInts = {
-      ...wireAcp,
-      expiration: BigInt(wireAcp.expiration),
-      revokerData: BigInt(wireAcp.revokerData),
-    };
-
-    [allowed, error, decryptedValue] = await mocksPublicClient.readContract({
-      address: MOCKS_THRESHOLD_NETWORK_ADDRESS,
-      abi: MockThresholdNetworkAbi,
-      functionName: 'decryptForTxWithACP',
-      args: [BigInt(ctHash), permissionWithBigInts],
-    });
-  } else {
-    // Without acp (global allowance)
-    [allowed, error, decryptedValue] = await mocksPublicClient.readContract({
-      address: MOCKS_THRESHOLD_NETWORK_ADDRESS,
-      abi: MockThresholdNetworkAbi,
-      functionName: 'decryptForTxWithoutACP',
-      args: [BigInt(ctHash)],
-    });
-  }
+  // Never with an ACP: the result is published on-chain, so only a publicly decryptable handle is answered.
+  [allowed, error, decryptedValue] = await mocksPublicClient.readContract({
+    address: MOCKS_THRESHOLD_NETWORK_ADDRESS,
+    abi: MockThresholdNetworkAbi,
+    functionName: 'decryptForTxWithoutACP',
+    args: [BigInt(ctHash)],
+  });
 
   if (error != '' || allowed == false) {
-    const apiErrorCode = mockRejectionToApiErrorCode(error || 'NotAllowed', acp !== null);
+    const apiErrorCode = mockRejectionToApiErrorCode(error || 'NotAllowed', false);
     throw new CofheError({
       code: mapApiErrorCodeToCofheErrorCode(apiErrorCode, CofheErrorCode.DecryptFailed),
       apiErrorCode,

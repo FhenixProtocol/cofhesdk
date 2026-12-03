@@ -1,10 +1,9 @@
 /* eslint-disable no-dupe-class-members */
 import { hardhat } from '@/chains';
-import { type ACP, ACPUtils } from '@/acps';
+import { type ACP } from '@/acps';
 
 import { getThresholdNetworkUrlOrThrow } from '../config';
 import { CofheError, CofheErrorCode } from '../error';
-import { acps } from '../acps';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder';
 import { cofheMocksDecryptForTx } from './cofheMocksDecryptForTx';
 import { sleep } from '../utils';
@@ -18,24 +17,16 @@ const DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS = 0;
  *
  * await client.decryptForTx(ctHash)
  *   .setChainId(chainId)
- *   .setAccount(account)
- *   .withACP(acp | acpHash | undefined)
- *   // or .withoutACP()
  *   .execute()
  *
- * If chainId not set, uses client's chainId
- * If account not set, uses client's account
- * You MUST choose one acp mode before calling execute():
- *   - withACP(...) to decrypt using an ACP
- *   - withoutACP() to decrypt via global allowance (no acp)
+ * If chainId not set, uses client's chainId.
  *
- * withACP() (no args / undefined) uses the active acp for chainId + account.
- * withoutACP() uses global allowance (no acp required).
+ * The request never carries an ACP. The result is meant to be published on-chain, where anyone can
+ * read it, so the network only answers for a handle that is publicly decryptable
+ * (`FHE.allowPublic` / `FHE.allowGlobal`). A private value is read with `decryptForView`.
  *
  * Returns the decrypted value + proof ready for tx.
  */
-
-type DecryptForTxACPSelection = 'unset' | 'with-acp' | 'without-acp';
 
 type DecryptForTxBuilderParams = BaseBuilderParams & {
   ctHash: bigint | string;
@@ -48,20 +39,19 @@ export type DecryptForTxResult = {
 };
 
 /**
- * Type-level gating:
- * - The initial builder returned from `client.decryptForTx(...)` intentionally does not expose `execute()`.
- * - Calling `withACP(...)` or `withoutACP()` returns a builder that *does* expose `execute()`, but no longer
- *   exposes `withACP/withoutACP` (so you can't select twice, or switch modes).
+ * @deprecated Use `DecryptForTxBuilder`. There is no ACP mode to choose any more, so the builder
+ * has one shape.
  */
-export type DecryptForTxBuilderUnset = Omit<DecryptForTxBuilder, 'execute'>;
+export type DecryptForTxBuilderUnset = DecryptForTxBuilder;
 
-export type DecryptForTxBuilderSelected = Omit<DecryptForTxBuilder, 'withACP' | 'withoutACP'>;
+/**
+ * @deprecated Use `DecryptForTxBuilder`. There is no ACP mode to choose any more, so the builder
+ * has one shape.
+ */
+export type DecryptForTxBuilderSelected = DecryptForTxBuilder;
 
 export class DecryptForTxBuilder extends BaseBuilder {
   private ctHash: bigint | string;
-  private acpHash?: string;
-  private acp?: ACP;
-  private acpSelection: DecryptForTxACPSelection = 'unset';
   private pollCallback?: DecryptPollCallbackFunction;
   private accessDeniedRetryTimeoutMs = DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS;
 
@@ -77,7 +67,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
   }
 
   /**
-   * @param chainId - Chain to decrypt values from. Used to fetch the threshold network URL and use the correct acp.
+   * @param chainId - Chain to decrypt values from. Used to fetch the threshold network URL.
    *
    * Overrides the chainId this builder was created with.
    *
@@ -90,8 +80,6 @@ export class DecryptForTxBuilder extends BaseBuilder {
    *
    * @returns The chainable DecryptForTxBuilder instance.
    */
-  setChainId(this: DecryptForTxBuilderUnset, chainId: number): DecryptForTxBuilderUnset;
-  setChainId(this: DecryptForTxBuilderSelected, chainId: number): DecryptForTxBuilderSelected;
   setChainId(chainId: number): DecryptForTxBuilder {
     this.chainId = chainId;
     return this;
@@ -102,7 +90,8 @@ export class DecryptForTxBuilder extends BaseBuilder {
   }
 
   /**
-   * @param account - Account to decrypt values from. Used to fetch the correct acp.
+   * @param account - Kept for symmetry with `decryptForView`. `decryptForTx` does not use it: the
+   * request carries no ACP, so it does not depend on an account.
    *
    * Overrides the account this builder was created with.
    *
@@ -115,8 +104,6 @@ export class DecryptForTxBuilder extends BaseBuilder {
    *
    * @returns The chainable DecryptForTxBuilder instance.
    */
-  setAccount(this: DecryptForTxBuilderUnset, account: string): DecryptForTxBuilderUnset;
-  setAccount(this: DecryptForTxBuilderSelected, account: string): DecryptForTxBuilderSelected;
   setAccount(account: string): DecryptForTxBuilder {
     this.account = account;
     return this;
@@ -131,8 +118,6 @@ export class DecryptForTxBuilder extends BaseBuilder {
    * that the result is not ready yet (204), or that access is denied inside the window set by
    * `setAccessDeniedRetryTimeout`.
    */
-  onPoll(this: DecryptForTxBuilderUnset, callback: DecryptPollCallbackFunction): DecryptForTxBuilderUnset;
-  onPoll(this: DecryptForTxBuilderSelected, callback: DecryptPollCallbackFunction): DecryptForTxBuilderSelected;
   onPoll(callback: DecryptPollCallbackFunction): DecryptForTxBuilder {
     this.pollCallback = callback;
     return this;
@@ -143,28 +128,19 @@ export class DecryptForTxBuilder extends BaseBuilder {
    * no ciphertext for the handle, which waiting does not fix. Will be removed in a future major
    * release.
    */
-  set404RetryTimeout(this: DecryptForTxBuilderUnset, timeoutMs: number): DecryptForTxBuilderUnset;
-  /**
-   * @deprecated Has no effect. A 404 from the network is never retried: it means the network has
-   * no ciphertext for the handle, which waiting does not fix. Will be removed in a future major
-   * release.
-   */
-  set404RetryTimeout(this: DecryptForTxBuilderSelected, timeoutMs: number): DecryptForTxBuilderSelected;
   set404RetryTimeout(_timeoutMs: number): DecryptForTxBuilder {
     return this;
   }
 
   /**
    * Keep asking for up to `timeoutMs` while the network answers that access to the handle is
-   * denied (no grant for the ACP, or the handle is not publicly decryptable). Off by default
+   * denied (the handle is not publicly decryptable). Off by default
    * (0): that answer is normally final.
    *
    * Use it when you decrypt a handle right after the transaction that grants access to it. The
    * network reads grants from the chain and can be a block behind your own RPC; until it has
    * seen the transaction it answers "denied" for a handle you are about to be allowed to read.
    */
-  setAccessDeniedRetryTimeout(this: DecryptForTxBuilderUnset, timeoutMs: number): DecryptForTxBuilderUnset;
-  setAccessDeniedRetryTimeout(this: DecryptForTxBuilderSelected, timeoutMs: number): DecryptForTxBuilderSelected;
   setAccessDeniedRetryTimeout(timeoutMs: number): DecryptForTxBuilder {
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
       throw new CofheError({
@@ -182,86 +158,36 @@ export class DecryptForTxBuilder extends BaseBuilder {
   }
 
   /**
-   * Select "use acp" mode.
-   *
-   * - `withACP(acp)` uses the provided acp.
-   * - `withACP(acpHash)` fetches that acp.
-   * - `withACP()` uses the active acp for the resolved `chainId + account`.
-   *
-   * Note: "global allowance" (no acp) is ONLY available via `withoutACP()`.
+   * @deprecated Has no effect. `decryptForTx` no longer sends an ACP: a result that is going to be
+   * published on-chain can only be requested for a handle that is publicly decryptable
+   * (`FHE.allowPublic` / `FHE.allowGlobal`). To read a private value, use `decryptForView`.
+   * Will be removed in a future major release.
    */
-  withACP(): DecryptForTxBuilderSelected;
-  withACP(acpHash: string): DecryptForTxBuilderSelected;
-  withACP(acp: ACP): DecryptForTxBuilderSelected;
-  withACP(acpOrACPHash?: ACP | string): DecryptForTxBuilderSelected {
-    if (this.acpSelection === 'with-acp') {
-      throw new CofheError({
-        code: CofheErrorCode.InvalidArgument,
-        message: 'decryptForTx: withACP() can only be selected once.',
-        hint: 'Choose the acp mode once. If you need a different acp, start a new decryptForTx() builder chain.',
-      });
-    }
-
-    if (this.acpSelection === 'without-acp') {
-      throw new CofheError({
-        code: CofheErrorCode.InvalidArgument,
-        message: 'decryptForTx: cannot call withACP() after withoutACP() has been selected.',
-        hint: 'Choose exactly one acp mode: either call .withACP(...) or .withoutACP(), but not both.',
-      });
-    }
-
-    this.acpSelection = 'with-acp';
-
-    if (typeof acpOrACPHash === 'string') {
-      this.acpHash = acpOrACPHash;
-      this.acp = undefined;
-    } else if (acpOrACPHash === undefined) {
-      // Explicitly choose "active acp" resolution at execute()
-      this.acpHash = undefined;
-      this.acp = undefined;
-    } else {
-      // ACP object
-      this.acp = acpOrACPHash;
-      this.acpHash = undefined;
-    }
-
-    return this as unknown as DecryptForTxBuilderSelected;
+  withACP(): DecryptForTxBuilder;
+  /** @deprecated Has no effect, see `withACP()`. */
+  withACP(acpHash: string): DecryptForTxBuilder;
+  /** @deprecated Has no effect, see `withACP()`. */
+  withACP(acp: ACP): DecryptForTxBuilder;
+  withACP(_acpOrACPHash?: ACP | string): DecryptForTxBuilder {
+    return this;
   }
 
   /**
-   * Select "no acp" mode.
-   *
-   * This uses global allowance (no acp required) and sends an empty permission payload to `/decrypt`.
+   * @deprecated Not needed any more: `decryptForTx` never sends an ACP, so call `.execute()`
+   * directly. Will be removed in a future major release.
    */
-  withoutACP(): DecryptForTxBuilderSelected {
-    if (this.acpSelection === 'without-acp') {
-      throw new CofheError({
-        code: CofheErrorCode.InvalidArgument,
-        message: 'decryptForTx: withoutACP() can only be selected once.',
-        hint: 'Choose the acp mode once. If you need a different mode, start a new decryptForTx() builder chain.',
-      });
-    }
-
-    if (this.acpSelection === 'with-acp') {
-      throw new CofheError({
-        code: CofheErrorCode.InvalidArgument,
-        message: 'decryptForTx: cannot call withoutACP() after withACP() has been selected.',
-        hint: 'Choose exactly one acp mode: either call .withACP(...) or .withoutACP(), but not both.',
-      });
-    }
-
-    this.acpSelection = 'without-acp';
-    this.acpHash = undefined;
-    this.acp = undefined;
-    return this as unknown as DecryptForTxBuilderSelected;
+  withoutACP(): DecryptForTxBuilder {
+    return this;
   }
 
+  /** @deprecated Always `undefined`: `decryptForTx` no longer takes an ACP. */
   getACP(): ACP | undefined {
-    return this.acp;
+    return undefined;
   }
 
+  /** @deprecated Always `undefined`: `decryptForTx` no longer takes an ACP. */
   getACPHash(): string | undefined {
-    return this.acpHash;
+    return undefined;
   }
 
   private async getThresholdNetworkUrl(): Promise<string> {
@@ -269,63 +195,10 @@ export class DecryptForTxBuilder extends BaseBuilder {
     return getThresholdNetworkUrlOrThrow(this.config, this.chainId);
   }
 
-  private async getResolvedACP(): Promise<ACP | null> {
-    if (this.acpSelection === 'unset') {
-      throw new CofheError({
-        code: CofheErrorCode.InvalidArgument,
-        message: 'decryptForTx: missing acp selection; call withACP(...) or withoutACP() before execute().',
-        hint: 'Call .withACP() to use the active acp, or .withoutACP() for global allowance.',
-      });
-    }
-
-    if (this.acpSelection === 'without-acp') {
-      return null;
-    }
-
-    // with-acp mode
-    if (this.acp) return this.acp;
-
-    this.assertChainId();
-    this.assertAccount();
-
-    // Fetch with acp hash
-    if (this.acpHash) {
-      const acp = await acps.getACP(this.chainId, this.account, this.acpHash);
-      if (!acp) {
-        throw new CofheError({
-          code: CofheErrorCode.ACPNotFound,
-          message: `ACP with hash <${this.acpHash}> not found for account <${this.account}> and chainId <${this.chainId}>`,
-          hint: 'Ensure the acp exists and is valid.',
-          context: {
-            chainId: this.chainId,
-            account: this.account,
-            acpHash: this.acpHash,
-          },
-        });
-      }
-      return acp;
-    }
-
-    // Fetch active acp (default for withACP() with no args)
-    const acp = await acps.getActiveACP(this.chainId, this.account);
-    if (!acp) {
-      throw new CofheError({
-        code: CofheErrorCode.ACPNotFound,
-        message: `Active acp not found for chainId <${this.chainId}> and account <${this.account}>`,
-        hint: 'Create an ACP (e.g. client.acp.createSelf(...)) and/or set it active (client.acp.selectActiveACP(hash)).',
-        context: {
-          chainId: this.chainId,
-          account: this.account,
-        },
-      });
-    }
-    return acp;
-  }
-
   /**
    * On hardhat, interact with MockThresholdNetwork contract
    */
-  private async mocksDecryptForTx(acp: ACP | null): Promise<DecryptForTxResult> {
+  private async mocksDecryptForTx(): Promise<DecryptForTxResult> {
     this.assertMocksRequestFn();
 
     // Configurable delay before decrypting to simulate the CoFHE decrypt processing time
@@ -334,23 +207,20 @@ export class DecryptForTxBuilder extends BaseBuilder {
     const delay = this.config.mocks.decryptDelay;
     if (delay > 0) await sleep(delay);
 
-    const result = await cofheMocksDecryptForTx(this.ctHash, acp, this._mocksRequestFn);
-    return result;
+    return await cofheMocksDecryptForTx(this.ctHash, this._mocksRequestFn);
   }
 
   /**
    * In the production context, perform a true decryption with the CoFHE coprocessor.
    */
-  private async productionDecryptForTx(acp: ACP | null): Promise<DecryptForTxResult> {
+  private async productionDecryptForTx(): Promise<DecryptForTxResult> {
     this.assertChainId();
 
     const thresholdNetworkUrl = await this.getThresholdNetworkUrl();
 
-    const wireAcp = acp ? ACPUtils.getPublic(acp, true) : null;
     const { decryptedValue, signature } = await tnDecryptV2({
       ctHash: this.ctHash,
       chainId: this.chainId,
-      acp: wireAcp,
       thresholdNetworkUrl,
       accessDeniedRetryTimeoutMs: this.accessDeniedRetryTimeoutMs,
       onPoll: this.pollCallback,
@@ -366,38 +236,15 @@ export class DecryptForTxBuilder extends BaseBuilder {
   /**
    * Final step of the decryptForTx process. MUST BE CALLED LAST IN THE CHAIN.
    *
-   * You must explicitly choose one acp mode before calling `execute()`:
-   * - `withACP(acp)` / `withACP(acpHash)` / `withACP()` (active acp)
-   * - `withoutACP()` (global allowance)
+   * Fails with `NOT_PUBLICLY_ALLOWED` when the handle is not publicly decryptable.
    */
   async execute(): Promise<DecryptForTxResult> {
     this.assertChainId();
 
-    // Resolve acp (can be ACP object or null for global allowance)
-    const acp = await this.getResolvedACP();
-
-    // If acp is provided, validate it
-    if (acp !== null) {
-      // Ensure acp validity
-      ACPUtils.validate(acp);
-
-      // Ensure ACP signed domain matches chainId
-      if (this.chainId !== acp._signedDomain?.chainId) {
-        throw new CofheError({
-          code: CofheErrorCode.ChainIdMismatch,
-          message: `decryptForTx: builder chainId (${this.chainId}) does not match ACP signed chainId (${acp._signedDomain?.chainId})`,
-          context: {
-            builderChainId: this.chainId,
-            acpChainId: acp._signedDomain?.chainId,
-          },
-        });
-      }
-    }
-
     if (this.chainId === hardhat.id) {
-      return await this.mocksDecryptForTx(acp);
+      return await this.mocksDecryptForTx();
     } else {
-      return await this.productionDecryptForTx(acp);
+      return await this.productionDecryptForTx();
     }
   }
 }

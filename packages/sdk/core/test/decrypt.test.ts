@@ -10,6 +10,7 @@ import {
 } from '@cofhe/test-setup';
 
 import { acps } from '../acps.js';
+import { CofheErrorCode } from '../error.js';
 import { DecryptForTxBuilder } from '../decrypt/decryptForTxBuilder.js';
 import { DecryptForViewBuilder } from '../decrypt/decryptForViewBuilder.js';
 
@@ -106,42 +107,30 @@ describe.skipIf(!LIVE_TESTS)('Core – Decrypt Tests', () => {
   }
 
   // ---------------------------------------------------------------------------
-  // decryptForTx – withoutACP (global allowance)
+  // decryptForTx – publicly decryptable handles only
   // ---------------------------------------------------------------------------
 
-  describe('decryptForTx – withoutACP (global allowance)', () => {
+  describe('decryptForTx', () => {
     it('should decrypt a publicly allowed ciphertext', async () => {
-      const result = await txBuilder(publicCtHash).withoutACP().execute();
+      const result = await txBuilder(publicCtHash).execute();
 
       expect(BigInt(result.ctHash)).toBe(BigInt(publicCtHash));
       expect(result.decryptedValue).toBe(publicValue);
       expect(result.signature).toMatch(/^0x[0-9a-fA-F]+$/);
     }, 180000);
-  });
 
-  // ---------------------------------------------------------------------------
-  // decryptForTx – withACP
-  // ---------------------------------------------------------------------------
-
-  describe('decryptForTx – withACP', () => {
-    it('should decrypt with a self acp', async () => {
-      const acp = await createACP();
-
-      const result = await txBuilder(privateCtHash).withACP(acp).execute();
-
-      expect(BigInt(result.ctHash)).toBe(BigInt(privateCtHash));
-      expect(result.decryptedValue).toBe(privateValue);
-      expect(result.signature).toBeDefined();
+    it('should refuse a ciphertext that is not publicly allowed', async () => {
+      await expect(txBuilder(privateCtHash).execute()).rejects.toMatchObject({
+        code: CofheErrorCode.NotPubliclyAllowed,
+      });
     }, 180000);
 
-    it('should auto-resolve active acp', async () => {
+    it('should refuse it the same way when the owner passes an ACP to the deprecated withACP()', async () => {
       const acp = await createACP();
-      acps.selectActiveACP(TEST_CHAIN_ID, account.address, acp.hash);
 
-      const result = await txBuilder(privateCtHash).withACP().execute();
-
-      expect(BigInt(result.ctHash)).toBe(BigInt(privateCtHash));
-      expect(result.decryptedValue).toBe(privateValue);
+      await expect(txBuilder(privateCtHash).withACP(acp).execute()).rejects.toMatchObject({
+        code: CofheErrorCode.NotPubliclyAllowed,
+      });
     }, 180000);
   });
 
@@ -151,13 +140,11 @@ describe.skipIf(!LIVE_TESTS)('Core – Decrypt Tests', () => {
 
   describe('verifyDecryptResult', () => {
     it('should verify a valid decrypt result', async () => {
-      const acp = await createACP();
-
-      const decryptResult = await txBuilder(privateCtHash).withACP(acp).execute();
+      const decryptResult = await txBuilder(publicCtHash).execute();
 
       const isValid = await verifyDecryptResult(
         decryptResult.ctHash,
-        privateValue,
+        publicValue,
         decryptResult.signature,
         publicClient
       );
@@ -165,12 +152,10 @@ describe.skipIf(!LIVE_TESTS)('Core – Decrypt Tests', () => {
     }, 180000);
 
     it('should return false for invalid inputs', async () => {
-      const acp = await createACP();
-
-      const decryptResult = await txBuilder(privateCtHash).withACP(acp).execute();
+      const decryptResult = await txBuilder(publicCtHash).execute();
 
       expect(
-        await verifyDecryptResult(decryptResult.ctHash, privateValue + 1n, decryptResult.signature, publicClient)
+        await verifyDecryptResult(decryptResult.ctHash, publicValue + 1n, decryptResult.signature, publicClient)
       ).toBe(false);
     }, 180000);
   });
@@ -185,17 +170,6 @@ describe.skipIf(!LIVE_TESTS)('Core – Decrypt Tests', () => {
 
       const result = await viewBuilder(privateCtHash, FheTypes.Uint32).execute();
       expect(result).toBe(privateValue);
-    }, 180000);
-
-    it('should agree with decryptForTx on the same handle', async () => {
-      const acp = await createACP();
-
-      const viewResult = await viewBuilder(privateCtHash, FheTypes.Uint32).execute();
-      const txResult = await txBuilder(privateCtHash).withACP(acp).execute();
-
-      expect(viewResult).toBe(privateValue);
-      expect(BigInt(txResult.ctHash)).toBe(BigInt(privateCtHash));
-      expect(txResult.decryptedValue).toBe(privateValue);
     }, 180000);
   });
 
