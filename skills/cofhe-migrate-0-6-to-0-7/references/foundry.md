@@ -30,7 +30,7 @@ The decrypt helpers renamed too, and are easy to miss because they are not on th
 | Before                          | After                        |
 | ------------------------------- | ---------------------------- |
 | `decryptForTx_withoutPermit(…)` | `decryptForTx_withoutACP(…)` |
-| `decryptForTx_withPermit(…)`    | `decryptForTx_withACP(…)`    |
+| `decryptForTx_withPermit(…)`    | removed, no replacement      |
 
 ## Every helper takes a consuming contract
 
