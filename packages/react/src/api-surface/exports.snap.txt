@@ -105,7 +105,6 @@ value CofheStatusActionIntents
 type  CofheStatusId
 type  CofheWriteInvalidates
 type  ConfidentialToken
-value createCofheClient
 type  CustomTransactionActionType
 type  DecryptionActivityCategory
 type  DecryptionActivityResult

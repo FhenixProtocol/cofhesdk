@@ -84,7 +84,6 @@ export { useInternalQueryClient } from './providers/index';
 
 // Thin accessors and setup helpers
 export { useCofheContext } from './providers/index';
-export { createCofheClient } from '@cofhe/sdk/web';
 export type { CofheDecryptMeta } from './meta';
 
 // A type of the `invalidates` option; the main entry exports it too
