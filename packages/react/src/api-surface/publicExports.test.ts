@@ -85,6 +85,24 @@ describe('public exports', () => {
     await expect(listExports()).toMatchFileSnapshot('./exports.snap.txt');
   }, 120_000);
 
+  // One name, one import path: a name the main entry or the UI entry exports is not repeated in
+  // `internal`, where a reader could not tell that it is supported.
+  it('exports no name from internal that another entry exports', () => {
+    const sections = listExports()
+      .split('\n\n')
+      .map(
+        (section) =>
+          new Set(
+            section
+              .split('\n')
+              .slice(1)
+              .map((line) => line.slice(6).split(' ')[0])
+          )
+      );
+    const [main, internal, ui] = sections;
+    expect([...internal].filter((name) => main.has(name) || ui.has(name))).toEqual([]);
+  }, 120_000);
+
   // A hook whose types cannot be named leaves the app that wraps it to rebuild them by hand.
   it('exports the return type of every hook in the main entry', () => {
     const main = listExports().split('\n\n')[0].split('\n').slice(1);
