@@ -1,7 +1,4 @@
-/* eslint-disable no-dupe-class-members */
 import { hardhat } from '@/chains';
-import { type ACP } from '@/acps';
-
 import { getThresholdNetworkUrlOrThrow } from '../config';
 import { CofheError, CofheErrorCode } from '../error';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder';
@@ -37,18 +34,6 @@ export type DecryptForTxResult = {
   decryptedValue: bigint;
   signature: `0x${string}`; // Threshold network signature for publishDecryptResult
 };
-
-/**
- * @deprecated Use `DecryptForTxBuilder`. There is no ACP mode to choose any more, so the builder
- * has one shape.
- */
-export type DecryptForTxBuilderUnset = DecryptForTxBuilder;
-
-/**
- * @deprecated Use `DecryptForTxBuilder`. There is no ACP mode to choose any more, so the builder
- * has one shape.
- */
-export type DecryptForTxBuilderSelected = DecryptForTxBuilder;
 
 export class DecryptForTxBuilder extends BaseBuilder {
   private ctHash: bigint | string;
@@ -155,39 +140,6 @@ export class DecryptForTxBuilder extends BaseBuilder {
 
     this.accessDeniedRetryTimeoutMs = timeoutMs;
     return this;
-  }
-
-  /**
-   * @deprecated Has no effect. `decryptForTx` no longer sends an ACP: a result that is going to be
-   * published on-chain can only be requested for a handle that is publicly decryptable
-   * (`FHE.allowPublic` / `FHE.allowGlobal`). To read a private value, use `decryptForView`.
-   * Will be removed in a future major release.
-   */
-  withACP(): DecryptForTxBuilder;
-  /** @deprecated Has no effect, see `withACP()`. */
-  withACP(acpHash: string): DecryptForTxBuilder;
-  /** @deprecated Has no effect, see `withACP()`. */
-  withACP(acp: ACP): DecryptForTxBuilder;
-  withACP(_acpOrACPHash?: ACP | string): DecryptForTxBuilder {
-    return this;
-  }
-
-  /**
-   * @deprecated Not needed any more: `decryptForTx` never sends an ACP, so call `.execute()`
-   * directly. Will be removed in a future major release.
-   */
-  withoutACP(): DecryptForTxBuilder {
-    return this;
-  }
-
-  /** @deprecated Always `undefined`: `decryptForTx` no longer takes an ACP. */
-  getACP(): ACP | undefined {
-    return undefined;
-  }
-
-  /** @deprecated Always `undefined`: `decryptForTx` no longer takes an ACP. */
-  getACPHash(): string | undefined {
-    return undefined;
   }
 
   private async getThresholdNetworkUrl(): Promise<string> {

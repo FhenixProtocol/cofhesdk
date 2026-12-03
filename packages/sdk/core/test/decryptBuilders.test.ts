@@ -110,56 +110,16 @@ describe('DecryptForTxBuilder', () => {
     });
   });
 
-  // --- withACP / withoutACP (deprecated, no effect) ---
-
-  describe('withACP / withoutACP (deprecated)', () => {
-    it('withACP() returns the same builder and stores nothing', () => {
-      const builder = createTxBuilder();
-
-      expect(builder.withACP()).toBe(builder);
-      expect(builder.withACP('0xmyacphash')).toBe(builder);
-      expect(builder.getACP()).toBeUndefined();
-      expect(builder.getACPHash()).toBeUndefined();
-    });
-
-    it('withoutACP() returns the same builder', () => {
-      const builder = createTxBuilder();
-
-      expect(builder.withoutACP()).toBe(builder);
-      expect(builder.withoutACP().withACP().withoutACP()).toBe(builder);
-    });
-  });
-
   // --- chaining ---
 
   describe('chaining', () => {
     it('should return the builder from each setter for fluent chaining', () => {
       const builder = createTxBuilder({ chainId: undefined, account: undefined });
-      const result = builder.setChainId(TEST_CHAIN_ID).setAccount(account.address).withACP();
+      const result = builder.setChainId(TEST_CHAIN_ID).setAccount(account.address);
 
-      expect(result).toBeDefined();
+      expect(result).toBe(builder);
       expect(result.getChainId()).toBe(TEST_CHAIN_ID);
       expect(result.getAccount()).toBe(account.address);
-    });
-
-    it('should allow setChainId and setAccount after withACP', () => {
-      const builder = createTxBuilder({ chainId: undefined, account: undefined });
-      const selected = builder.withACP();
-      selected.setChainId(99);
-      selected.setAccount('0xabc');
-
-      expect(selected.getChainId()).toBe(99);
-      expect(selected.getAccount()).toBe('0xabc');
-    });
-
-    it('should allow setChainId and setAccount after withoutACP', () => {
-      const builder = createTxBuilder({ chainId: undefined, account: undefined });
-      const selected = builder.withoutACP();
-      selected.setChainId(99);
-      selected.setAccount('0xabc');
-
-      expect(selected.getChainId()).toBe(99);
-      expect(selected.getAccount()).toBe('0xabc');
     });
 
     it('accepts the deprecated set404RetryTimeout and ignores it', () => {
@@ -192,15 +152,11 @@ describe('DecryptForTxBuilder', () => {
       expect(tnDecryptV2).toHaveBeenCalledOnce();
     });
 
-    it.each([
-      ['withoutACP()', (b: DecryptForTxBuilder) => b.withoutACP()],
-      ['withACP()', (b: DecryptForTxBuilder) => b.withACP()],
-      ['withACP(hash)', (b: DecryptForTxBuilder) => b.withACP('0xnonexistent')],
-    ])('%s changes nothing about the request', async (_label, select) => {
-      await select(createTxBuilder()).execute();
+    it('has no way to take an ACP', () => {
+      const builder = createTxBuilder() as unknown as Record<string, unknown>;
 
-      expect(tnDecryptV2).toHaveBeenCalledOnce();
-      expect(vi.mocked(tnDecryptV2).mock.calls[0][0]).not.toHaveProperty('acp');
+      expect(builder.withACP).toBeUndefined();
+      expect(builder.withoutACP).toBeUndefined();
     });
   });
 
@@ -402,22 +358,6 @@ describe('execute – expired acp (regression, issue #272)', () => {
 
   afterEach(() => {
     acpStore.store.setState({ acps: {}, activeACPHash: {} });
-  });
-
-  describe('decryptForTx', () => {
-    // decryptForTx no longer reads an ACP at all, so an ACP passed to the deprecated withACP() is
-    // neither validated nor sent, whatever state it is in.
-    it('ignores an ACP passed to the deprecated withACP(): not validated, not sent', async () => {
-      vi.mocked(tnDecryptV2).mockResolvedValue({ decryptedValue: 7n, signature: '0x1234' });
-      const acp = createSignedSelfACP(now() - 3600);
-      seedACP(acp);
-
-      const result = await createTxBuilder().withACP(acp).execute();
-
-      expect(result.decryptedValue).toBe(7n);
-      expect(tnDecryptV2).toHaveBeenCalledOnce();
-      expect(JSON.stringify(vi.mocked(tnDecryptV2).mock.calls[0][0])).not.toContain(acp.issuerSignature);
-    });
   });
 
   describe('decryptForView', () => {

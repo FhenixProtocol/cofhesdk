@@ -175,7 +175,7 @@ Is this ctHash publicly decryptable (FHE.allowPublic)?
 A handle that is not public fails with `NOT_PUBLICLY_ALLOWED`, also for the account that owns the value.
 
 :::warning
-`.withACP(...)` and `.withoutACP()` on `decryptForTx` are deprecated and have no effect. Earlier versions could decrypt a private handle for a transaction with an ACP. That is no longer possible: remove the call, and make the handle public in the contract if its value is meant to be published.
+`decryptForTx` has no `.withACP(...)` and no `.withoutACP()` any more. Remove `.withoutACP()`; the call works the same without it. `.withACP(...)` has no replacement: a private handle can no longer be decrypted for a transaction. Make the handle public in the contract if its value is meant to be published.
 :::
 
 ## Decrypt for a transaction
@@ -283,10 +283,6 @@ const result = await client
 
 result.signature;
 ```
-
-### `.withACP(...)` / `.withoutACP()` — deprecated
-
-Both are kept so that existing code compiles, and both do nothing: the request is sent without an ACP either way. Remove them.
 
 ### `.setChainId(chainId)` — optional
 

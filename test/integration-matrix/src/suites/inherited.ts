@@ -339,10 +339,6 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       await expect(ctx.cofheClient.decryptForTx(updatedCtHash).execute()).rejects.toMatchObject({
         code: CofheErrorCode.NotPubliclyAllowed,
       });
-      // The deprecated withACP() changes nothing: the ACP is not sent.
-      await expect(ctx.cofheClient.decryptForTx(updatedCtHash).withACP().execute()).rejects.toMatchObject({
-        code: CofheErrorCode.NotPubliclyAllowed,
-      });
 
       const viewed = await ctx.cofheClient
         .decryptForView(updatedCtHash, FheTypes.Uint32)

@@ -1,8 +1,8 @@
 import type { CofheClient } from '../core/clientTypes.js';
 
 // This file is compiled by `pnpm -C packages/sdk check:types`.
-// decryptForTx takes no ACP, so execute() is available on the builder from the start. The
-// deprecated withACP(...) / withoutACP() still type-check so existing code keeps compiling.
+// decryptForTx takes no ACP: execute() is available from the start, and there is no method that
+// would accept an ACP.
 
 declare const client: CofheClient;
 declare const ctHash: bigint | string;
@@ -11,17 +11,13 @@ declare const ctHash: bigint | string;
 // execute it as a runtime test. Keep the type assertions, but ensure nothing runs at runtime.
 // eslint-disable-next-line no-constant-condition
 if (false) {
-  // OK: no ACP mode to choose
+  // OK
   client.decryptForTx(ctHash).execute();
-
-  // OK: after setChainId/setAccount
   client.decryptForTx(ctHash).setChainId(1).setAccount('0x0000000000000000000000000000000000000000').execute();
 
-  // OK (deprecated, no effect)
-  client.decryptForTx(ctHash).withACP().execute();
-  client.decryptForTx(ctHash).withACP('0xdeadbeef').execute();
-  client.decryptForTx(ctHash).withoutACP().execute();
+  // @ts-expect-error decryptForTx has no withACP()
+  client.decryptForTx(ctHash).withACP();
 
-  // @ts-expect-error Explicit undefined is still not an accepted argument
-  client.decryptForTx(ctHash).withACP(undefined);
+  // @ts-expect-error decryptForTx has no withoutACP()
+  client.decryptForTx(ctHash).withoutACP();
 }

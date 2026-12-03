@@ -124,14 +124,6 @@ describe.skipIf(!LIVE_TESTS)('Core – Decrypt Tests', () => {
         code: CofheErrorCode.NotPubliclyAllowed,
       });
     }, 180000);
-
-    it('should refuse it the same way when the owner passes an ACP to the deprecated withACP()', async () => {
-      const acp = await createACP();
-
-      await expect(txBuilder(privateCtHash).withACP(acp).execute()).rejects.toMatchObject({
-        code: CofheErrorCode.NotPubliclyAllowed,
-      });
-    }, 180000);
   });
 
   // ---------------------------------------------------------------------------
@@ -175,13 +167,11 @@ describe.skipIf(!LIVE_TESTS)('Core – Decrypt Tests', () => {
 
   describe('verifyDecryptResult', () => {
     it('should correctly verify a valid decrypt result', async () => {
-      const acp = await createACP();
-
-      const decryptResult = await txBuilder(privateCtHash).withACP(acp).execute();
+      const decryptResult = await txBuilder(publicCtHash).execute();
 
       const isValid = await verifyDecryptResult(
         decryptResult.ctHash,
-        privateValue,
+        publicValue,
         decryptResult.signature,
         publicClient
       );
@@ -189,8 +179,7 @@ describe.skipIf(!LIVE_TESTS)('Core – Decrypt Tests', () => {
     }, 180000);
 
     it('should verify identically to the on-chain TaskManager contract', async () => {
-      const acp = await createACP();
-      const decryptResult = await txBuilder(privateCtHash).withACP(acp).execute();
+      const decryptResult = await txBuilder(publicCtHash).execute();
 
       const samples = [
         {

@@ -247,7 +247,7 @@ Not sent by the current network, which reports a revoked ACP as [ACP_DENIED](#ac
 
 ### NOT_PUBLICLY_ALLOWED
 
-`decryptForTx` ran on a handle that is not publicly decryptable. It never sends an ACP, so an ACP does not help here: `.withACP()` on `decryptForTx` is deprecated and has no effect.
+`decryptForTx` ran on a handle that is not publicly decryptable. It takes no ACP, so an ACP does not help here.
 
 - If the value is going to be published on chain, the contract must make it public first (`FHE.allowPublic(value)`), in a transaction mined before the decrypt.
 - If the value must stay private and the account only needs to read it, use `decryptForView`.
