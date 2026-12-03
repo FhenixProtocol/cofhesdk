@@ -85,9 +85,6 @@ export { useInternalQueryClient } from './providers/index';
 export { useCofheContext } from './providers/index';
 export type { CofheDecryptMeta } from './meta';
 
-// A type of the `invalidates` option; the main entry exports it too
-export { type InvalidationContextQueryFilters } from './utils/invalidationContext';
-
 // Option and result types of the hooks in the main entry. The main entry exports them now, some
 // under a new name (`Use<Hook>Parameters`, `Use<Hook>ReturnType`); the old names are deprecated.
 export type { CofheProviderProps } from './types/index';
