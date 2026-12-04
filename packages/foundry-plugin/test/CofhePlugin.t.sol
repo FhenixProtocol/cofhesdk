@@ -463,34 +463,17 @@ contract CofheClientTest is CofheTest {
     cofheClient.decryptForTx_withoutACP(ctHash);
   }
 
-  // --------------- decryptForTx_withACP ---------------
-
-  function testDecryptForTx_withACP() public {
-    uint32 plainValue = 99;
-
+  function testDecryptForTx_withoutACP_revertsForOwnerOfPrivateValue() public {
+    // Alice is allowed on the value and holds a self ACP, but the value is not global:
+    // decryptForTx takes no ACP, so it is refused. decryptForView reads it.
     vm.prank(cofheClient.account());
-    store.storeEuint32Trivial(plainValue);
-    store.allowAccount(cofheClient.account());
-
-    ACP memory acp = cofheClient.ACP_createSelf();
-    bytes32 ctHash = euint32.unwrap(store.storedEuint32());
-
-    (bytes32 ct, uint256 decrypted, bytes memory sig) = cofheClient.decryptForTx_withACP(ctHash, acp);
-
-    assertEq(ct, ctHash);
-    assertEq(decrypted, plainValue);
-    assertTrue(sig.length > 0);
-  }
-
-  function testDecryptForTx_withACP_revertsWithoutAllow() public {
-    // Store as a different address so Alice is NOT in the ACL
     store.storeEuint32Trivial(99);
+    store.allowAccount(cofheClient.account());
+    cofheClient.ACP_createSelf();
 
-    ACP memory acp = cofheClient.ACP_createSelf();
     bytes32 ctHash = euint32.unwrap(store.storedEuint32());
-
     vm.expectRevert();
-    cofheClient.decryptForTx_withACP(ctHash, acp);
+    cofheClient.decryptForTx_withoutACP(ctHash);
   }
 
   // --------------- publishDecryptResult full flow ---------------

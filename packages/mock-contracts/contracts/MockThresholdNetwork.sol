@@ -135,23 +135,9 @@ contract MockThresholdNetwork {
     return (true, '');
   }
 
-  /// @notice Decrypt a ciphertext for a transaction using an ACP.
-  function decryptForTxWithACP(
-    uint256 ctHash,
-    ACP memory acp
-  ) public view returns (bool allowed, string memory error, uint256 decryptedValue) {
-    if (acp.issuer == address(0)) {
-      return (false, 'PermissionMissing', 0);
-    }
-
-    (bool isAllowed, string memory err) = _isAllowedWithACP(ctHash, acp);
-    if (!isAllowed) return (false, err, 0);
-
-    uint256 value = mockTaskManager.mockStorage(ctHash);
-    return (true, '', value);
-  }
-
-  /// @notice Decrypt a ciphertext for a transaction using global allowance (no acp).
+  /// @notice Decrypt a ciphertext for a transaction. Answers only for a publicly decryptable
+  ///         ciphertext (global allowance), like the threshold network: the result is published
+  ///         on-chain, so there is no variant that takes an ACP.
   function decryptForTxWithoutACP(
     uint256 ctHash
   ) public view returns (bool allowed, string memory error, uint256 decryptedValue) {
