@@ -1,5 +1,117 @@
 # @cofhe/react
 
+## 1.1.0
+
+### Minor Changes
+
+- ffd95b6: `useCofheDecrypt` now reports the two cases in which it sends no decrypt and no value will arrive, next to the query result:
+
+  - `isUninitialized`: the handle is 0, a value the contract never wrote. There is no ciphertext. For a balance this means 0; for other values the app decides what to show.
+  - `isOutOfScope`: the decrypt ACP is a SNAPSHOT share that does not list the handle.
+
+  Before, both cases looked like a decrypt that never finishes. Nothing changes in when a decrypt is sent.
+
+- a52d080: Narrows `@cofhe/react` to the supported API: `CofheProvider`, `createCofheConfig`, and the hooks for the client and connection, encrypting, decrypting, reading and writing contracts, and managing and sharing ACPs. Every other export (tokens, transactions, prices, statuses, and lower-level helpers) moves to `@cofhe/react/internal`, which is not a supported API. To keep using one of them, import it from `@cofhe/react/internal`.
+- 87973a8: Adds `useCofheEnabled` and `useCofheTaskManagerAddress` to `@cofhe/react`. Each wraps one `@cofhe/sdk` function (`isCofheEnabled`, `getTaskManagerAddress`) and takes the client and chain from the provider. They are no longer exported from `@cofhe/react/internal`.
+
+### Patch Changes
+
+- 511f34f: **@cofhe/abi**
+
+  Corrects `transformEncryptedReturnTypes` to read the outputs of the overload selected by the call's `args`, now accepted as an optional fourth parameter. Previously it used the first ABI entry with that name, so a plaintext `5n` from an overloaded view could come back as `{ ctHash: 5n, utype: FheTypes.Uint64 }`, or an encrypted result as a raw `bytes32`.
+
+  **@cofhe/react**
+
+  Corrects `useCofheReadContract` to return the result of the overload its `args` select when reading an overloaded view function.
+
+- 1360863: Corrects `useCofheActiveACP` to report `isValid: false` once the active ACP expires while the component stays mounted. Previously it kept returning `true` until the ACP store changed, so ACP-gated reads and decrypts ran with the expired ACP and failed with an expiry error.
+- 6926b07: Scope unshield claim summaries by the active ACP used to decrypt their displayed amounts, bind in-flight fetches to that ACP, and refetch invalidated summaries when an ACP is reselected.
+- 1378c87: Corrects `useCofheSimulateWriteContract` to key its cache on every simulation option that affects the result, such as `blockNumber`, `blockTag` and `stateOverride`, and to leave `enabled` out of the key. Previously two simulations that differed only in those options shared one cached result.
+- 2bc04fc: `useCofheReadContractAndDecrypt` (from `@cofhe/react/internal`) is deprecated. Use `useCofheReadContract` and pass its `data` to `useCofheDecrypt` as `input`; the decrypt result reports `isUninitialized` (this hook's `isKnownZero`) and `isOutOfScope`. The hook keeps working and will be removed in a future major version.
+- 781cfc4: Corrects `displayDecimals: 0` in `useCofheTokenPublicBalance`, `useCofheTokenDecryptedBalance` and `useTokensWithPublicBalances` to round the formatted balance to a whole number. Previously `0` was ignored and `1.234567` was shown at full precision.
+- 4119d87: `useCofheAutoConnect` now follows the latest public and wallet clients when they change during an in-flight connection. Previously a rapid account or chain switch could leave CoFHE connected to the old client pair.
+- 73f40f3: `CofheProviderProps` (the props of `CofheProvider`), `CofheDecryptMeta` (the `meta` field of `UseCofheDecryptParameters`) and the types of the `invalidates` option of `useCofheWriteContract` (`CofheWriteInvalidates`, `CofheReadInvalidationDescriptor`) are now exported from the main entry.
+
+  `@cofhe/react/internal` no longer exports names that only the package itself used. Five were used only by the package tests: `constructCofheReadContractQueryForInvalidation`, `findMatchingInvalidationContext`, `invalidateQueriesWithContext`, `useInvalidationContextStore`, `useCofheACPScope`. `useCofheWalletClient` is gone too: read `walletClient` from `useCofheConnection()`. `createCofheClient` was a re-export of the SDK function: import it from `@cofhe/sdk/web`. `useCofheEncryptAndWriteContract` is no longer exported: encrypt with `useCofheEncrypt`, then write with `useCofheWriteContract`. `InvalidationContextQueryFilters` is no longer exported; `CofheWriteInvalidationTarget` covers it. Fourteen were used only by code inside the package: `asCofhePublicClient`, `asCofheWalletClient`, `maybeWaitUntilRpcAware`, `maybeWaitUntilRpcAwareAndReadContract`, `resolveReceiptBlockHash`, `withInvalidationContext`, `transactionMatchesToken`, `useCofheAutoConnect`, `useCofhePublicClient`, `useCofheToken`, and the types `CofheContextValue`, `CofheQueryMeta`, `Erc20Pair`, `UnshieldClaimsSummary`. The code is unchanged. `@cofhe/react/internal` is not a supported entry.
+
+  A name is now exported from one entry only. `@cofhe/react/internal` no longer repeats the names the main entry exports (`CofheACPInput`, `CofheDecryptMeta`, `CofheProviderProps`, `CofheReadInvalidationDescriptor`, `CofheShareLabel`, `CofheWriteInvalidates`, `UseCofheReadContractQueryOptions`, `UseCofheReadContractsQueryOptions`) or the names `@cofhe/react/ui` exports (`COFHE_STATUS_IDS`, `CofheFloatingButtonProvider`, `CofheStatusActionIntents`, `sortCofheStatuses`, `useCofheStatuses`, and the types `CofheStatus`, `CofheStatusActionIntent`, `CofheStatusId`). Import them from `@cofhe/react` and `@cofhe/react/ui`.
+
+- b4b1553: Adds `onceMined` and `isMining` to `useCofheTokenApprove` and `useCofheTokenShield`, as `useCofheTokenUnshield` already has them: `onceMined` fires once when the transaction mines, with its final status, and `isMining` is true from the hash until then. An approval needs the `extras` on the write, which is what records it in the transaction store.
+- ed172cb: Corrects `CofheProvider` transaction tracking to record mined outcomes even when transaction history fetches the same receipt concurrently. Previously that overlap could leave a successful or reverted transaction permanently pending in the local history and skip its completion notifications and balance refreshes.
+- 3300365: Every hook in the main entry now exports the types of what it takes and returns, named after the hook: `Use<Hook>Parameters` (first argument), `Use<Hook>QueryOptions` or `Use<Hook>Options` (second argument, where there is one), `Use<Hook>Variables` (what the returned mutation is called with) and `Use<Hook>ReturnType`. For example `UseCofheDecryptParameters`, `UseCofheDecryptQueryOptions` and `UseCofheDecryptReturnType`. `CofheACPInput` and `CofheShareLabel` are exported from the main entry too.
+
+  The former names keep working and are deprecated: `UseCofheReadContractResult`, `UseCofheReadContractsResult`, `UseCofheShareLabelsResult`, `UseCofheDecryptResult` (now `...ReturnType`), `useCofheWriteContractOptions` (now `UseCofheWriteContractParameters`), `UseCofheEncryptOptions` (now `UseCofheEncryptParameters`), `EncryptInputsVariables` (now `UseCofheEncryptVariables`) and `CreateACPArgs` (now `UseCofheCreateACPVariables`).
+
+- 3d577c8: Corrects `useResolvedCofheToken` and `useTransactionReceiptsByHash` to stay disabled while an explicit `chainId` differs from the connected chain, as `useCofheReadContract` already does. Previously they read through the connected chain's client anyway and cached the result under the requested chain id.
+- f003b79: `useCofheTokenDecryptedBalance` now passes its query options (`refetchInterval`, `staleTime`, `retry`, react-query `meta` and the rest) to the decrypt query. They used to be ignored, except `enabled`, and a react-query `meta` replaced the decrypt meta, dropping its label.
+- dd3c731: `useCofheTokenDecryptedBalance` takes `readQueryOptions` for the on-chain ciphertext read behind the balance (`refetchInterval`, `staleTime`, `retry` and the other timing options). A `refetchInterval` there polls the balance: a changed handle decrypts on its own, an unchanged one is not decrypted again. The hook's other options keep shaping the decrypt query.
+- 5b6b5b6: Marks `CofheEncryptInput` as internal. It stays exported from `@cofhe/react/ui` but is a demo component for now, unsupported and may change in any release; encrypt inputs with `useCofheEncrypt` instead.
+- e14eb04: Corrects `FheTypesList` to report the exact `maxValue` for `uint64` and `uint128`. Previously they were computed through a float (`BigInt(2 ** 64 - 1)`), which rounds up to 2^64 and 2^128, so `CofheEncryptInput` accepted a value one above the type's range.
+- 4b22d4c: Removes 10 exports from `@cofhe/react/internal` that only the package's own UI used: `FheTypesList` (still exported from `@cofhe/react/ui`), `getBlockExplorerAddressUrl`, `getBlockExplorerTokenUrl`, `getPublicSymbol`, `quantizeAmount`, `useCoingeckoUsdPrice`, `useCoingeckoContractMarketChartRange`, `useCofheNavigateToCreateACP`, `useResolvedCofheToken` and `getCofheTokenClaimUnshieldedCallArgs`.
+- c653235: Removes 32 exports from `@cofhe/react/internal` that nothing outside the package used: option and result types of internal hooks, the Coingecko input types, `tryAsCofhePublicClient`, `tryAsCofheWalletClient`, `useTransactionReceiptsByHash`, `scaleAmount`, `getBlockExplorerUrl` and `isEthPair`.
+- d3c68bb: `useCofheRevokeACP`, `useCofheShareOnChain` and `useCofheRemoveShare` now reject when the mined transaction reverted. They used to resolve and call `onSuccess`, so the UI reported a revocation, share or removal that never happened on chain.
+- b3829f1: Corrects `useTokensWithPublicBalances` and `useCofheTokensWithExistingEncryptedBalances` to skip their balance reads while an explicit `chainId` differs from the connected chain. Previously they listed that chain's tokens but read the balances on the connected chain, so Sepolia fhETH showed the wallet's Base Sepolia ETH.
+- 288525d: Corrects `getAllTransactionsByToken` to keep persisted transactions that have no `account` when filtering by account, as `getAllTransactions` already does. Previously such an entry threw a `TypeError` and the whole token history failed to load.
+- 8bdabbd: Marks the floating button and its status exports (`CofheFloatingButtonWithProvider`, `CofheFloatingButtonProvider`, `useCofheStatuses`, `COFHE_STATUS_IDS`) as internal. They stay exported but are demo components for now, unsupported and may change in any release.
+- 3d3fd85: Each element of `useCofheReadContracts(...).data` now has a `status`: `{ status: 'success', result }` or `{ status: 'failure', error }`, to align with similar packages. Checking `status` narrows the element, so a success always has its `result` and a failure always has its `error`. Reading `result` and `error` without checking `status` works as before.
+
+  The type of one element is now `CofheReadContractsResponse`. `CofheReadContractsItem` keeps working and is deprecated.
+
+- 070a0f6: Corrects `CofheProvider`'s transaction tracking to keep a transaction pending, and keep polling for its receipt, when the receipt fetch fails. Previously any RPC error while waiting marked the transaction Failed in the store and skipped the balance refresh, so a shield that had mined successfully could show as Failed until the page was reloaded.
+- 044a677: **@cofhe/sdk**
+
+  Adds a repair guide for every `CofheErrorCode`, shipped in the package as `skills/cofhe-errors/SKILL.md`, with the causes and fixes of each code. Each error names its section in the new `CofheError.repairGuide` and at the end of `message`.
+
+  - `CofheError.repairGuide`: `node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#acp_not_found`
+  - `CofheError.shortMessage`: the message without the cause, the hint and the guide
+  - `isCofheError(error, code)`: also true for a `CofheError` created by a second copy of the SDK in the same app, where `instanceof CofheError` is `false`
+  - `CofheErrorCode.InvalidArgument` and `CofheErrorCode.InvalidConfig`, which can break an exhaustive `switch` or `Record<CofheErrorCode, …>`
+
+  Changes `CofheError.message` to end with the hint and the repair guide (`… | Hint: … | Guide: …`), so a log or test output that prints only the message shows the fix. Use `shortMessage` for text shown to users, and where code compared `message` to an exact string.
+
+  Changes invalid arguments and configs to throw a `CofheError` with a `hint`. An invalid config has code `INVALID_CONFIG`; a value that does not fit its type, and a misused decrypt builder (previously `INTERNAL_ERROR`), have code `INVALID_ARGUMENT`.
+
+  Corrects `CofheError.serialize()` and `toString()` to leave out viem clients found in `context`, and to not throw on a circular `context`. Previously a `NOT_CONNECTED` error could write the RPC URL of the connected client, API key included, into logs.
+
+  **@cofhe/react**
+
+  Changes the error text of toasts and the `onError` of `useCofheRemoveACP` and `useCofheSelectACP` to use `CofheError.shortMessage`, so it does not include the developer hint now carried by `message`.
+
+- c653235: Adds `isCofheEnabled(publicClient, chainId?)` to `@cofhe/sdk`: it reads `TaskManager.isEnabled()` on the chain's Task Manager. `useCofheEnabled` in `@cofhe/react/internal` is now a thin wrapper around it, and returns a plain query result.
+- 9666391: Corrects the unshield form in `CofheFloatingButtonWithProvider` to clear the previous error and show "Preparing unshielding transaction..." when a new unshield starts. Previously a rejected wallet signature kept "User rejected the request." on screen through the next attempt.
+- Updated dependencies [511f34f]
+- Updated dependencies [90621f0]
+- Updated dependencies [da28ffb]
+- Updated dependencies [2ea3a8b]
+- Updated dependencies [142bfc9]
+- Updated dependencies [800cdb3]
+- Updated dependencies [6b902e7]
+- Updated dependencies [06348ba]
+- Updated dependencies [2018d8b]
+- Updated dependencies [dddb2ad]
+- Updated dependencies [ed2841a]
+- Updated dependencies [6b27a69]
+- Updated dependencies [a430437]
+- Updated dependencies [43d84b9]
+- Updated dependencies [e7c9ad8]
+- Updated dependencies [ddd7026]
+- Updated dependencies [81acc28]
+- Updated dependencies [bc7a5ca]
+- Updated dependencies [df1b2ee]
+- Updated dependencies [d0ddf1c]
+- Updated dependencies [044a677]
+- Updated dependencies [bbd9b03]
+- Updated dependencies [c653235]
+- Updated dependencies [4418149]
+- Updated dependencies [0c947a4]
+- Updated dependencies [b70a067]
+- Updated dependencies [f8c6219]
+- Updated dependencies [9803544]
+- Updated dependencies [8fb65ec]
+- Updated dependencies [1884ab2]
+  - @cofhe/abi@1.1.0
+  - @cofhe/sdk@1.1.0
+
 ## 1.0.1
 
 ### Patch Changes
