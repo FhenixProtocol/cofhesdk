@@ -139,8 +139,6 @@ A value the SDK cannot use. The message and `hint` say which; the usual cases:
 - **`Unable to convert to bigint`**: an empty string, a decimal such as `"1.5"`, or a non-numeric string. Uints take a `bigint` or an integer string; scale decimals first (`parseUnits`).
 - **`Bool encryptable data must be boolean`** / **`Uint encryptable data must be string or bigint`**: the value type does not match the `Encryptable` type.
 - **`Unknown FHE type name`** / **`Unsupported encryptable type`**: supported names are `bool`, `uint8`, `uint16`, `uint32`, `uint64`, `uint128`, `address`.
-- **`missing acp selection`**: say who may decrypt before `.execute()`: `.withoutACP()` for a publicly decryptable handle, `.withACP()` for the active ACP, `.withACP(acp)` for a specific one.
-- **`can only be selected once`** / **`cannot call … after …`**: a `decryptForTx` builder had its ACP mode chosen twice. Start a new `client.decryptForTx(...)`.
 - **`setAccessDeniedRetryTimeout(timeoutMs) expects …`**: pass milliseconds, 0 or more.
 
 ### ZK_PACK_FAILED
@@ -213,7 +211,7 @@ await client.acp.getOrCreateSelfACP(); // one wallet signature, reused until it 
 
 - ACPs are stored per account and per chain. After the user switches either, create one again.
 - In React, `useCofheCreateACP` creates one; the read and decrypt hooks stay disabled until an ACP is valid (`disabledDueToMissingValidACP`).
-- For a handle anyone may decrypt, `decryptForTx` needs no ACP: `.withoutACP()`.
+- `decryptForTx` never needs an ACP: it works only for a handle anyone may decrypt.
 
 ### ACP_DENIED
 
@@ -249,10 +247,10 @@ Not sent by the current network, which reports a revoked ACP as [ACP_DENIED](#ac
 
 ### NOT_PUBLICLY_ALLOWED
 
-`decryptForTx` ran without an ACP (`.withoutACP()`) on a handle that is not publicly decryptable.
+`decryptForTx` ran on a handle that is not publicly decryptable. It takes no ACP, so an ACP does not help here.
 
-- If access is restricted to an account, decrypt with its ACP: `.withACP()`.
-- If the handle should be public, the contract must allow that for the value, in a transaction mined before the decrypt.
+- If the value is going to be published on chain, the contract must make it public first (`FHE.allowPublic(value)`), in a transaction mined before the decrypt.
+- If the value must stay private and the account only needs to read it, use `decryptForView`.
 - Right after that transaction, the network may not have seen it: add `.setAccessDeniedRetryTimeout(ms)`.
 
 ### CT_NOT_FOUND

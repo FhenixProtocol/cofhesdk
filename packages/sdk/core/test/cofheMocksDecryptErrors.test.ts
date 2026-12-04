@@ -48,20 +48,24 @@ describe('mocks decryptForView errors', () => {
 });
 
 describe('mocks decryptForTx errors', () => {
-  it.each(ACP_REJECTIONS)('with an ACP, maps $reason to $apiErrorCode', async ({ reason, code, apiErrorCode }) => {
-    const requestFn = requestFnReturning([false, reason, 0n]);
+  it('asks the mock without an ACP', async () => {
+    const asked: string[] = [];
+    const requestFn = fakeMocksNode((data) => {
+      const { functionName } = decodeFunctionData({ abi: MockThresholdNetworkAbi, data });
+      asked.push(functionName);
+      return encodeFunctionResult({ abi: MockThresholdNetworkAbi, functionName, result: [true, '', 5n] as any });
+    }).request;
 
-    await expect(cofheMocksDecryptForTx(1n, await createMockACP(), requestFn)).rejects.toMatchObject({
-      code,
-      apiErrorCode,
-      message: expect.stringContaining(reason),
-    });
+    const result = await cofheMocksDecryptForTx(1n, requestFn);
+
+    expect(result.decryptedValue).toBe(5n);
+    expect(asked).toEqual(['decryptForTxWithoutACP']);
   });
 
-  it('without an ACP, maps NotAllowed to not_publicly_allowed', async () => {
+  it('maps NotAllowed to not_publicly_allowed', async () => {
     const requestFn = requestFnReturning([false, 'NotAllowed', 0n]);
 
-    await expect(cofheMocksDecryptForTx(1n, null, requestFn)).rejects.toMatchObject({
+    await expect(cofheMocksDecryptForTx(1n, requestFn)).rejects.toMatchObject({
       code: CofheErrorCode.NotPubliclyAllowed,
       apiErrorCode: 'not_publicly_allowed',
     });
@@ -70,7 +74,7 @@ describe('mocks decryptForTx errors', () => {
   it('keeps DecryptFailed for a reason the threshold network has no code for', async () => {
     const requestFn = requestFnReturning([false, 'Panic', 0n]);
 
-    await expect(cofheMocksDecryptForTx(1n, null, requestFn)).rejects.toMatchObject({
+    await expect(cofheMocksDecryptForTx(1n, requestFn)).rejects.toMatchObject({
       code: CofheErrorCode.DecryptFailed,
       apiErrorCode: undefined,
     });
