@@ -157,8 +157,9 @@ export const zkPack = (items: EncryptableItem[], builder: ZkCiphertextListBuilde
           code: CofheErrorCode.ZkPackFailed,
           message: `Invalid utype: ${(item as any).utype}`,
           hint: `Ensure that the utype is valid, using the Encryptable type, for example: Encryptable.uint128(100n)`,
+          // The value is omitted on purpose: it is the plaintext about to be encrypted.
           context: {
-            item,
+            utype: (item as any).utype,
           },
         });
       }
@@ -170,10 +171,11 @@ export const zkPack = (items: EncryptableItem[], builder: ZkCiphertextListBuilde
       code: CofheErrorCode.ZkPackFailed,
       message: `Total bits ${totalBits} exceeds ${TFHE_RS_ZK_MAX_BITS}`,
       hint: `Ensure that the total bits of the items to encrypt does not exceed ${TFHE_RS_ZK_MAX_BITS}`,
+      // The values are omitted on purpose: they are the plaintexts about to be encrypted.
       context: {
         totalBits,
         maxBits: TFHE_RS_ZK_MAX_BITS,
-        items,
+        utypes: items.map((item) => item.utype),
       },
     });
   }
