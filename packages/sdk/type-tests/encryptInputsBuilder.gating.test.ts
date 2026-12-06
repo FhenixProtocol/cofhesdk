@@ -247,9 +247,8 @@ declare const client: CofheClient;
 declare const testAbi: typeof TestABI;
 
 const callBuilder = client.encryptInputs({ abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] });
-// A consuming contract is required here too.
-// @ts-expect-error execute() is not available before setConsumingContract()
-callBuilder.execute;
+// A consuming contract is required here too: no execute() before setConsumingContract().
+type _CallUnset = Assert<Equals<'execute' extends keyof typeof callBuilder ? true : false, false>>;
 const callResult = callBuilder.setConsumingContract('0x0000000000000000000000000000000000000001').execute();
 type _CallArgs = Assert<Equals<Awaited<typeof callResult>, readonly [CallExternalUint32Hash, `0x${string}`]>>;
 
