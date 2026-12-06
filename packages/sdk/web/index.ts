@@ -2,15 +2,10 @@
 
 import { createCofheClientBase } from '../core/client.js';
 import { createCofheConfigBase } from '../core/config.js';
-import {
-  type CofheClient,
-  type CofheConfig,
-  type CofheInputConfig,
-  type TfheThreadsSetting,
-  type ProvingWorker,
-  createKeysStore,
-  fheTypeToString,
-} from '@/core';
+import { type CofheClient, type CofheConfig, type CofheInputConfig, type TfheThreadsSetting } from '@/core';
+import type { ProvingWorker } from '../core/encrypt/zkPackProveVerify.js';
+import { createKeysStore } from '../core/keyStore.js';
+import { fheTypeToString } from '../core/utils.js';
 
 // Import web-specific storage (internal use only)
 import { createIndexedDbStorage, createNoOpStorage, createWebStorage } from './storage.js';

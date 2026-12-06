@@ -2,14 +2,10 @@
 
 import { createCofheClientBase } from '../core/client.js';
 import { createCofheConfigBase } from '../core/config.js';
-import {
-  type CofheClient,
-  type CofheConfig,
-  type CofheInputConfig,
-  type ZkBuilderAndCrsGenerator,
-  type FheKeyDeserializer,
-  TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT,
-} from '@/core';
+import { type CofheClient, type CofheConfig, type CofheInputConfig } from '@/core';
+import type { ZkBuilderAndCrsGenerator } from '../core/encrypt/zkPackProveVerify.js';
+import type { FheKeyDeserializer } from '../core/fetchKeys.js';
+import { TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT } from '../core/consts.js';
 import { fromHexString } from '../core/utils.js';
 import { validatingOnce } from '../core/fetchKeys.js';
 
