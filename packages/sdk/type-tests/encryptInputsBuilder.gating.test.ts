@@ -235,3 +235,31 @@ function _chainingPreservesBuilderState(
   const stillReady = set.setAccount('0x0').setChainId(1);
   type _StillReady = Assert<Equals<'execute' extends keyof typeof stillReady ? true : false, true>>;
 }
+
+// ─── The contract-call form of client.encryptInputs ───────────────────────────
+// `execute()` resolves to the arguments of the call, typed from the ABI.
+
+import type { CofheClient } from '../core/clientTypes.js';
+import type { ExternalUint32Hash as CallExternalUint32Hash } from '../core/types.js';
+import type { TestABI } from '../abi/test/TestABI.js';
+
+declare const client: CofheClient;
+declare const testAbi: typeof TestABI;
+
+const callBuilder = client.encryptInputs({ abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] });
+// A consuming contract is required here too.
+// @ts-expect-error execute() is not available before setConsumingContract()
+callBuilder.execute;
+const callResult = callBuilder.setConsumingContract('0x0000000000000000000000000000000000000001').execute();
+type _CallArgs = Assert<Equals<Awaited<typeof callResult>, readonly [CallExternalUint32Hash, `0x${string}`]>>;
+
+// The plain value has to match the encrypted parameter's type.
+// @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
+client.encryptInputs({ abi: testAbi, functionName: 'fnEncryptedInput', args: [true] });
+
+// The plain form keeps returning the hashes and the signature.
+const plainResult = client
+  .encryptInputs([{} as EncryptableUint32])
+  .setConsumingContract('0x0000000000000000000000000000000000000001')
+  .execute();
+type _PlainResult = Assert<Equals<Awaited<typeof plainResult>, [ExternalUint32Hash, ExternalHashProof]>>;

@@ -23,7 +23,13 @@ import { sleep } from '../utils.js';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { type KeysStorage } from '../keyStore.js';
 
-type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams & {
+type EncryptInputsBuilderParams<T extends EncryptableItem[], R = HashPlusProofResult<T>> = BaseBuilderParams & {
+  /**
+   * Turns the hashes and the signature into what `execute()` resolves to. Set when the builder was
+   * created from a contract call, to put them into the call's arguments.
+   */
+  toResult?: (encrypted: HashPlusProofResult<T>) => R;
+
   inputs: [...T];
   securityZone?: number;
 
@@ -50,9 +56,13 @@ type ProvingRunContext = Required<Pick<EncryptStepCallbackContext, 'inWorker'>> 
  * digest, so no batch can be produced until the caller commits to the contract that will consume it.
  * `setConsumingContract(...)` returns the full {@link EncryptInputsBuilder}, unlocking `execute()`.
  */
-export type EncryptInputsBuilderUnset<T extends EncryptableItem[]> = Omit<EncryptInputsBuilder<T>, 'execute'>;
+export type EncryptInputsBuilderUnset<T extends EncryptableItem[], R = HashPlusProofResult<T>> = Omit<
+  EncryptInputsBuilder<T, R>,
+  'execute'
+>;
 
-export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuilder {
+export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProofResult<T>> extends BaseBuilder {
+  private toResult?: (encrypted: HashPlusProofResult<T>) => R;
   private securityZone: number;
   private securityZoneSet: boolean;
   protected consumingContract: string | undefined;
@@ -75,7 +85,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     [EncryptStep.Verify]: 0,
   };
 
-  constructor(params: EncryptInputsBuilderParams<T>) {
+  constructor(params: EncryptInputsBuilderParams<T, R>) {
     super({
       config: params.config,
       chainId: params.chainId,
@@ -84,6 +94,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     });
 
     this.inputItems = params.inputs;
+    this.toResult = params.toResult;
     this.securityZone = params.securityZone ?? 0;
     this.securityZoneSet = params.securityZone != null;
 
@@ -145,9 +156,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setAccount(this: EncryptInputsBuilder<T>, account: string): EncryptInputsBuilder<T>;
-  setAccount(this: EncryptInputsBuilderUnset<T>, account: string): EncryptInputsBuilderUnset<T>;
-  setAccount(account: string): EncryptInputsBuilder<T> {
+  setAccount(this: EncryptInputsBuilder<T, R>, account: string): EncryptInputsBuilder<T, R>;
+  setAccount(this: EncryptInputsBuilderUnset<T, R>, account: string): EncryptInputsBuilderUnset<T, R>;
+  setAccount(account: string): EncryptInputsBuilder<T, R> {
     this.account = account;
     return this;
   }
@@ -170,9 +181,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setChainId(this: EncryptInputsBuilder<T>, chainId: number): EncryptInputsBuilder<T>;
-  setChainId(this: EncryptInputsBuilderUnset<T>, chainId: number): EncryptInputsBuilderUnset<T>;
-  setChainId(chainId: number): EncryptInputsBuilder<T> {
+  setChainId(this: EncryptInputsBuilder<T, R>, chainId: number): EncryptInputsBuilder<T, R>;
+  setChainId(this: EncryptInputsBuilderUnset<T, R>, chainId: number): EncryptInputsBuilderUnset<T, R>;
+  setChainId(chainId: number): EncryptInputsBuilder<T, R> {
     this.chainId = chainId;
     return this;
   }
@@ -196,9 +207,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setSecurityZone(this: EncryptInputsBuilder<T>, securityZone: number): EncryptInputsBuilder<T>;
-  setSecurityZone(this: EncryptInputsBuilderUnset<T>, securityZone: number): EncryptInputsBuilderUnset<T>;
-  setSecurityZone(securityZone: number): EncryptInputsBuilder<T> {
+  setSecurityZone(this: EncryptInputsBuilder<T, R>, securityZone: number): EncryptInputsBuilder<T, R>;
+  setSecurityZone(this: EncryptInputsBuilderUnset<T, R>, securityZone: number): EncryptInputsBuilderUnset<T, R>;
+  setSecurityZone(securityZone: number): EncryptInputsBuilder<T, R> {
     this.securityZone = securityZone;
     this.securityZoneSet = true;
     return this;
@@ -224,7 +235,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setConsumingContract(address: string): EncryptInputsBuilder<T> {
+  setConsumingContract(address: string): EncryptInputsBuilder<T, R> {
     this.consumingContract = address;
     return this;
   }
@@ -281,9 +292,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setUseWorker(this: EncryptInputsBuilder<T>, useWorker: boolean): EncryptInputsBuilder<T>;
-  setUseWorker(this: EncryptInputsBuilderUnset<T>, useWorker: boolean): EncryptInputsBuilderUnset<T>;
-  setUseWorker(useWorker: boolean): EncryptInputsBuilder<T> {
+  setUseWorker(this: EncryptInputsBuilder<T, R>, useWorker: boolean): EncryptInputsBuilder<T, R>;
+  setUseWorker(this: EncryptInputsBuilderUnset<T, R>, useWorker: boolean): EncryptInputsBuilderUnset<T, R>;
+  setUseWorker(useWorker: boolean): EncryptInputsBuilder<T, R> {
     this.useWorker = useWorker;
     return this;
   }
@@ -320,9 +331,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The EncryptInputsBuilder instance.
    */
-  onStep(this: EncryptInputsBuilder<T>, callback: EncryptStepCallbackFunction): EncryptInputsBuilder<T>;
-  onStep(this: EncryptInputsBuilderUnset<T>, callback: EncryptStepCallbackFunction): EncryptInputsBuilderUnset<T>;
-  onStep(callback: EncryptStepCallbackFunction): EncryptInputsBuilder<T> {
+  onStep(this: EncryptInputsBuilder<T, R>, callback: EncryptStepCallbackFunction): EncryptInputsBuilder<T, R>;
+  onStep(this: EncryptInputsBuilderUnset<T, R>, callback: EncryptStepCallbackFunction): EncryptInputsBuilderUnset<T, R>;
+  onStep(callback: EncryptStepCallbackFunction): EncryptInputsBuilder<T, R> {
     this.stepCallback = callback;
     return this;
   }
@@ -595,7 +606,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The encrypted inputs.
    */
-  async execute(): Promise<HashPlusProofResult<T>> {
+  async execute(): Promise<R> {
     this.resolveSecurityZone();
 
     let result: VerifyBatchResult;
@@ -605,6 +616,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     // On other chains, interact with CoFHE coprocessor
     else result = await this.productionExecute();
 
-    return this.buildBatchResult(result);
+    const encrypted = this.buildBatchResult(result);
+    // Without `toResult`, R is HashPlusProofResult<T>: the hashes and the signature as they are.
+    return this.toResult ? this.toResult(encrypted) : (encrypted as R);
   }
 }

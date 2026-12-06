@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { TestABI } from './TestABI';
-import { extractEncryptableValues, insertEncryptedValues } from 'src/encryptedInputs';
-import { Encryptable } from '@cofhe/sdk';
+import { extractEncryptableValues, insertEncryptedValues } from '../encryptedInputs';
+import { Encryptable } from '../../core/index';
 
 // Encrypted values are now just hashes (0x-prefixed hex), plus one shared signature appended
 // after all the hashes - the same shape EncryptInputsBuilder.execute() returns.

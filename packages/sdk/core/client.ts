@@ -17,10 +17,13 @@ import type {
   CofheClient,
   CofheClientACPs,
   CofheClientACPsClients,
+  EncryptInputsCall,
 } from './clientTypes.js';
 import { FheTypeValueUtype, FheTypeValues } from './types.js';
 import type { EncryptableItem, FheTypes, FheTypeValue, FheTypeValueUtypeMap } from './types.js';
 import type { CofheConfig } from './config.js';
+import type { Abi } from 'abitype';
+import { extractEncryptableValues, insertEncryptedValues, type CofheInputArgs } from '../abi/encryptedInputs.js';
 import { type MocksRequestFn } from './mockClients.js';
 
 export const InitialConnectStore: CofheClientConnectionState = {
@@ -167,11 +170,28 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
   const getMocksRequestFn = (): MocksRequestFn | undefined =>
     opts.config._internal?.mocksRequestFn ?? connectStore.getState().publicClient?.request;
 
-  function encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]> {
+  function encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
+  function encryptInputs<const TAbi extends Abi, TFunctionName extends string>(
+    call: EncryptInputsCall<TAbi, TFunctionName>
+  ): EncryptInputsBuilderUnset<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>;
+  function encryptInputs(
+    inputsOrCall: EncryptableItem[] | EncryptInputsCall<Abi, string>
+  ): EncryptInputsBuilderUnset<EncryptableItem[], unknown> {
     const state = connectStore.getState();
 
-    return new EncryptInputsBuilder({
+    // A contract call: the ABI says which arguments are encrypted, and where the results go.
+    const call = Array.isArray(inputsOrCall) ? undefined : inputsOrCall;
+    const inputs = call
+      ? extractEncryptableValues(call.abi, call.functionName, call.args)
+      : (inputsOrCall as EncryptableItem[]);
+    const toResult = call
+      ? (encrypted: readonly `0x${string}`[]) =>
+          insertEncryptedValues(call.abi, call.functionName, call.args, encrypted)
+      : undefined;
+
+    return new EncryptInputsBuilder<EncryptableItem[], unknown>({
       inputs,
+      toResult,
       account: state.account ?? undefined,
       chainId: state.chainId ?? undefined,
 

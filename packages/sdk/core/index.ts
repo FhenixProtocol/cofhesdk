@@ -25,6 +25,7 @@ export type {
   CofheClientParams as CofheClientParams,
   CofheClientConnectionState as CofheClientConnectionState,
   CofheClientACPs as CofheClientACPs,
+  EncryptInputsCall,
 } from './clientTypes.js';
 
 export type {

@@ -1,4 +1,4 @@
-import { type Primitive, type LiteralToPrimitive, FheTypes } from '@cofhe/sdk';
+import { type Primitive, type LiteralToPrimitive, FheTypes } from '../core/types.js';
 import type { Abi, AbiFunction, ExtractAbiFunction, AbiParameter } from 'abitype';
 import type {
   EncryptedReturnType,

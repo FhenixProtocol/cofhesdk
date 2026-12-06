@@ -7,7 +7,7 @@ import type {
   ExternalUint64Hash,
   ExternalUint8Hash,
   FheTypes,
-} from '@cofhe/sdk';
+} from '../core/types.js';
 import type {
   AbiParameter,
   AbiParameterKind,

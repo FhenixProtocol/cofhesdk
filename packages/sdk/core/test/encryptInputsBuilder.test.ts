@@ -504,6 +504,21 @@ describe('EncryptInputsBuilder', () => {
       expect(Array.isArray(result)).toBe(true);
     });
 
+    it('resolves to what toResult makes of the hashes and the signature', async () => {
+      const plain = await new EncryptInputsBuilder(createDefaultParams())
+        .setConsumingContract(defaultConsumingContract)
+        .execute();
+
+      const forCall = await new EncryptInputsBuilder({
+        ...createDefaultParams(),
+        toResult: ([hash, signature]) => ({ args: [7n, hash, signature] }),
+      })
+        .setConsumingContract(defaultConsumingContract)
+        .execute();
+
+      expect(forCall).toEqual({ args: [7n, plain[0], plain[1]] });
+    });
+
     it('rejects a consuming contract that is not an address before any encrypt step runs', async () => {
       for (const notAnAddress of ['0x0', 'not-an-address', '0xbeefbeefbeefbeefbeefbeefbeefbeefbeefbee']) {
         const steps = vi.fn();

@@ -18,7 +18,7 @@ import {
   type ExternalUint8Hash,
   type LiteralToPrimitive,
   type Primitive,
-} from '@cofhe/sdk';
+} from '../core/types.js';
 import type { Abi, AbiFunction, AbiParameter, ExtractAbiFunction } from 'abitype';
 import type { CofheAbiParametersToPrimitiveTypes } from './fhenixMap';
 import {

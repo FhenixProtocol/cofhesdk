@@ -28,6 +28,11 @@
       "require": "./dist/acps.cjs",
       "types": "./dist/acps.d.ts"
     },
+    "./abi": {
+      "import": "./dist/abi.js",
+      "require": "./dist/abi.cjs",
+      "types": "./dist/abi.d.ts"
+    },
     "./node": {
       "import": "./dist/node.js",
       "require": "./dist/node.cjs",
@@ -52,6 +57,7 @@
     "adapters/**",
     "chains/**",
     "acps/**",
+    "abi/**",
     "node/**",
     "web/**",
     "skills/**",
@@ -71,6 +77,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "abitype": "1.2.3",
     "iframe-shared-storage": "1.0.34",
     "immer": "10.1.1",
     "node-tfhe": "1.5.3",

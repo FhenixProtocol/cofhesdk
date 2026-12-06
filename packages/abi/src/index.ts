@@ -1,6 +1,2 @@
-export * from './encryptedInputs';
-export * from './encryptedReturnTypes';
-export * from './fhenixMap';
-export type { Abi } from 'abitype';
-export type { ContractReturnType } from './utils';
-export { transformEncryptedReturnTypes } from './encryptedReturnTypes';
+// The code lives in the SDK, so that the SDK client can use it. This package re-exports it.
+export * from '@cofhe/sdk/abi';
