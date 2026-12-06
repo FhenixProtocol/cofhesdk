@@ -234,8 +234,7 @@ export function terminateWorker(): void {
 
 /**
  * Tells whether this environment has Web Workers. The web client generates proofs in a worker when it
- * can; without one, encryption runs on the main thread and can block the page. Use it to warn the user
- * or to adapt the UI.
+ * can; without one, encryption runs on the main thread.
  */
 export function areWorkersAvailable(): boolean {
   return typeof Worker !== 'undefined';

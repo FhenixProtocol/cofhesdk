@@ -108,11 +108,12 @@ export const createWebStorage = (opts: { enableLog?: boolean; onFallback?: OnSto
 };
 
 /**
- * Key storage that stores nothing, for code that runs on a server, where there is no browser storage.
- * `createCofheConfig` picks it when there is no DOM, so you rarely call it yourself. Logs a warning
- * when created.
+ * Key storage that stores nothing. The default where there is no browser storage to use: on a server,
+ * during SSR. Exported so that `@cofhe/react` uses the same no-op storage there as the SDK does.
+ *
+ * @internal Used internally; not a supported API. Undocumented and may change in any release.
  */
-export function createSsrStorage(): IStorage {
+export function createNoOpStorage(): IStorage {
   // TODO: consider doing something like wagmi's cookies storage for SSR - this in-memory storage will not persist across requests, but it also won't throw errors if accessed in SSR (e.g. during getServerSideProps in Next.js)
   // https://wagmi.sh/react/guides/ssr#_1-set-up-cookie-storage
   console.warn('using no-op server-side SSR storage');
