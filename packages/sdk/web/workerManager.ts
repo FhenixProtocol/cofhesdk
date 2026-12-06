@@ -218,8 +218,12 @@ export function getWorkerManager(): ProvingWorkerManager {
 }
 
 /**
- * Stops the proving worker that the web client starts for encryption. Call it when your app shuts the
- * SDK down, to free the worker. The next encryption starts a new one.
+ * Stops the proving worker and frees its memory. Call it when the user leaves the part of your app
+ * that encrypts, or in test teardown.
+ *
+ * The worker holds the TFHE module and the FHE keys, megabytes of them, for as long as the page lives.
+ * Nothing else stops it, `client.disconnect()` included. Proofs still in progress reject with
+ * `Worker terminated`, and the next encryption starts a new worker.
  */
 export function terminateWorker(): void {
   if (workerManager) {

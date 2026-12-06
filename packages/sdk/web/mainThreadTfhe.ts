@@ -29,7 +29,8 @@ let threadPoolPromise: Promise<TfheThreadPoolResult> | null = null;
 let threadPoolResult: TfheThreadPoolResult | null = null;
 
 /**
- * For diagnostics: tells whether proving on the main thread got its multi-threaded TFHE pool.
+ * Use it to find out why encryption is slow in your app. It tells whether proving on the main thread
+ * runs multi-threaded and, if not, why: for example, the page is not cross-origin isolated.
  *
  * Outcome of the rayon thread pool setup on the main thread, or `null` if the
  * main thread hasn't had to generate a proof yet. `enabled: false` carries a
