@@ -24,7 +24,18 @@ export interface IStorage {
   removeItem: (name: string) => Promise<void>;
 }
 
+/**
+ * A JavaScript primitive. Exported for the type helpers of `@cofhe/abi`.
+ *
+ * @internal Used internally; not a supported API. Undocumented and may change in any release.
+ */
 export type Primitive = null | undefined | string | number | boolean | symbol | bigint;
+/**
+ * Widens a literal type to its primitive: `5` to `number`, `'a'` to `string`. Exported for the type
+ * helpers of `@cofhe/abi`.
+ *
+ * @internal Used internally; not a supported API. Undocumented and may change in any release.
+ */
 export type LiteralToPrimitive<T> = T extends number
   ? number
   : T extends bigint
@@ -135,11 +146,6 @@ export const FheAllUTypes = [
 type FheAllUTypesType = (typeof FheAllUTypes)[number];
 
 // ENCRYPT
-
-export type EncryptedNumber = {
-  data: Uint8Array;
-  securityZone: number;
-};
 
 export type EncryptableBase<U extends FheTypes, D> = {
   data: D;

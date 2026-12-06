@@ -5,21 +5,18 @@ value COFHE_ADDRESS_BOOK_ADDRESS
 type  CofheClient
 type  CofheClientACPs
 type  CofheClientConnectionState
-type  CofheClientParams
 type  CofheConfig
 type  CofheDebugInterceptors
 value CofheError
 value CofheErrorCode
-type  CofheErrorParams
 value cofheFetch
 type  CofheInputConfig
-type  CofheInternalConfig
 type  CofheOnRequest
 type  CofheOnResponse
 type  CofheRequestContext
 type  CofheRequestOverride
 value CONNECT_STORE_DEFAULTS
-value createKeysStore
+value createKeysStore  @deprecated
 type  DecryptEndpoint
 value DecryptForTxBuilder
 type  DecryptForTxResult
@@ -36,7 +33,6 @@ type  EncryptableUint16
 type  EncryptableUint32
 type  EncryptableUint64
 type  EncryptableUint8
-type  EncryptedNumber
 value EncryptInputsBuilder
 type  EncryptInputsBuilderUnset
 type  EncryptSetStateFn
@@ -51,13 +47,9 @@ type  ExternalUint16Hash
 type  ExternalUint32Hash
 type  ExternalUint64Hash
 type  ExternalUint8Hash
-value FheAllUTypes
-type  FheKeyDeserializer
 value FheTypes
-value fheTypeToString
+value fheTypeToString  @deprecated
 type  FheTypeValue
-value FheUintUTypes
-value getCofheConfigItem
 value getCofheDebugInterceptors
 value getTaskManagerAddress
 type  HashPlusProofResult
@@ -66,10 +58,8 @@ value isCofheError
 value isEncryptableItem
 value isLastEncryptionStep
 type  IStorage
-type  KeysStorage
-type  KeysStorageStatus
-type  KeysStore
-type  KeysTarget
+type  KeysStorage  @deprecated
+type  KeysStore  @deprecated
 type  LiteralToPrimitive
 value MOCKS_DECRYPT_RESULT_SIGNER_PRIVATE_KEY
 value MOCKS_TASK_MANAGER_ADDRESS
@@ -79,16 +69,12 @@ value MOCKS_ZK_VERIFIER_SIGNER_ADDRESS
 value MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY
 type  MocksRequestFn
 type  Primitive
-type  ProvingWorker
 value setCofheDebugInterceptors
 value TASK_MANAGER_ID
-value TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT
-value TFHE_RS_ZK_MAX_BITS
-type  TfheInitializer
+value TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT  @deprecated
 type  TfheThreadsSetting
 type  UnsealedItem
 value verifyDecryptResult
-type  ZkBuilderAndCrsGenerator
 
 ## @cofhe/sdk/adapters (adapters/index.ts)
 type  AdapterResult

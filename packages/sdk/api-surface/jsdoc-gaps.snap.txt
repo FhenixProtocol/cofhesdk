@@ -1,17 +1,6 @@
-240 exports: 189 with a JSDoc, 51 without
+226 exports: 186 with a JSDoc, 40 without
 
 ## @cofhe/sdk (core/index.ts)
-type  CofheErrorParams
-type  CofheInternalConfig
-value CONNECT_STORE_DEFAULTS
-type  EncryptedNumber
-type  FheKeyDeserializer
-type  KeysStorage
-type  KeysStore
-type  LiteralToPrimitive
-type  Primitive
-type  TfheInitializer
-type  ZkBuilderAndCrsGenerator
 
 ## @cofhe/sdk/adapters (adapters/index.ts)
 
