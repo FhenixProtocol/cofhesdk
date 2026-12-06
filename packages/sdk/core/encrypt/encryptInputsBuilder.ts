@@ -52,6 +52,11 @@ type ProvingRunContext = Required<Pick<EncryptStepCallbackContext, 'inWorker'>> 
  */
 export type EncryptInputsBuilderUnset<T extends EncryptableItem[]> = Omit<EncryptInputsBuilder<T>, 'execute'>;
 
+/**
+ * The builder that `client.encryptInputs([...])` becomes once a consuming contract is set: its
+ * `.execute()` produces the hashes and the signature. You do not construct it yourself. Import the
+ * class only to type a variable or a helper that takes the builder.
+ */
 export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuilder {
   private securityZone: number;
   private securityZoneSet: boolean;

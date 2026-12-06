@@ -16,6 +16,8 @@ const taskManagerAddressCache = new Map<number, Promise<Address>>();
 export const clearTaskManagerAddressCache = () => taskManagerAddressCache.clear();
 
 /**
+ * Use it when you call the Task Manager contract yourself and need its address on a chain.
+ *
  * The chain's Task Manager, resolved through the CoFHEAddressBook
  * (`getTm(TASK_MANAGER_ID)`) - the same lookup FHE.sol performs on every call.
  *
@@ -50,6 +52,8 @@ export const getTaskManagerAddress = async (publicClient: PublicClient, chainId?
 };
 
 /**
+ * Use it to check, before you send a transaction, that CoFHE is switched on for the chain.
+ *
  * Whether CoFHE is enabled on the chain: `TaskManager.isEnabled()`.
  *
  * While it is `false`, a transaction that performs an FHE operation or publishes a decrypt

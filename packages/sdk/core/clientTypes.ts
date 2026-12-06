@@ -27,6 +27,11 @@ import type { ShareLabelCheck, ShareLabelVerifyMode } from 'acps/share-metadata/
 
 // CLIENT
 
+/**
+ * The CoFHE client, as `createCofheClient` returns it: it connects to a wallet, encrypts inputs for
+ * contracts, decrypts values and manages ACPs. Use the type for a variable, a parameter or a context
+ * that holds the client.
+ */
 export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
   // --- state access ---
   getSnapshot(): CofheClientConnectionState;
@@ -137,6 +142,11 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
   acp: CofheClientACPs;
 };
 
+/**
+ * What the client is connected to right now: the flags, the chain id, the account and the viem
+ * clients. `client.getSnapshot()` returns it and `client.subscribe(...)` listeners receive it; use it
+ * to show the connection state.
+ */
 export type CofheClientConnectionState = {
   connected: boolean;
   connecting: boolean;
@@ -163,6 +173,10 @@ export type CofheClientACPsClients = {
 export type CofheClientImportSharedOptions = ImportSharedOptions &
   (CofheClientACPsClients | { publicClient?: undefined; walletClient?: undefined });
 
+/**
+ * The type of `client.acp`: creating, importing, selecting and removing ACPs. Use it to type a helper
+ * that takes only the ACP part of the client.
+ */
 export type CofheClientACPs = {
   getSnapshot: typeof acps.getSnapshot;
   subscribe: typeof acps.subscribe;

@@ -3,6 +3,9 @@ import { CofheError, CofheErrorCode } from './error.js';
 export type TfheInitializer = () => Promise<boolean>;
 
 /**
+ * The type of the `tfheThreads` config option. Use it to type a setting you work out before passing
+ * it to `createCofheConfig`.
+ *
  * How many threads tfhe's rayon pool may use for ZK proof generation (web only).
  * - `'auto'` (default): derive from `navigator.hardwareConcurrency`, capped
  * - a positive number: request exactly that many
@@ -10,6 +13,11 @@ export type TfheInitializer = () => Promise<boolean>;
  */
 export type TfheThreadsSetting = number | 'auto' | false;
 
+/**
+ * The contract for a key storage: three async calls, like an async key-value store. Implement it to
+ * keep the FHE keys somewhere of your own, and pass the object as `fheKeyStorage` in
+ * `createCofheConfig`.
+ */
 export interface IStorage {
   getItem: (name: string) => Promise<any>;
   setItem: (name: string, value: any) => Promise<void>;
@@ -36,8 +44,20 @@ export type LiteralToPrimitive<T> = T extends number
 // FHE TYPES
 
 export const FheTypeValues = ['bool', 'uint8', 'uint16', 'uint32', 'uint64', 'uint128', 'address'] as const;
+/**
+ * The FHE types by name: `'bool'`, `'uint8'` to `'uint128'`, and `'address'`. Use these strings where
+ * the SDK asks for a type, as in `client.decryptForView(handle, 'uint64')` or
+ * `Encryptable.create('uint32', 5n)`.
+ */
 export type FheTypeValue = (typeof FheTypeValues)[number];
 
+/**
+ * The FHE types as the numbers the contracts use: `euint32` is `FheTypes.Uint32`, `eaddress` is
+ * `FheTypes.Uint160`. Use it when a type comes from a contract or an ABI; in app code the string
+ * names of `FheTypeValue` are usually simpler.
+ *
+ * The SDK encrypts and decrypts `Bool`, `Uint8` to `Uint128` and `Uint160`.
+ */
 export enum FheTypes {
   Bool = 0,
   Uint4 = 1,
@@ -127,14 +147,42 @@ export type EncryptableBase<U extends FheTypes, D> = {
   utype: U;
 };
 
+/**
+ * A boolean ready to encrypt, as made by `Encryptable.bool(value)`. Use the type for a variable or
+ * a parameter that holds one.
+ */
 export type EncryptableBool = EncryptableBase<FheTypes.Bool, boolean>;
+/**
+ * A uint8 ready to encrypt, as made by `Encryptable.uint8(value)`. Use the type for a variable or
+ * a parameter that holds one.
+ */
 export type EncryptableUint8 = EncryptableBase<FheTypes.Uint8, string | bigint>;
+/**
+ * A uint16 ready to encrypt, as made by `Encryptable.uint16(value)`. Use the type for a variable or
+ * a parameter that holds one.
+ */
 export type EncryptableUint16 = EncryptableBase<FheTypes.Uint16, string | bigint>;
+/**
+ * A uint32 ready to encrypt, as made by `Encryptable.uint32(value)`. Use the type for a variable or
+ * a parameter that holds one.
+ */
 export type EncryptableUint32 = EncryptableBase<FheTypes.Uint32, string | bigint>;
+/**
+ * A uint64 ready to encrypt, as made by `Encryptable.uint64(value)`. Use the type for a variable or
+ * a parameter that holds one.
+ */
 export type EncryptableUint64 = EncryptableBase<FheTypes.Uint64, string | bigint>;
+/**
+ * A uint128 ready to encrypt, as made by `Encryptable.uint128(value)`. Use the type for a variable or
+ * a parameter that holds one.
+ */
 export type EncryptableUint128 = EncryptableBase<FheTypes.Uint128, string | bigint>;
 // [U256-DISABLED]
 // export type EncryptableUint256 = EncryptableBase<FheTypes.Uint256, string | bigint>;
+/**
+ * An address ready to encrypt, as made by `Encryptable.address(value)`. Use the type for a variable or
+ * a parameter that holds one.
+ */
 export type EncryptableAddress = EncryptableBase<FheTypes.Uint160, string | bigint>;
 
 /**
@@ -278,11 +326,27 @@ function createEncryptableByLiteral(
 }
 /* eslint-enable no-redeclare */
 
+/**
+ * Wraps plain values so that `client.encryptInputs` knows which FHE type to encrypt each one as. Use
+ * one factory per input: `Encryptable.uint32(5n)`, `Encryptable.bool(true)`,
+ * `Encryptable.address('0x...')`. Use `Encryptable.create('uint32', 5n)` when the type is only known
+ * at run time.
+ *
+ * @example
+ * const [amount, flag, signature] = await client
+ *   .encryptInputs([Encryptable.uint64(100n), Encryptable.bool(true)])
+ *   .setConsumingContract(contractAddress)
+ *   .execute();
+ */
 export const Encryptable = {
   ...EncryptableFactoriesImpl,
   create: createEncryptableByLiteral,
 } satisfies EncryptableFactory;
 
+/**
+ * Any one value ready to encrypt: the union of the `Encryptable*` types. Use it to type a list of
+ * inputs for `client.encryptInputs`.
+ */
 export type EncryptableItem =
   | EncryptableBool
   | EncryptableUint8
@@ -313,6 +377,10 @@ export type EncryptableItemByFheType<T extends FheTypes> = T extends FheTypes.Bo
               ? EncryptableAddress
               : never;
 
+/**
+ * Tells whether an unknown value is an `EncryptableItem`. Use it when inputs reach your code untyped,
+ * for example from form state, before you pass them to `client.encryptInputs`.
+ */
 export function isEncryptableItem(value: unknown): value is EncryptableItem {
   return (
     // Is object and exists
@@ -330,6 +398,10 @@ export function isEncryptableItem(value: unknown): value is EncryptableItem {
   );
 }
 
+/**
+ * The stages of one `encryptInputs` run, in order: start TFHE, fetch the keys, pack, prove, verify.
+ * Use it in an `.onStep(...)` callback to show progress.
+ */
 export enum EncryptStep {
   InitTfhe = 'initTfhe',
   FetchKeys = 'fetchKeys',
@@ -338,11 +410,17 @@ export enum EncryptStep {
   Verify = 'verify',
 }
 
+/**
+ * Tells whether `step` is the final stage of an encryption (`Verify`). Use it in an `.onStep(...)`
+ * callback, together with `context.isEnd`, to know that the encryption is done.
+ */
 export function isLastEncryptionStep(step: EncryptStep): boolean {
   return step === EncryptStep.Verify;
 }
 
 /**
+ * The second argument of an `.onStep(...)` callback on the encrypt builder.
+ *
  * What a step event carries. Every event has `isStart`, `isEnd` and `duration`; the other fields
  * are present on the events named in their description.
  *
@@ -388,23 +466,57 @@ export type EncryptStepCallbackContext = Record<string, any> & {
   /** End events of an encrypt against the mocks: the pause that stood in for the step, in ms. */
   mockSleep?: number;
 };
+/**
+ * The type of the callback passed to `.onStep(...)` on the encrypt builder; the package exports it
+ * as `EncryptSetStateFn`. Use it to type a progress handler that you define outside the call.
+ */
 export type EncryptStepCallbackFunction = (state: EncryptStep, context?: EncryptStepCallbackContext) => void;
 
 // HASH PLUS PROOF ENCRYPTED INPUTS
 
 /**
- * Branded bytes32 types for external encrypted inputs (Solidity: externalEbool, externalEuint*, externalEaddress).
- * The readonly `utype` field brands each hash so it can't be accidentally passed to the wrong asE* function.
+ * An encrypted bool as a contract takes it: an `externalEbool` argument. `client.encryptInputs` returns
+ * it; pass it to the contract call as it is.
+ *
+ * The `External*Hash` types are branded bytes32 values. The readonly `utype` field brands each hash so
+ * it can't be accidentally passed to the wrong asE* function.
  */
 export type ExternalBoolHash = `0x${string}` & { readonly utype: FheTypes.Bool };
+/**
+ * An encrypted uint8 as a contract takes it: an `externalEuint8` argument. `client.encryptInputs` returns it;
+ * pass it to the contract call as it is.
+ */
 export type ExternalUint8Hash = `0x${string}` & { readonly utype: FheTypes.Uint8 };
+/**
+ * An encrypted uint16 as a contract takes it: an `externalEuint16` argument. `client.encryptInputs` returns it;
+ * pass it to the contract call as it is.
+ */
 export type ExternalUint16Hash = `0x${string}` & { readonly utype: FheTypes.Uint16 };
+/**
+ * An encrypted uint32 as a contract takes it: an `externalEuint32` argument. `client.encryptInputs` returns it;
+ * pass it to the contract call as it is.
+ */
 export type ExternalUint32Hash = `0x${string}` & { readonly utype: FheTypes.Uint32 };
+/**
+ * An encrypted uint64 as a contract takes it: an `externalEuint64` argument. `client.encryptInputs` returns it;
+ * pass it to the contract call as it is.
+ */
 export type ExternalUint64Hash = `0x${string}` & { readonly utype: FheTypes.Uint64 };
+/**
+ * An encrypted uint128 as a contract takes it: an `externalEuint128` argument. `client.encryptInputs` returns it;
+ * pass it to the contract call as it is.
+ */
 export type ExternalUint128Hash = `0x${string}` & { readonly utype: FheTypes.Uint128 };
+/**
+ * An encrypted address as a contract takes it: an `externalEaddress` argument. `client.encryptInputs` returns it;
+ * pass it to the contract call as it is.
+ */
 export type ExternalAddressHash = `0x${string}` & { readonly utype: FheTypes.Uint160 };
 
 /**
+ * The signature that goes with the hashes of one `encryptInputs` batch: the last element of its
+ * result. Pass it to the contract call next to the hashes.
+ *
  * Branded batch signature (Solidity: bytes memory signature).
  * A single ECDSA signature (65-byte r||s||v, hex-encoded) authenticating an entire batch of
  * ciphertexts at once — it covers keccak256(h_0 || h_1 || ... || h_n), where each h_i is the
@@ -412,7 +524,10 @@ export type ExternalAddressHash = `0x${string}` & { readonly utype: FheTypes.Uin
  */
 export type ExternalHashProof = `0x${string}` & { readonly _kind: 'ExternalHashProof' };
 
-/** Union of all External*Hash types — useful for utilities that operate on any hash without caring about the specific FHE type. */
+/**
+ * Union of all `External*Hash` types. Use it to type a helper that takes any encrypted input, whatever
+ * its FHE type.
+ */
 export type AnyExternalHash =
   | ExternalBoolHash
   | ExternalUint8Hash
@@ -423,7 +538,8 @@ export type AnyExternalHash =
   | ExternalAddressHash;
 
 /**
- * Maps a single EncryptableItem to its corresponding External*Hash type.
+ * Maps a single EncryptableItem to its corresponding External*Hash type. Use it to type a wrapper
+ * around `encryptInputs` that returns the hash for one input.
  */
 export type EncryptableToExternalHashMap<E extends EncryptableItem> = E extends EncryptableBool
   ? ExternalBoolHash
@@ -444,6 +560,8 @@ export type EncryptableToExternalHashMap<E extends EncryptableItem> = E extends 
 /**
  * Maps an EncryptableItem[] tuple to a tuple of corresponding External*Hash types,
  * preserving index positions. e.g. [EncryptableBool, EncryptableUint32] → [ExternalBoolHash, ExternalUint32Hash]
+ *
+ * Use it to type the hashes of a batch without the signature that follows them.
  */
 export type ExternalItemHashes<T extends EncryptableItem[]> = {
   [K in keyof T]: T[K] extends EncryptableItem ? EncryptableToExternalHashMap<T[K]> : never;
@@ -454,11 +572,17 @@ export type ExternalItemHashes<T extends EncryptableItem[]> = {
  * Tuple of per-input hashes in input order, followed by the single batch signature that
  * authenticates all of them together.
  * e.g. [Encryptable.bool(true), Encryptable.uint32(5)] → [ExternalBoolHash, ExternalUint32Hash, ExternalHashProof]
+ *
+ * Use it to type a variable that holds the result, or the return value of your own wrapper.
  */
 export type HashPlusProofResult<T extends EncryptableItem[]> = [...ExternalItemHashes<T>, ExternalHashProof];
 
 // DECRYPT
 
+/**
+ * Which decrypt request a poll event belongs to: `'decrypt'` for `decryptForTx`, `'sealoutput'` for
+ * `decryptForView`. Read it from `context.operation` in an `.onPoll(...)` callback.
+ */
 export type DecryptEndpoint = 'decrypt' | 'sealoutput';
 
 /**
@@ -476,9 +600,16 @@ export type DecryptPollCallbackContext = {
   timeoutMs: number;
 };
 
+/**
+ * The type of the callback passed to `.onPoll(...)` on the decrypt builders. Use it to type a handler
+ * that you define outside the call, for example one that tells the user the result is still pending.
+ */
 export type DecryptPollCallbackFunction = (context: DecryptPollCallbackContext) => void;
 
 /**
+ * The plain value that `client.decryptForView(...).execute()` resolves to, by FHE type. Use it to type
+ * a variable or a wrapper's return value.
+ *
  * Decrypted plaintext value returned by view-decryption helpers.
  *
  * This is a scalar JS value (not a wrapper object):
