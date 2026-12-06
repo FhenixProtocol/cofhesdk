@@ -2,6 +2,15 @@ import { createPublicClient, createWalletClient, custom } from 'viem';
 import { type AdapterResult } from './types.js';
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers.js';
 
+/**
+ * For Hardhat tests and scripts: turns a signer from `ethers.getSigners()` into the viem clients that
+ * `client.connect` takes. The signer must have a provider.
+ *
+ * @example
+ * const [signer] = await hre.ethers.getSigners();
+ * const { publicClient, walletClient } = await HardhatSignerAdapter(signer);
+ * await client.connect(publicClient, walletClient);
+ */
 export async function HardhatSignerAdapter(signer: HardhatEthersSigner): Promise<AdapterResult> {
   // Get provider from signer
   const provider = signer.provider;

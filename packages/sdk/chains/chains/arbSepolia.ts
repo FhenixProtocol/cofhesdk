@@ -1,7 +1,8 @@
 import { defineChain } from '../defineChain.js';
 
 /**
- * Arbitrum Sepolia testnet chain configuration
+ * CoFHE on Arbitrum Sepolia (testnet, chain id 421614): the chain and its CoFHE service URLs.
+ * Add it to `supportedChains` in `createCofheConfig` to use the client on this chain.
  */
 export const arbSepolia = defineChain({
   id: 421614,

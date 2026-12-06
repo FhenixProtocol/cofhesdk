@@ -1,7 +1,8 @@
 import { defineChain } from '../defineChain.js';
 
 /**
- * CoFHE staging chain configuration.
+ * The hosted CoFHE staging environment (chain id 420105). For testing against pre-release CoFHE
+ * services, not for apps. Add it to `supportedChains` in `createCofheConfig` to use it.
  *
  * Hosted staging environment for testing the consuming-contract binding fix
  * (`FhenixProtocol/cofhe-contracts#77` / `zee-k-verifier#37`) against a real verifier

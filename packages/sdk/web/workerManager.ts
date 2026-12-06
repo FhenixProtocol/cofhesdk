@@ -218,7 +218,12 @@ export function getWorkerManager(): ProvingWorkerManager {
 }
 
 /**
- * Terminate the worker
+ * Stops the proving worker and frees its memory. Call it when the user leaves the part of your app
+ * that encrypts, or in test teardown.
+ *
+ * The worker holds the TFHE module and the FHE keys, megabytes of them, for as long as the page lives.
+ * Nothing else stops it, `client.disconnect()` included. Proofs still in progress reject with
+ * `Worker terminated`, and the next encryption starts a new worker.
  */
 export function terminateWorker(): void {
   if (workerManager) {
@@ -228,7 +233,9 @@ export function terminateWorker(): void {
 }
 
 /**
- * Check if workers are available
+ * Tells whether this environment has Web Workers. The web client generates proofs in a worker when it
+ * can; without one, encryption runs on the main thread and can block the page. Use it to warn the user
+ * or to adapt the UI.
  */
 export function areWorkersAvailable(): boolean {
   return typeof Worker !== 'undefined';
