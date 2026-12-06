@@ -39,6 +39,27 @@ Written as a senior developer addressing a mid-level developer. Rules:
 
 ---
 
+## User-facing documentation layers
+
+| Layer | Reader | Covers |
+|---|---|---|
+| Docs site (`packages/site`) | Engineers | Main building blocks, nearby types, typical scenarios. Overview, not exhaustive |
+| Package `README.md` | Agents, anyone needing the full list | Every exported value. Of the types, the important ones only (ACP types and similar) |
+| JSDoc | Whoever consumes the export | Every exported value and type |
+
+---
+
+## JSDoc on exports
+
+- Every name a published package exports has a JSDoc. Values and types alike.
+- Content: how the export is consumed. That also states why it is exported. Short.
+- Form is free: one line of prose, or a small `@example`. No required tag.
+- Hard to write -> the name probably should not be exported.
+- `api-surface/jsdocCoverage.test.ts` checks presence only. Content is judged in review.
+- `api-surface/jsdoc-gaps.snap.txt` lists exports still without a JSDoc. It only shrinks. A new export never goes in: write its JSDoc.
+
+---
+
 ## `inherited` vs `flexible` distinction (integration-matrix)
 
 This distinction should be reflected wherever the suites are documented:

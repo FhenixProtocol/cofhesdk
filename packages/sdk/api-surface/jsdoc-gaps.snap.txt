@@ -1,0 +1,108 @@
+241 exports: 146 with a JSDoc, 95 without
+
+## @cofhe/sdk (core/index.ts)
+type  CofheClient
+type  CofheClientACPs
+type  CofheClientConnectionState
+value CofheErrorCode
+type  CofheErrorParams
+type  CofheInternalConfig
+value CONNECT_STORE_DEFAULTS
+type  DecryptEndpoint
+value DecryptForTxBuilder
+type  DecryptForTxResult
+value DecryptForViewBuilder
+type  DecryptPollCallbackFunction
+value Encryptable
+type  EncryptableAddress
+type  EncryptableBool
+type  EncryptableItem
+type  EncryptableUint128
+type  EncryptableUint16
+type  EncryptableUint32
+type  EncryptableUint64
+type  EncryptableUint8
+type  EncryptedNumber
+value EncryptInputsBuilder
+type  EncryptSetStateFn
+value EncryptStep
+type  ExternalAddressHash
+type  ExternalUint128Hash
+type  ExternalUint16Hash
+type  ExternalUint32Hash
+type  ExternalUint64Hash
+type  ExternalUint8Hash
+type  FheKeyDeserializer
+value FheTypes
+type  FheTypeValue
+value isEncryptableItem
+value isLastEncryptionStep
+type  IStorage
+type  KeysStorage
+type  KeysStore
+type  LiteralToPrimitive
+type  Primitive
+type  TfheInitializer
+type  ZkBuilderAndCrsGenerator
+
+## @cofhe/sdk/adapters (adapters/index.ts)
+type  AdapterResult
+value Ethers5Adapter
+value Ethers6Adapter
+value HardhatSignerAdapter
+value WagmiAdapter
+
+## @cofhe/sdk/chains (chains/index.ts)
+value chains
+type  Environment
+value getChainById
+value getChainByName
+
+## @cofhe/sdk/acps (acps/index.ts)
+value _acpStore
+type  AclServedAddresses
+value ACP_SHARE_REGISTRY_ABI
+value ACP_SHARE_TUPLE_ABI
+value ACP_STORE_DEFAULTS
+type  ACPScopeOptions
+value acpStore
+value addressNotZeroSchema
+value addressSchema
+value bytesNotEmptySchema
+value bytesSchema
+value clearStaleStore
+type  CreateSelfACPOptions
+type  CreateSharingACPOptions
+type  EIP712Domain
+type  EIP712Message
+type  EIP712Types
+type  EthEncryptedData
+type  EventValueDescription
+type  Expand
+value getAclAddress
+value getACP
+value getACPs
+value getActiveACP
+value getActiveACPHash
+type  RecipientACP
+value removeACP
+value removeActiveACPHash
+value resetStore
+type  SelfACP
+type  SelfACPOptions
+value setACP
+value setActiveACPHash
+type  ShareLabel
+type  ShareLabelDescription
+type  SharingACP
+type  SharingACPOptions
+value SignatureTypes
+type  StoredValueDescription
+type  UnlabelledDescription
+
+## @cofhe/sdk/node (node/index.ts)
+
+## @cofhe/sdk/web (web/index.ts)
+value createSsrStorage
+value hasDOM
+type  StorageOperation
