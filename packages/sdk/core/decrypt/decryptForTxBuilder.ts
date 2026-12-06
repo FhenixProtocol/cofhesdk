@@ -77,8 +77,8 @@ export class DecryptForTxBuilder extends BaseBuilder {
 
   /**
    * Registers a callback that runs before each retry of the request: while the network answers
-   * that the result is not ready yet (204), or that access is denied inside the window set by
-   * `setAccessDeniedRetryTimeout`.
+   * that the result is not ready yet (204), or that the handle is not publicly decryptable inside
+   * the window set by `setAccessDeniedRetryTimeout`.
    */
   onPoll(callback: DecryptPollCallbackFunction): DecryptForTxBuilder {
     this.pollCallback = callback;
@@ -95,13 +95,13 @@ export class DecryptForTxBuilder extends BaseBuilder {
   }
 
   /**
-   * Keep asking for up to `timeoutMs` while the network answers that access to the handle is
-   * denied (the handle is not publicly decryptable). Off by default
-   * (0): that answer is normally final.
+   * Keep asking for up to `timeoutMs` while the network answers that the handle is not publicly
+   * decryptable. Off by default (0): that answer is normally final.
    *
-   * Use it when you decrypt a handle right after the transaction that grants access to it. The
-   * network reads grants from the chain and can be a block behind your own RPC; until it has
-   * seen the transaction it answers "denied" for a handle you are about to be allowed to read.
+   * Use it when you decrypt a handle right after the transaction that makes it public
+   * (`FHE.allowPublic`). The network reads this from the chain and can be a block behind your own
+   * RPC; until it has seen the transaction it answers "not publicly allowed" for a handle that is
+   * about to become public.
    */
   setAccessDeniedRetryTimeout(timeoutMs: number): DecryptForTxBuilder {
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
