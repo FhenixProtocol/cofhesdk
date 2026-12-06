@@ -65,7 +65,7 @@ export interface MockThresholdNetworkInterface extends Interface {
   getFunction(
     nameOrSignature:
       | 'decodeLowLevelReversion'
-      | 'decryptForTxWithoutACP'
+      | 'decryptForTx'
       | 'exists'
       | 'initialize'
       | 'mockAcl'
@@ -77,7 +77,7 @@ export interface MockThresholdNetworkInterface extends Interface {
   ): FunctionFragment;
 
   encodeFunctionData(functionFragment: 'decodeLowLevelReversion', values: [BytesLike]): string;
-  encodeFunctionData(functionFragment: 'decryptForTxWithoutACP', values: [BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'decryptForTx', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'exists', values?: undefined): string;
   encodeFunctionData(functionFragment: 'initialize', values: [AddressLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'mockAcl', values?: undefined): string;
@@ -88,7 +88,7 @@ export interface MockThresholdNetworkInterface extends Interface {
   encodeFunctionData(functionFragment: 'unseal', values: [BytesLike, BytesLike]): string;
 
   decodeFunctionResult(functionFragment: 'decodeLowLevelReversion', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'decryptForTxWithoutACP', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'decryptForTx', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'exists', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'initialize', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'mockAcl', data: BytesLike): Result;
@@ -134,7 +134,7 @@ export interface MockThresholdNetwork extends BaseContract {
 
   decodeLowLevelReversion: TypedContractMethod<[data: BytesLike], [string], 'view'>;
 
-  decryptForTxWithoutACP: TypedContractMethod<
+  decryptForTx: TypedContractMethod<
     [ctHash: BigNumberish],
     [
       [boolean, string, bigint] & {
@@ -173,7 +173,7 @@ export interface MockThresholdNetwork extends BaseContract {
   getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
   getFunction(nameOrSignature: 'decodeLowLevelReversion'): TypedContractMethod<[data: BytesLike], [string], 'view'>;
-  getFunction(nameOrSignature: 'decryptForTxWithoutACP'): TypedContractMethod<
+  getFunction(nameOrSignature: 'decryptForTx'): TypedContractMethod<
     [ctHash: BigNumberish],
     [
       [boolean, string, bigint] & {

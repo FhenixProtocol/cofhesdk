@@ -112,7 +112,7 @@ export const MockThresholdNetworkAbi = [
   },
   {
     type: 'function',
-    name: 'decryptForTxWithoutACP',
+    name: 'decryptForTx',
     inputs: [{ name: 'ctHash', type: 'uint256', internalType: 'uint256' }],
     outputs: [
       { name: 'allowed', type: 'bool', internalType: 'bool' },

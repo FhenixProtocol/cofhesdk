@@ -138,7 +138,7 @@ contract MockThresholdNetwork {
   /// @notice Decrypt a ciphertext for a transaction. Answers only for a publicly decryptable
   ///         ciphertext (global allowance), like the threshold network: the result is published
   ///         on-chain, so there is no variant that takes an ACP.
-  function decryptForTxWithoutACP(
+  function decryptForTx(
     uint256 ctHash
   ) public view returns (bool allowed, string memory error, uint256 decryptedValue) {
     (bool isAllowed, string memory err) = _isAllowedWithoutACP(ctHash);

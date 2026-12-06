@@ -198,7 +198,7 @@ maintaining a second independent signing implementation.
 
 | Function                                  | Returns                     | Description                                                                       |
 | ----------------------------------------- | --------------------------- | --------------------------------------------------------------------------------- |
-| `decryptForTx_withoutACP(bytes32 ctHash)` | `(bytes32, uint256, bytes)` | Decrypts a globally-allowed ciphertext. Returns `(ctHash, plaintext, signature)`. |
+| `decryptForTx(bytes32 ctHash)`            | `(bytes32, uint256, bytes)` | Decrypts a globally-allowed ciphertext. Returns `(ctHash, plaintext, signature)`. |
 | `decryptForView(bytes32 ctHash, ACP acp)` | `uint256`                   | Seals and unseals with the ACP's sealing key for off-chain reading.               |
 
 ### ACPs

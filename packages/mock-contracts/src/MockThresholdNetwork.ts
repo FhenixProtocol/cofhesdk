@@ -27,7 +27,7 @@ export const MockThresholdNetworkArtifact = {
     },
     {
       type: 'function',
-      name: 'decryptForTxWithoutACP',
+      name: 'decryptForTx',
       inputs: [
         {
           name: 'ctHash',

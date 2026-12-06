@@ -265,19 +265,19 @@ contract CofheClient is Test {
   // =====================
 
   /// @notice Decrypts a globally-allowed ciphertext and returns the plaintext with a publishable signature.
-  /// @dev There is no variant that takes an ACP: the result is published on-chain, so the threshold
-  ///      network answers only for a ciphertext that is publicly decryptable. Read a private value
-  ///      with decryptForView.
-  function decryptForTx_withoutACP(
-    bytes32 ctHash
-  ) public view onlyConnected returns (bytes32, uint256, bytes memory) {
+  function decryptForTx(bytes32 ctHash) public view onlyConnected returns (bytes32, uint256, bytes memory) {
     uint256 ct = uint256(ctHash);
 
-    (bool allowed, string memory error, uint256 decryptedValue) = mockThresholdNetwork.decryptForTxWithoutACP(ct);
+    (bool allowed, string memory error, uint256 decryptedValue) = mockThresholdNetwork.decryptForTx(ct);
     require(allowed, string.concat('CofheClient: decryptForTx failed: ', error));
 
     bytes memory signature = mockThresholdNetworkSigner.signDecryptResult(ct, decryptedValue);
     return (ctHash, decryptedValue, signature);
+  }
+
+  /// @notice Same as decryptForTx. Prefer decryptForTx: there is no ACP variant to tell this one apart from.
+  function decryptForTx_withoutACP(bytes32 ctHash) public view returns (bytes32, uint256, bytes memory) {
+    return decryptForTx(ctHash);
   }
 
   // =====================
