@@ -4,14 +4,14 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Records, in `jsdoc-gaps.snap.txt`, every exported name that has no JSDoc. The JSDoc of an export is
- * a short note on how the export is consumed, which also shows why it is exported.
+ * Records, in `jsdoc-gaps.snap.txt`, every exported name that has no JSDoc. The JSDoc of an export
+ * tells a consumer, without other context, what the export is and why it is exported.
  *
  * The file is a to-do list that should only get shorter. A new line in it means an export was added
  * without its documentation: write the JSDoc instead of updating the file.
  *
  * The rule itself is in `.memory/documentation.md`, "JSDoc on exports". This test can only see that a JSDoc is
- * there; whether it says how the export is consumed is for the reviewer.
+ * there; whether it answers that is for the reviewer.
  */
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
