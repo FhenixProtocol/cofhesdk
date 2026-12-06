@@ -44,6 +44,11 @@ type DecryptForViewBuilderParams<U extends FheTypes> = BaseBuilderParams & {
   acp?: ACP;
 };
 
+/**
+ * The builder that `client.decryptForView(handle, type)` returns: it decrypts a value for display, for
+ * an account that holds an ACP for it. You do not construct it yourself. Import the class only to type
+ * a variable or a helper that takes the builder.
+ */
 export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
   private ctHash: bigint | string;
   private utype: U;

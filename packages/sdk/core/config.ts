@@ -8,7 +8,8 @@ import { type MocksRequestFn } from './mockClients.js';
 export type CofheEnvironment = 'node' | 'hardhat' | 'web' | 'react';
 
 /**
- * Usable config type inferred from the schema
+ * The finished config: what `createCofheConfig` returns and `createCofheClient` takes, with every
+ * default filled in. Use it to type a variable or a parameter that holds one.
  */
 export type CofheConfig = {
   /** Environment that the SDK is running in */
@@ -175,7 +176,8 @@ export const CofheConfigSchema = z.object({
 });
 
 /**
- * Input config type inferred from the schema
+ * What you pass to `createCofheConfig`: `supportedChains` is required, the rest is optional. Use it to
+ * type a config object that you build before the call.
  */
 export type CofheInputConfig = z.input<typeof CofheConfigSchema>;
 
