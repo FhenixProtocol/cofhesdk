@@ -13,7 +13,7 @@ import {
 } from '@/core';
 
 // Import web-specific storage (internal use only)
-import { createIndexedDbStorage, createSsrStorage, createWebStorage } from './storage.js';
+import { createIndexedDbStorage, createNoOpStorage, createWebStorage } from './storage.js';
 
 // Import worker manager
 import { getWorkerManager, terminateWorker, areWorkersAvailable } from './workerManager.js';
@@ -61,9 +61,8 @@ const readWorkerStoredKeys: WorkerStoredKeysReader = async (chainId, securityZon
 
 /**
  * The first step of using the SDK in a browser: turns your settings (at least `supportedChains`) into
- * the config that `createCofheClient` takes. Keys are stored with `createWebStorage` (or
- * `createSsrStorage` when there is no DOM) unless you pass your own `fheKeyStorage`, or `null` to not
- * persist them.
+ * the config that `createCofheClient` takes. Keys are stored with `createWebStorage` (or nowhere, when
+ * there is no DOM) unless you pass your own `fheKeyStorage`, or `null` to not persist them.
  *
  * @example
  * const config = createCofheConfig({ supportedChains: [arbSepolia] });
@@ -77,7 +76,9 @@ export function createCofheConfig(config: CofheInputConfig): CofheConfig {
     environment: 'web',
     ...config,
     fheKeyStorage:
-      config.fheKeyStorage === null ? null : config.fheKeyStorage ?? (hasDOM ? createWebStorage() : createSsrStorage()),
+      config.fheKeyStorage === null
+        ? null
+        : config.fheKeyStorage ?? (hasDOM ? createWebStorage() : createNoOpStorage()),
   });
 }
 
@@ -107,11 +108,11 @@ export function createCofheClient<TConfig extends CofheConfig>(config: TConfig):
   });
 }
 
-export { terminateWorker, areWorkersAvailable };
+export { terminateWorker };
 
 // `createWebStorage` is the default `fheKeyStorage` of `createCofheConfig` (the shared hub, falling back
 // to `createIndexedDbStorage`, the page's own IndexedDB). Exported so that an app can put its own observer
 // around either (e.g. to report a storage it had to give up on) and pass the result.
-export { createSsrStorage, createWebStorage, createIndexedDbStorage };
+export { createWebStorage, createIndexedDbStorage };
 export type { OnStorageFallback, StorageOperation } from './storage.js';
-export { hasDOM };
+export { hasDOM, createNoOpStorage };
