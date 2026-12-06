@@ -14,15 +14,14 @@ export type {
 } from './debug.js';
 
 // Configuration (base implementations)
-export { getCofheConfigItem, assertNoRenamedConfigKeys } from './config.js';
-export type { CofheConfig, CofheInputConfig, CofheInternalConfig } from './config.js';
+export { assertNoRenamedConfigKeys } from './config.js';
+export type { CofheConfig, CofheInputConfig } from './config.js';
 export type { MocksRequestFn } from './mockClients.js';
 
 // Types
 export type {
   // Client types
   CofheClient as CofheClient,
-  CofheClientParams as CofheClientParams,
   CofheClientConnectionState as CofheClientConnectionState,
   CofheClientACPs as CofheClientACPs,
 } from './clientTypes.js';
@@ -41,8 +40,6 @@ export type {
   EncryptableUint64,
   EncryptableUint128,
   EncryptableAddress,
-  // Encrypted types
-  EncryptedNumber,
   FheTypeValue,
   // Batch-verified external hash + signature types
   ExternalBoolHash,
@@ -65,30 +62,26 @@ export type {
   // Util types
   EncryptStepCallbackFunction as EncryptSetStateFn,
   EncryptStepCallbackContext,
-  // tfhe init types
-  TfheInitializer,
   TfheThreadsSetting,
 } from './types.js';
-export {
-  FheTypes,
-  FheUintUTypes,
-  FheAllUTypes,
-  Encryptable,
-  isEncryptableItem,
-  EncryptStep,
-  isLastEncryptionStep,
-} from './types.js';
+export { FheTypes, Encryptable, isEncryptableItem, EncryptStep, isLastEncryptionStep } from './types.js';
 
 // Error handling
 export { CofheError, CofheErrorCode, isCofheError } from './error.js';
-export type { CofheErrorParams } from './error.js';
-
-// Key fetching
-export type { FheKeyDeserializer } from './fetchKeys.js';
 
 // Key storage
-export { createKeysStore } from './keyStore.js';
-export type { KeysStorage, KeysStore, KeysStorageStatus } from './keyStore.js';
+import { createKeysStore as createKeysStoreImpl } from './keyStore.js';
+import type { KeysStorage as KeysStorageImpl, KeysStore as KeysStoreImpl } from './keyStore.js';
+
+/**
+ * @deprecated Plumbing of the SDK's own key handling, not meant for apps: the client fetches, stores
+ * and reuses the FHE keys by itself. Will be removed in a future release.
+ */
+export const createKeysStore = createKeysStoreImpl;
+/** @deprecated The state of `createKeysStore`, which is deprecated. Will be removed with it. */
+export type KeysStore = KeysStoreImpl;
+/** @deprecated The return type of `createKeysStore`, which is deprecated. Will be removed with it. */
+export type KeysStorage = KeysStorageImpl;
 
 // Builders (exported via client, but can be imported directly for typing)
 export { EncryptInputsBuilder } from './encrypt/encryptInputsBuilder.js';
@@ -96,9 +89,6 @@ export type { EncryptInputsBuilderUnset } from './encrypt/encryptInputsBuilder.j
 export { DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
 export { DecryptForTxBuilder } from './decrypt/decryptForTxBuilder.js';
 export type { DecryptForTxResult } from './decrypt/decryptForTxBuilder.js';
-
-// ZK utilities
-export type { ZkBuilderAndCrsGenerator, KeysTarget, ProvingWorker } from './encrypt/zkPackProveVerify.js';
 
 // Consts (contract addresses, serialized size limits)
 export {
@@ -110,9 +100,13 @@ export {
   MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY,
   MOCKS_DECRYPT_RESULT_SIGNER_PRIVATE_KEY,
   MOCKS_THRESHOLD_NETWORK_ADDRESS,
-  TFHE_RS_ZK_MAX_BITS,
-  TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT,
 } from './consts.js';
+import { TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT as TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT_IMPL } from './consts.js';
+/**
+ * @deprecated A limit the SDK passes to TFHE when it reads keys, not meant for apps. Will be removed in
+ * a future release.
+ */
+export const TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT = TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT_IMPL;
 
 // Task Manager resolution (CoFHEAddressBook)
 export { getTaskManagerAddress, isCofheEnabled } from './taskManager.js';
@@ -121,4 +115,9 @@ export { getTaskManagerAddress, isCofheEnabled } from './taskManager.js';
 export { verifyDecryptResult } from './decrypt/verifyDecryptResult.js';
 
 // Utils
-export { fheTypeToString } from './utils.js';
+import { fheTypeToString as fheTypeToStringImpl } from './utils.js';
+/**
+ * @deprecated Used by the SDK to send FHE types to its proving worker, not meant for apps. Will be
+ * removed in a future release.
+ */
+export const fheTypeToString = fheTypeToStringImpl;

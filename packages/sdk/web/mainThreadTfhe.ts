@@ -3,15 +3,12 @@
  * it. Only the main-thread proving path uses any of this; when the proving worker makes the proof,
  * nothing here runs.
  */
-import {
-  type ZkBuilderAndCrsGenerator,
-  type FheKeyDeserializer,
-  type TfheInitializer,
-  type TfheThreadsSetting,
-  TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT,
-} from '@/core';
+import type { TfheThreadsSetting } from '@/core';
+import type { ZkBuilderAndCrsGenerator } from '../core/encrypt/zkPackProveVerify.js';
+import type { TfheInitializer } from '../core/types.js';
+import { TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT } from '../core/consts.js';
 import { fromHexString } from '../core/utils.js';
-import { validatingOnce } from '../core/fetchKeys.js';
+import { validatingOnce, type FheKeyDeserializer } from '../core/fetchKeys.js';
 import type { MainThreadProving } from '../core/encrypt/provingPaths.js';
 
 // Type-only import for tfhe — the runtime is loaded lazily via `await import('tfhe')`
