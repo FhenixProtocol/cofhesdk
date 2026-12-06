@@ -25,7 +25,8 @@ const DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS = 0;
  * Returns the decrypted value + proof ready for tx.
  */
 
-type DecryptForTxBuilderParams = BaseBuilderParams & {
+// No account: the request is the same for every caller.
+type DecryptForTxBuilderParams = Omit<BaseBuilderParams, 'account'> & {
   ctHash: bigint | string;
 };
 
@@ -44,7 +45,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
     super({
       config: params.config,
       chainId: params.chainId,
-      account: params.account,
+      account: undefined,
       _mocksRequestFn: params._mocksRequestFn,
     });
 
