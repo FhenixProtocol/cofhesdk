@@ -20,7 +20,7 @@ The flow is as follows:
 3. Call `decryptForView(ctHash, utype)` and then run `.execute()` to get the plaintext (see [Decrypt for UI](#decrypt-for-ui)).
 
 :::note
-`decryptForView` always decrypts using an ACP (there is no `.withoutACP()` mode).
+`decryptForView` always decrypts using an ACP.
 If your protocol intends for the plaintext to become publicly visible on-chain, use [`decryptForTx`](./decrypt-to-tx.mdx) instead.
 :::
 
@@ -364,7 +364,7 @@ const shortOwner = `${decryptedOwner.slice(0, 6)}…${decryptedOwner.slice(-4)}`
 
 ## Builder API
 
-`decryptForView(ctHash, utype)` returns a builder. Unlike `decryptForTx`, this flow always requires an ACP (there is no `.withoutACP()` mode).
+`decryptForView(ctHash, utype)` returns a builder. Unlike `decryptForTx`, which never takes an ACP, this flow always requires one.
 
 ### `.execute()` — required, call last
 

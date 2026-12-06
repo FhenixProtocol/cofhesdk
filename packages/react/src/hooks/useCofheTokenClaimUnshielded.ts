@@ -114,12 +114,7 @@ export function useCofheTokenClaimUnshielded(
 
         for (const claim of claims.filter((claim) => !claim.claimed)) {
           try {
-            const decryptResult = await client
-              .decryptForTx(claim.ctHash)
-              .setChainId(chainId)
-              .setAccount(account)
-              .withoutACP()
-              .execute();
+            const decryptResult = await client.decryptForTx(claim.ctHash).setChainId(chainId).execute();
 
             readyClaims.push({
               id: claim.id,
