@@ -1,7 +1,8 @@
 import { defineChain } from '../defineChain.js';
 
 /**
- * Base Sepolia testnet chain configuration
+ * CoFHE on Base Sepolia (testnet, chain id 84532): the chain and its CoFHE service URLs.
+ * Add it to `supportedChains` in `createCofheConfig` to use the client on this chain.
  */
 export const baseSepolia = defineChain({
   id: 84532,

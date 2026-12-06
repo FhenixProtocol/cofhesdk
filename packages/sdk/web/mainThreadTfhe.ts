@@ -29,6 +29,8 @@ let threadPoolPromise: Promise<TfheThreadPoolResult> | null = null;
 let threadPoolResult: TfheThreadPoolResult | null = null;
 
 /**
+ * For diagnostics: tells whether proving on the main thread got its multi-threaded TFHE pool.
+ *
  * Outcome of the rayon thread pool setup on the main thread, or `null` if the
  * main thread hasn't had to generate a proof yet. `enabled: false` carries a
  * `reason`.

@@ -218,7 +218,8 @@ export function getWorkerManager(): ProvingWorkerManager {
 }
 
 /**
- * Terminate the worker
+ * Stops the proving worker that the web client starts for encryption. Call it when your app shuts the
+ * SDK down, to free the worker. The next encryption starts a new one.
  */
 export function terminateWorker(): void {
   if (workerManager) {
@@ -228,7 +229,9 @@ export function terminateWorker(): void {
 }
 
 /**
- * Check if workers are available
+ * Tells whether this environment has Web Workers. The web client generates proofs in a worker when it
+ * can; without one, encryption runs on the main thread and can block the page. Use it to warn the user
+ * or to adapt the UI.
  */
 export function areWorkersAvailable(): boolean {
   return typeof Worker !== 'undefined';
