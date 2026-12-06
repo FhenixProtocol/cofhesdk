@@ -41,13 +41,10 @@ const mockConfig: CofheConfig = createCofheConfigBase({
   ],
 });
 
-function createTxBuilder(
-  overrides?: Partial<{ chainId: number | undefined; account: string; ctHash: string | bigint }>
-) {
+function createTxBuilder(overrides?: Partial<{ chainId: number | undefined; ctHash: string | bigint }>) {
   return new DecryptForTxBuilder({
     config: mockConfig,
     chainId: TEST_CHAIN_ID,
-    account: account.address,
     ctHash: TEST_CT_HASH,
     _mocksRequestFn: undefined,
     ...overrides,
@@ -105,7 +102,7 @@ describe('DecryptForTxBuilder', () => {
 
   describe('chaining', () => {
     it('should return the builder from each setter for fluent chaining', () => {
-      const builder = createTxBuilder({ chainId: undefined, account: undefined });
+      const builder = createTxBuilder({ chainId: undefined });
       const result = builder.setChainId(TEST_CHAIN_ID).onPoll(() => {});
 
       expect(result).toBe(builder);
@@ -136,12 +133,6 @@ describe('DecryptForTxBuilder', () => {
       expect(vi.mocked(tnDecryptV2).mock.calls[0][0]).not.toHaveProperty('acp');
     });
 
-    it('does not need an account', async () => {
-      await createTxBuilder({ account: undefined }).execute();
-
-      expect(tnDecryptV2).toHaveBeenCalledOnce();
-    });
-
     it('has no way to take an ACP', () => {
       const builder = createTxBuilder() as unknown as Record<string, unknown>;
 
@@ -159,7 +150,6 @@ describe('DecryptForTxBuilder', () => {
           new DecryptForTxBuilder({
             config: undefined,
             chainId: TEST_CHAIN_ID,
-            account: account.address,
             ctHash: TEST_CT_HASH,
             _mocksRequestFn: undefined,
           })

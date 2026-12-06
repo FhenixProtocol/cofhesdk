@@ -232,7 +232,6 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     return new DecryptForTxBuilder({
       ctHash,
       chainId: state.chainId,
-      account: state.account,
 
       config: opts.config,
 

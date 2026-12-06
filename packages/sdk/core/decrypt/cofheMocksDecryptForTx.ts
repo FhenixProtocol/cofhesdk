@@ -33,12 +33,12 @@ export async function cofheMocksDecryptForTx(
   [allowed, error, decryptedValue] = await mocksPublicClient.readContract({
     address: MOCKS_THRESHOLD_NETWORK_ADDRESS,
     abi: MockThresholdNetworkAbi,
-    functionName: 'decryptForTxWithoutACP',
+    functionName: 'decryptForTx',
     args: [BigInt(ctHash)],
   });
 
   if (error != '' || allowed == false) {
-    const apiErrorCode = mockRejectionToApiErrorCode(error || 'NotAllowed', false);
+    const apiErrorCode = mockRejectionToApiErrorCode(error || 'NotAllowed', 'decrypt');
     throw new CofheError({
       code: mapApiErrorCodeToCofheErrorCode(apiErrorCode, CofheErrorCode.DecryptFailed),
       apiErrorCode,

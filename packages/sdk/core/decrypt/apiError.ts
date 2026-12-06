@@ -1,4 +1,5 @@
 import { CofheErrorCode } from '../error.js';
+import { type DecryptEndpoint } from '../types.js';
 
 /**
  * Stable backend error codes returned by the threshold-network server's
@@ -110,9 +111,15 @@ export function mapApiErrorCodeToCofheErrorCode(
  * The backend code the threshold network answers with for a rejection reported by the mocks'
  * `MockThresholdNetwork`, so decrypts on the mocks fail with the same `CofheErrorCode`. `undefined`
  * for a reason it has no dedicated code for.
+ *
+ * `endpoint` is the network endpoint the mock call stands in for: `decrypt` (`decryptForTx`, which
+ * never carries an ACP) or `sealoutput` (`decryptForView`, which always does).
  */
-export function mockRejectionToApiErrorCode(reason: string, withACP: boolean): BackendApiErrorCode | undefined {
-  if (!withACP) return reason === 'NotAllowed' ? 'not_publicly_allowed' : undefined;
+export function mockRejectionToApiErrorCode(
+  reason: string,
+  endpoint: DecryptEndpoint
+): BackendApiErrorCode | undefined {
+  if (endpoint === 'decrypt') return reason === 'NotAllowed' ? 'not_publicly_allowed' : undefined;
 
   switch (reason) {
     case 'NotAllowed':

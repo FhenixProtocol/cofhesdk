@@ -100,8 +100,7 @@ Note: upgrading to a version with this feature will lower existing `forge snapsh
 | `account()`                                                            | Returns the connected account address                                                                           |
 | `createExternalEbool/8/16/32/64/128/address(value, consumingContract)` | Creates a batch-signed encrypted input bound to `consumingContract`; returns `(external*Hash, bytes signature)` |
 | `createEuint32sBatch(values, consumingContract)`                       | Creates a batch of encrypted uint32s sharing one signature                                                      |
-| `decryptForTx_withoutACP(ctHash)`                                      | Decrypts a globally-allowed ciphertext; returns `(ctHash, plaintext, signature)`                                |
-| `decryptForTx_withACP(ctHash, acp)`                                    | Decrypts with a permission; returns `(ctHash, plaintext, signature)`                                            |
+| `decryptForTx(ctHash)`                                                 | Decrypts a globally-allowed ciphertext; returns `(ctHash, plaintext, signature)`. Takes no ACP                  |
 | `decryptForView(ctHash, acp)`                                          | Seals and unseals with the acp's sealing key for off-chain reading                                              |
 | `ACP_createSelf()`                                                     | Creates a self-acp for the connected account                                                                    |
 | `ACP_createShared(recipient)`                                          | Creates the issuer half of a shared acp                                                                         |

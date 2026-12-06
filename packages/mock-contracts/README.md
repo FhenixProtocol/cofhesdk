@@ -117,6 +117,8 @@ During the execution of a mock FHE operation, say `FHE.add(euint8 ctHashA, euint
 
 For tx-oriented decryption, the consumer calls the Threshold Network decrypt endpoint and receives the plaintext together with a signature binding that plaintext to the `ctHash`. Contracts can then use that signature with `FHE.publishDecryptResult(...)` or `FHE.verifyDecryptResult(...)`.
 
+This works only for a value the contract made publicly decryptable (`FHE.allowPublic` / `FHE.allowGlobal`). The request carries no ACP, so a private value is refused; read it with `cofheClient.decryptForView(...)`. The mocks apply the same rule.
+
 When working with the mocks, the equivalent result is produced by the mock contracts. A random number between 1 and 10 is generated to simulate async delay, but the flow still resolves to the same kind of tx-ready decrypt result.
 
 ### ZkVerifying
