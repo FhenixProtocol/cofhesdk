@@ -236,29 +236,41 @@ function _chainingPreservesBuilderState(
   type _StillReady = Assert<Equals<'execute' extends keyof typeof stillReady ? true : false, true>>;
 }
 
-// ─── The contract-call form of client.encryptInputs ───────────────────────────
-// `execute()` resolves to the arguments of the call, typed from the ABI.
+// ─── client.encryptCall ───────────────────────────────────────────────────────
+// `execute()` resolves to the call, with its arguments typed from the ABI.
 
+import type { Account, Chain, Transport, WalletClient } from 'viem';
 import type { CofheClient } from '../core/clientTypes.js';
 import type { ExternalUint32Hash as CallExternalUint32Hash } from '../core/types.js';
 import type { TestABI } from '../abi/test/TestABI.js';
 
 declare const client: CofheClient;
 declare const testAbi: typeof TestABI;
+declare const walletClient: WalletClient<Transport, Chain, Account>;
+const contract = '0x0000000000000000000000000000000000000001';
 
-const callBuilder = client.encryptInputs({ abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] });
-// A consuming contract is required here too: no execute() before setConsumingContract().
-type _CallUnset = Assert<Equals<'execute' extends keyof typeof callBuilder ? true : false, false>>;
-const callResult = callBuilder.setConsumingContract('0x0000000000000000000000000000000000000001').execute();
-type _CallArgs = Assert<Equals<Awaited<typeof callResult>, readonly [CallExternalUint32Hash, `0x${string}`]>>;
+// No setConsumingContract needed: the called contract is the default.
+const request = client
+  .encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] })
+  .execute();
+type _CallArgs = Assert<Equals<Awaited<typeof request>['args'], readonly [CallExternalUint32Hash, `0x${string}`]>>;
+
+// The result goes into viem's writeContract as it is.
+async function _send() {
+  return walletClient.writeContract(await request);
+}
 
 // The plain value has to match the encrypted parameter's type.
 // @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
-client.encryptInputs({ abi: testAbi, functionName: 'fnEncryptedInput', args: [true] });
+client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [true] });
 
-// The plain form keeps returning the hashes and the signature.
+// The function name has to be one of the ABI's write functions.
+// @ts-expect-error no such function in the ABI
+client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInpt', args: [5n] });
+
+// client.encryptInputs is unchanged: the hashes and the signature.
 const plainResult = client
   .encryptInputs([{} as EncryptableUint32])
-  .setConsumingContract('0x0000000000000000000000000000000000000001')
+  .setConsumingContract(contract)
   .execute();
 type _PlainResult = Assert<Equals<Awaited<typeof plainResult>, [ExternalUint32Hash, ExternalHashProof]>>;

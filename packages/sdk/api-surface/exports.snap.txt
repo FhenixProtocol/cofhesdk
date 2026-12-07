@@ -36,10 +36,11 @@ type  EncryptableUint16
 type  EncryptableUint32
 type  EncryptableUint64
 type  EncryptableUint8
+type  EncryptCall
+type  EncryptedCall
 type  EncryptedNumber
 value EncryptInputsBuilder
 type  EncryptInputsBuilderUnset
-type  EncryptInputsCall
 type  EncryptSetStateFn
 value EncryptStep
 type  EncryptStepCallbackContext

@@ -1,11 +1,15 @@
 // TODO: Extract client types to its own file, keep this one as primitives
-import { type Hex, type PublicClient, type WalletClient } from 'viem';
+import { type ContractFunctionName, type Hex, type PublicClient, type WalletClient } from 'viem';
 import { type CofheConfig } from './config.js';
 import { type DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
 import { type DecryptForTxBuilderUnset } from './decrypt/decryptForTxBuilder.js';
-import { type EncryptInputsBuilderUnset, type EncryptInputsCall } from './encrypt/encryptInputsBuilder.js';
+import {
+  type EncryptInputsBuilder,
+  type EncryptInputsBuilderUnset,
+  type EncryptCall,
+  type EncryptedCall,
+} from './encrypt/encryptInputsBuilder.js';
 import type { Abi } from 'abitype';
-import type { CofheInputArgs } from '../abi/encryptedInputs.js';
 import { type ProvingParams } from './encrypt/provingPaths.js';
 import { type ZkBuilderAndCrsGenerator, type ProvingWorker } from './encrypt/zkPackProveVerify.js';
 import { type FheKeyDeserializer } from './fetchKeys.js';
@@ -77,20 +81,28 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    */
   encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
   /**
-   * Encrypts the arguments of a contract call. Pass the ABI, the function name and the arguments as
-   * plain values, without the signature argument. The SDK finds the encrypted parameters in the ABI,
-   * encrypts them, and `.execute()` resolves to the full argument list, ready for `writeContract`.
+   * Encrypts the arguments of a contract call and returns the call, ready to send. Pass the contract,
+   * the ABI, the function name and the arguments as plain values, without the signature argument. The
+   * SDK finds the encrypted parameters in the ABI and encrypts them.
+   *
+   * Use it when you call a contract function that takes encrypted inputs. For encrypted values that
+   * do not go straight into one call, use `encryptInputs`.
+   *
+   * The called contract is taken as the consuming contract. If another contract calls `FHE.asEuint*`
+   * with these inputs, name it with `.setConsumingContract(...)`.
    *
    * @example
-   * const args = await client
-   *   .encryptInputs({ abi, functionName: 'add', args: [100n, 42n] })
-   *   .setConsumingContract(address)
+   * const request = await client
+   *   .encryptCall({ address, abi, functionName: 'add', args: [100n, 42n] })
    *   .execute();
-   * await walletClient.writeContract({ address, abi, functionName: 'add', args });
+   * await walletClient.writeContract(request);
    */
-  encryptInputs<const TAbi extends Abi, TFunctionName extends string>(
-    call: EncryptInputsCall<TAbi, TFunctionName>
-  ): EncryptInputsBuilderUnset<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>;
+  encryptCall<
+    const TAbi extends Abi | readonly unknown[],
+    TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
+  >(
+    call: EncryptCall<TAbi, TFunctionName>
+  ): EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>>;
   /**
    * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
    */

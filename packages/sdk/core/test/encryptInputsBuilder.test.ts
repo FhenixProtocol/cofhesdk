@@ -526,33 +526,69 @@ describe('EncryptInputsBuilder', () => {
   });
 
   describe('for a contract call', () => {
+    const tokenAddress = '0xbeefbeefbeefbeefbeefbeefbeefbeefbeefbeef';
+
     // function fnBlendedInputsIncludingEncryptedInput(uint256 value, externalEuint32 inNumber, bytes inputProof)
-    it('returns the arguments of the call, with the hash and the signature in place', async () => {
+    it('returns the call, with the hash and the signature in its arguments', async () => {
       const { inputs: _inputs, ...params } = createDefaultParams();
 
       // What the plain form returns for the same value: the hash and the signature.
       const [hash, signature] = await new EncryptInputsBuilder({ ...params, inputs: [Encryptable.uint32(200n)] })
-        .setConsumingContract(defaultConsumingContract)
+        .setConsumingContract(tokenAddress)
         .execute();
 
-      // The caller passes the plain values: `value` and `inNumber`. No signature argument.
-      const args = await EncryptInputsBuilder.forCall(params, {
+      // The caller passes the plain values: `value` and `inNumber`. No signature argument, and no
+      // setConsumingContract: the called contract is the consuming contract.
+      const request = await EncryptInputsBuilder.forCall(params, {
+        address: tokenAddress,
         abi: TestABI,
         functionName: 'fnBlendedInputsIncludingEncryptedInput',
         args: [500n, 200n],
-      })
-        .setConsumingContract(defaultConsumingContract)
-        .execute();
+      }).execute();
 
-      // The result is typed from the ABI: uint256, externalEuint32, bytes.
-      expectTypeOf(args).toEqualTypeOf<readonly [bigint, ExternalUint32Hash, `0x${string}`]>();
+      // The arguments are typed from the ABI: uint256, externalEuint32, bytes.
+      expectTypeOf(request.args).toEqualTypeOf<readonly [bigint, ExternalUint32Hash, `0x${string}`]>();
       // `value` is untouched; `inNumber` became its hash; the signature fills `inputProof`.
-      expect(args).toEqual([500n, hash, signature]);
+      expect(request).toEqual({
+        address: tokenAddress,
+        abi: TestABI,
+        functionName: 'fnBlendedInputsIncludingEncryptedInput',
+        args: [500n, hash, signature],
+      });
+    });
+
+    it('signs for another consuming contract when one is set', async () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      const otherContract = '0x00000000000000000000000000000000000000aa';
+      const call = {
+        address: tokenAddress,
+        abi: TestABI,
+        functionName: 'fnEncryptedInput',
+        args: [5n],
+      } as const;
+
+      // The signature is bound to the consuming contract, so the plain form shows what to expect.
+      const signatureFor = async (consumingContract: string) =>
+        (
+          await new EncryptInputsBuilder({ ...params, inputs: [Encryptable.uint32(5n)] })
+            .setConsumingContract(consumingContract)
+            .execute()
+        )[1];
+
+      const byDefault = await EncryptInputsBuilder.forCall(params, call).execute();
+      const overridden = await EncryptInputsBuilder.forCall(params, call).setConsumingContract(otherContract).execute();
+
+      expect(byDefault.args[1]).toEqual(await signatureFor(tokenAddress));
+      expect(overridden.args[1]).toEqual(await signatureFor(otherContract));
+      expect(overridden.args[1]).not.toEqual(byDefault.args[1]);
+      // The call still goes to the contract it names.
+      expect(overridden.address).toBe(tokenAddress);
     });
 
     it('rejects a plain value of the wrong type at compile time', () => {
       const { inputs: _inputs, ...params } = createDefaultParams();
       EncryptInputsBuilder.forCall(params, {
+        address: tokenAddress,
         abi: TestABI,
         functionName: 'fnBlendedInputsIncludingEncryptedInput',
         // @ts-expect-error inNumber is a uint32: a bigint or a string, not a boolean
