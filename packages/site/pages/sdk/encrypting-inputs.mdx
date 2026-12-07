@@ -9,6 +9,8 @@ description: Encrypt plaintext values for use in confidential smart contracts
 
 It returns an `EncryptInputsBuilder` which lets you configure the encryption and then call `.execute()` to run it.
 
+If the values go straight into one contract call, [`encryptCall`](./writing-encrypted-data-to-contract.mdx#let-the-sdk-place-the-arguments-encryptcall) is shorter: it reads the ABI, encrypts the right arguments and returns the call ready to send.
+
 The flow is as follows:
 
 1. Decide which plaintext value(s) you want to encrypt.

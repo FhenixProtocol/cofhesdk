@@ -15,6 +15,8 @@ The flow is as follows:
 2. Encrypt the plaintext values with [`encryptInputs`](./encrypting-inputs.mdx).
 3. Send a transaction, passing the hashes and the signature as arguments.
 
+Steps 2 and 3 can be one call: [`encryptCall`](#let-the-sdk-place-the-arguments-encryptcall) takes the contract call with plain values and returns it ready to send.
+
 ## Prerequisites
 
 1. Create and connect a client (see the [client page](./client.mdx)).
@@ -85,34 +87,34 @@ await publicClient.waitForTransactionReceipt({ hash });
 
 :::
 
-## Automatic argument wiring with `@cofhe/abi`
+## Let the SDK place the arguments: `encryptCall`
 
-For a function with a mix of plain and encrypted arguments, `@cofhe/abi` finds the `external*` parameters in the ABI for you. You pass plain values, and it puts the hashes and the signature in the right slots:
+`encryptCall` does both steps above in one. You pass the contract call with plain values, and it returns the same call with the hashes and the signature in the right argument slots, ready for `writeContract`. The SDK reads the ABI to find the `external*` parameters, so you do not pick an `Encryptable` type or place the signature yourself.
 
 ```ts
-import { extractEncryptableValues, insertEncryptedValues } from '@cofhe/abi';
-
-// The values as you would write them: the plain amount, and the number to encrypt.
-// The signature parameter is left out; it is filled in below.
-const args = [100n, 42n] as const;
-
-// 1) Pick out the values the contract expects encrypted
-const encryptables = extractEncryptableValues(abi, 'add', args);
-
-// 2) Encrypt them: [hash, signature]
-const encrypted = await cofheClient
-  .encryptInputs(encryptables)
-  .setConsumingContract(contractAddress)
+// function add(uint256 a, externalEuint32 b, bytes signature)
+const request = await cofheClient
+  .encryptCall({
+    address: contractAddress,
+    abi,
+    functionName: 'add',
+    // The values as you would write them: the plain amount, and the number to encrypt.
+    // The signature parameter is left out; the SDK fills it in.
+    args: [100n, 42n],
+  })
   .execute();
 
-// 3) Put the hash and the signature back into the arguments
-const encryptedArgs = insertEncryptedValues(abi, 'add', args, encrypted);
-
-// 4) Send the transaction
-await walletClient.writeContract({ address: contractAddress, abi, functionName: 'add', args: encryptedArgs });
+await walletClient.writeContract(request);
 ```
 
-Here `abi` is the JSON ABI the compiler produced for `function add(uint256 a, externalEuint32 b, bytes signature)`. It must be that ABI, because the helpers read its `internalType` fields. In a React app the steps are the same: `useCofheEncrypt` for step 2 and `useCofheWriteContract` for step 4.
+- `request` is `{ address, abi, functionName, args }`. `request.args` holds the plain `100n`, the hash of `42n`, and the signature, typed from the ABI.
+- `abi` must be the JSON ABI the compiler produced, because the SDK reads its `internalType` fields. An ABI written with `parseAbi` has no `externalEuint32` in it.
+- The contract you call is taken as the consuming contract. If a different contract calls `FHE.asEuint*` with these inputs, name it: `.encryptCall({...}).setConsumingContract(otherAddress)`.
+- `encryptCall` returns the same builder as `encryptInputs`, so `.onStep(...)`, `.setAccount(...)` and the other [builder options](./encrypting-inputs.mdx#builder-api) work the same way.
+
+Use `encryptInputs` when the encrypted values do not go straight into one call, for example when you keep the hashes or build the arguments yourself.
+
+The two steps `encryptCall` runs are also exported from `@cofhe/sdk/abi` as `extractEncryptableValues` and `insertEncryptedValues`, for code that needs them separately. `@cofhe/abi` re-exports the same functions.
 
 :::info
 The helpers take the `bytes` immediately after the encrypted parameters as the signature slot, so

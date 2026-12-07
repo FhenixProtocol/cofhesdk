@@ -75,6 +75,21 @@ await walletClient.writeContract({
 
 `Encryptable` has one factory per supported type: `bool`, `uint8`, `uint16`, `uint32`, `uint64`, `uint128`, `address`. Uint values are `bigint` or integer strings.
 
+### Encrypt a whole call
+
+`encryptCall` takes the contract call with plain values and returns it with the hashes and the signature in place. It reads the ABI to find the `external*` parameters, so `abi` must be the JSON ABI from the compiler.
+
+```ts
+// Plain values in. The signature argument is left out.
+const request = await client
+  .encryptCall({ address: contractAddress, abi, functionName: 'setValue', args: [[42n]] })
+  .execute();
+
+await walletClient.writeContract(request); // { address, abi, functionName, args }
+```
+
+The called contract is the consuming contract; `.setConsumingContract(other)` overrides it. Use `encryptInputs` when you want the hashes themselves and not a call.
+
 ## Decrypt for display
 
 The plaintext is returned to this client only. Requires an ACP; `getOrCreateSelfACP` asks the wallet for one signature and reuses the ACP until it expires.

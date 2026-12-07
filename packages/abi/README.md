@@ -4,6 +4,8 @@ Type-safe ABI utilities for Fhenix fully homomorphic encryption (FHE) smart cont
 
 ## Overview
 
+> The code of this package lives in `@cofhe/sdk` and is exported from `@cofhe/sdk/abi`. `@cofhe/abi` re-exports it, so both imports give the same functions and types. To encrypt the arguments of a call in one step, use `client.encryptCall` from the SDK.
+
 Fhenix contracts use encrypted types (e.g., `euint32`, `ebool`) in their ABIs. This package bridges the gap between:
 
 - **Encrypted types** (`externalEuint32` for inputs, `euint32` for outputs) - the ABI representation
