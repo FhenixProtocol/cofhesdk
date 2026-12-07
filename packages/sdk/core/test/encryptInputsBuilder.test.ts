@@ -1015,6 +1015,51 @@ describe('EncryptInputsBuilder', () => {
         await expect(tooManyBits.execute()).rejects.toMatchObject({ code: CofheErrorCode.ZkPackFailed });
         expect(provingWorker.prove).not.toHaveBeenCalled();
       });
+
+      it.each([
+        [
+          'a value outside its type',
+          { inputs: [Encryptable.uint8(256n)] as unknown as [EncryptableUint128] },
+          undefined,
+          'Value out of range',
+        ],
+        [
+          'inputs over the bit limit',
+          { inputs: Array.from({ length: 17 }, () => Encryptable.uint128(1n)) as unknown as [EncryptableUint128] },
+          undefined,
+          'exceeds',
+        ],
+        ['a chain missing from the config', {}, 999, 'Config does not support chain <999>'],
+      ] as const)(
+        'rejects %s as it is, without running anything on this thread',
+        async (_what, overrides, chainId, message) => {
+          const provingWorker = mockProvingWorker();
+          const mainThread = mainThreadParts();
+          const setFheKey = vi.spyOn(keysStorage, 'setFheKey');
+          const setCrs = vi.spyOn(keysStorage, 'setCrs');
+          const onStep = vi.fn<StepCallback>();
+
+          const encrypt = new EncryptInputsBuilder({
+            ...createDefaultParams(),
+            ...overrides,
+            proving: { mainThread, worker: { instance: provingWorker } },
+          })
+            .setConsumingContract(defaultConsumingContract)
+            .onStep(onStep);
+          if (chainId != null) encrypt.setChainId(chainId);
+
+          await expect(encrypt.execute()).rejects.toThrow(message);
+
+          expect(mainThread.initTfhe).not.toHaveBeenCalled();
+          expect(mainThread.tfhePublicKeyDeserializer).not.toHaveBeenCalled();
+          expect(mainThread.compactPkeCrsDeserializer).not.toHaveBeenCalled();
+          expect(mainThread.zkBuilderAndCrsGenerator).not.toHaveBeenCalled();
+          expect(setFheKey).not.toHaveBeenCalled();
+          expect(setCrs).not.toHaveBeenCalled();
+          expect(onStep.mock.calls.filter(([, context]) => context?.inWorker === false)).toEqual([]);
+          expect(onStep.mock.calls.filter(([, context]) => context?.workerFailedError != null)).toEqual([]);
+        }
+      );
     });
 
     describe('main-thread path', () => {
