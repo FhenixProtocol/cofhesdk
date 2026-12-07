@@ -1,6 +1,6 @@
 ---
 '@cofhe/sdk': minor
-'@cofhe/abi': patch
+'@cofhe/abi': minor
 ---
 
 **@cofhe/sdk**
@@ -12,4 +12,6 @@ Adds `client.encryptCall`, the way to send encrypted inputs to a contract from n
 
 **@cofhe/abi**
 
-Changes the package to re-export `@cofhe/sdk/abi`, where its code now lives. The exported names are the same; nothing to change in an app.
+Changes the package to re-export `@cofhe/sdk/abi`, where its code now lives. Imports keep working.
+
+**Breaking:** Removes five types that were building blocks of the other types and had no use in an app: `CofheAbiParameterToPrimitiveType`, `CofheAbiParametersToPrimitiveTypes`, `FhenixInternalTypeMap`, `FhenixInternalTypeMapUnion` and `CofheReturnTypePostTransform`. Use `CofheInputArgs` and `CofheReturnType` for the arguments and the result of a call.

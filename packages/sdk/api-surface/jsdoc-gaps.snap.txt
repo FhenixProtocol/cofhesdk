@@ -1,4 +1,4 @@
-265 exports: 182 with a JSDoc, 83 without
+260 exports: 177 with a JSDoc, 83 without
 
 ## @cofhe/sdk (core/index.ts)
 type  CofheClient

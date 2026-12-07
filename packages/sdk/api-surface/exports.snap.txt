@@ -238,13 +238,10 @@ type  ViewFunctionLabelOptions
 
 ## @cofhe/sdk/abi (abi/index.ts)
 type  Abi
-type  CofheAbiParametersToPrimitiveTypes
-type  CofheAbiParameterToPrimitiveType
 type  CofheFirstReturnFheType
 type  CofheInputArgs
 type  CofheInputArgsPreTransform
 type  CofheReturnType
-type  CofheReturnTypePostTransform
 type  ContractReturnType
 type  EAddress
 type  EBool
@@ -256,8 +253,6 @@ type  EUint32
 type  EUint64
 type  EUint8
 value extractEncryptableValues
-type  FhenixInternalTypeMap
-type  FhenixInternalTypeMapUnion
 value insertEncryptedValues
 value transformEncryptedReturnTypes
 
