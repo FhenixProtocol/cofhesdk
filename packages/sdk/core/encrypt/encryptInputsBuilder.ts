@@ -122,6 +122,16 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
     call: EncryptCall<TAbi, TFunctionName>
   ): EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>> {
     const inputs = extractEncryptableValues(call.abi as Abi, call.functionName, call.args as never);
+    // Nothing to encrypt almost always means an ABI without `internalType`. Sending the call as it is
+    // would put plain values where the contract expects encrypted ones, so stop here.
+    if (inputs.length === 0) {
+      throw new CofheError({
+        code: CofheErrorCode.InvalidArgument,
+        message: `encryptCall: the function "${call.functionName}" has no encrypted parameters in this ABI`,
+        hint: "Pass the JSON ABI from the compiler's output: its `internalType` fields (`externalEuint32`, ...) mark the encrypted parameters. An ABI written with `parseAbi` does not have them. For a function without encrypted inputs, call `writeContract` directly.",
+        context: { functionName: call.functionName },
+      });
+    }
     const builder = new EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>>({
       ...params,
       inputs,

@@ -58,6 +58,10 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    */
   disconnect(): void;
   /**
+   * The lower-level way to encrypt: you choose the type of each value and place the results yourself.
+   * To encrypt the arguments of a contract call, prefer `encryptCall`. Use this when you need the
+   * hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
+   *
    * Encrypts values so a contract can take them as `externalEuint*` / `externalEbool` /
    * `externalEaddress` arguments. Returns a builder; `.execute()` resolves to one hash per input, in
    * input order, followed by the single signature that covers the whole batch.
@@ -81,12 +85,12 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    */
   encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
   /**
-   * Encrypts the arguments of a contract call and returns the call, ready to send. Pass the contract,
-   * the ABI, the function name and the arguments as plain values, without the signature argument. The
-   * SDK finds the encrypted parameters in the ABI and encrypts them.
+   * The way to send encrypted inputs to a contract. Pass the call (the contract, the ABI, the function
+   * name) with the arguments as plain values and without the signature argument. The SDK finds the
+   * encrypted parameters in the ABI, encrypts them, and returns the call ready to send.
    *
-   * Use it when you call a contract function that takes encrypted inputs. For encrypted values that
-   * do not go straight into one call, use `encryptInputs`.
+   * `abi` must be the JSON ABI from the compiler's output: its `internalType` fields mark the encrypted
+   * parameters.
    *
    * The called contract is taken as the consuming contract. If another contract calls `FHE.asEuint*`
    * with these inputs, name it with `.setConsumingContract(...)`.
@@ -96,6 +100,9 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    *   .encryptCall({ address, abi, functionName: 'add', args: [100n, 42n] })
    *   .execute();
    * await walletClient.writeContract(request);
+   *
+   * @throws {CofheError} `INVALID_ARGUMENT` when the function has no encrypted parameters in the ABI,
+   * or a value does not fit its type. Otherwise as `encryptInputs`.
    */
   encryptCall<
     const TAbi extends Abi | readonly unknown[],

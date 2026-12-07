@@ -56,13 +56,32 @@ function setValue(externalEuint32[] memory inValues, bytes memory signature) ext
 }
 ```
 
+`encryptCall` is the way to do it. Describe the call with plain values, and it returns the same call with the encrypted values and their signature in place:
+
+```ts
+// Plain values in. The signature argument is left out.
+const request = await client
+  .encryptCall({ address: contractAddress, abi, functionName: 'setValue', args: [[42n]] })
+  .execute();
+
+await walletClient.writeContract(request); // { address, abi, functionName, args }
+```
+
+- `abi` must be the JSON ABI from the compiler's output. The SDK finds the encrypted parameters by their `internalType` (`externalEuint32`, ...); with an ABI that has none it throws `INVALID_ARGUMENT`.
+- The called contract is the consuming contract: the one that calls `FHE.asEuint*`, and the only one the signature works for. `.setConsumingContract(other)` overrides it.
+- With ethers, spread the arguments: `contract.setValue(...request.args)`.
+
+### When you need more control: `encryptInputs`
+
+`encryptInputs` is the lower level under `encryptCall`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
+
 ```ts
 import { Encryptable } from '@cofhe/sdk';
 
 // One hash per input, in order, then one signature for the whole batch.
 const [value, signature] = await client
   .encryptInputs([Encryptable.uint32(42n)])
-  .setConsumingContract(contractAddress) // the contract that calls FHE.asEuint*; the signature only works there
+  .setConsumingContract(contractAddress) // required here
   .execute();
 
 await walletClient.writeContract({
@@ -74,21 +93,6 @@ await walletClient.writeContract({
 ```
 
 `Encryptable` has one factory per supported type: `bool`, `uint8`, `uint16`, `uint32`, `uint64`, `uint128`, `address`. Uint values are `bigint` or integer strings.
-
-### Encrypt a whole call
-
-`encryptCall` takes the contract call with plain values and returns it with the hashes and the signature in place. It reads the ABI to find the `external*` parameters, so `abi` must be the JSON ABI from the compiler.
-
-```ts
-// Plain values in. The signature argument is left out.
-const request = await client
-  .encryptCall({ address: contractAddress, abi, functionName: 'setValue', args: [[42n]] })
-  .execute();
-
-await walletClient.writeContract(request); // { address, abi, functionName, args }
-```
-
-The called contract is the consuming contract; `.setConsumingContract(other)` overrides it. Use `encryptInputs` when you want the hashes themselves and not a call.
 
 ## Decrypt for display
 

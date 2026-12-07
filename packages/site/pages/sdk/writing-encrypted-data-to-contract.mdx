@@ -5,17 +5,17 @@ description: Send encrypted inputs to on-chain functions
 
 # Writing Encrypted Data to Contract
 
-This page covers the “encrypt → write tx” flow: encrypt plaintext values into ciphertext hashes and pass them, plus one shared signature, directly into a contract call.
+This page covers the “encrypt → write tx” flow: you have plain values, and a contract function that takes some of them encrypted.
 
-`encryptInputs` returns a `[...hashes, signature]` tuple — one `external*` handle per input, followed by a single signature that authenticates the whole batch together. The on-chain CoFHE library validates that signature before the contract can use any of the ciphertexts.
+The way to do it is `client.encryptCall`. You describe the contract call with plain values, and it returns the same call with the encrypted values and their signature in place, ready to send. The SDK reads the ABI to see which arguments are encrypted, so you do not choose an encrypted type or place the signature yourself.
 
 The flow is as follows:
 
-1. Ensure your contract function accepts `external*` handles, each followed by a `bytes` parameter carrying the shared signature.
-2. Encrypt the plaintext values with [`encryptInputs`](./encrypting-inputs.mdx).
-3. Send a transaction, passing the hashes and the signature as arguments.
+1. Ensure your contract function accepts `external*` handles, followed by a `bytes` parameter carrying the shared signature.
+2. Pass the call, with plain values, to `encryptCall`.
+3. Send the call it returns.
 
-Steps 2 and 3 can be one call: [`encryptCall`](#let-the-sdk-place-the-arguments-encryptcall) takes the contract call with plain values and returns it ready to send.
+If you need the encrypted values themselves and not a call, see [When you need more control: `encryptInputs`](#when-you-need-more-control-encryptinputs).
 
 ## Prerequisites
 
@@ -23,11 +23,7 @@ Steps 2 and 3 can be one call: [`encryptCall`](#let-the-sdk-place-the-arguments-
 
 2. Your contract function must accept `external*` handles (`externalEbool`, `externalEuint32`, etc.) plus a `bytes` parameter carrying the shared batch signature. Convention is to place the `bytes` immediately after the handle it authenticates — `FHE.asEuintXX(hash, proof)` is a pair. Other arguments may follow.
 
-The encrypted type you choose in JavaScript/TypeScript must match the Solidity parameter type:
-
-- `Encryptable.uint32(...)` → `externalEuint32`
-- `Encryptable.bool(...)` → `externalEbool`
-- `Encryptable.address(...)` → `externalEaddress`
+3. Have the contract's ABI as the compiler produced it (the JSON in your build artifacts). `encryptCall` finds the encrypted parameters by their `internalType`, such as `externalEuint32`. An ABI written by hand with `parseAbi` does not carry that.
 
 ## Example: encrypt and call a contract
 
@@ -51,6 +47,76 @@ function setCount(externalEuint32[] memory _inCounts, bytes memory _signature) e
 ```
 
 ```ts twoslash [TypeScript]
+import type { CofheClient } from '@cofhe/sdk';
+import type { Account, Chain, PublicClient, Transport, WalletClient } from 'viem';
+
+declare const cofheClient: CofheClient;
+declare const publicClient: PublicClient;
+declare const walletClient: WalletClient<Transport, Chain, Account>;
+declare const encryptedCounterAddress: `0x${string}`;
+
+// From the compiler's output. `internalType` is what marks the encrypted parameter.
+const encryptedCounterAbi = [
+  {
+    type: 'function',
+    name: 'setCount',
+    inputs: [
+      { name: '_inCounts', type: 'bytes32[]', internalType: 'externalEuint32[]' },
+      { name: '_signature', type: 'bytes', internalType: 'bytes' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+] as const;
+
+// 1) Describe the call with plain values. The signature argument is left out.
+const request = await cofheClient
+  .encryptCall({
+    address: encryptedCounterAddress,
+    abi: encryptedCounterAbi,
+    functionName: 'setCount',
+    args: [[42n]],
+  })
+  .execute();
+
+// 2) Send it. `request.args` now holds the hash of 42 and the signature.
+const hash = await walletClient.writeContract(request);
+
+await publicClient.waitForTransactionReceipt({ hash });
+```
+
+:::
+
+What you get back and what you can set:
+
+- **The result** is `{ address, abi, functionName, args }`. `args` is typed from the ABI: plain arguments are unchanged, each encrypted one is its hash, and the signature fills the `bytes` slot.
+- **Mixed arguments** work the same way. For `function add(uint256 a, externalEuint32 b, bytes signature)` you pass `args: [100n, 42n]` and get `[100n, hash, signature]`.
+- **The consuming contract** is the contract you call. If a different contract calls `FHE.asEuint*` with these inputs, name it: `.encryptCall({...}).setConsumingContract(otherAddress)`.
+- **Builder options** such as `.onStep(...)` and `.setAccount(...)` are the same as for `encryptInputs`; see the [builder API](./encrypting-inputs.mdx#builder-api).
+- **With ethers** or any other way of sending, spread the arguments: `contract.setCount(...request.args)`.
+
+:::info
+The helpers take the `bytes` immediately after the encrypted parameters as the signature slot, so
+ERC-7984-style `*AndCall` overloads — where a `data` payload follows the proof — wire up without
+any special handling. The one layout they reject is `external*` parameters that are not adjacent to
+each other: they share a single signature, so there is no unambiguous slot to pair them with.
+:::
+
+## When you need more control: `encryptInputs`
+
+`encryptCall` is built on [`encryptInputs`](./encrypting-inputs.mdx), which encrypts a list of values and returns a `[...hashes, signature]` tuple — one `external*` handle per input, followed by the single signature for the batch. Use it directly when:
+
+- you want the hashes themselves, for example to store them or to pass them to something that is not one contract call;
+- you do not have the compiler's ABI, only a hand-written one;
+- you build the argument list yourself.
+
+You then choose the encrypted type per value, and it must match the Solidity parameter:
+
+- `Encryptable.uint32(...)` → `externalEuint32`
+- `Encryptable.bool(...)` → `externalEbool`
+- `Encryptable.address(...)` → `externalEaddress`
+
+```ts twoslash
 import { Encryptable } from '@cofhe/sdk';
 import type { CofheClient } from '@cofhe/sdk';
 import { parseAbi, type PublicClient, type WalletClient } from 'viem';
@@ -85,47 +151,12 @@ const hash = await walletClient.writeContract({
 await publicClient.waitForTransactionReceipt({ hash });
 ```
 
-:::
-
-## Let the SDK place the arguments: `encryptCall`
-
-`encryptCall` does both steps above in one. You pass the contract call with plain values, and it returns the same call with the hashes and the signature in the right argument slots, ready for `writeContract`. The SDK reads the ABI to find the `external*` parameters, so you do not pick an `Encryptable` type or place the signature yourself.
-
-```ts
-// function add(uint256 a, externalEuint32 b, bytes signature)
-const request = await cofheClient
-  .encryptCall({
-    address: contractAddress,
-    abi,
-    functionName: 'add',
-    // The values as you would write them: the plain amount, and the number to encrypt.
-    // The signature parameter is left out; the SDK fills it in.
-    args: [100n, 42n],
-  })
-  .execute();
-
-await walletClient.writeContract(request);
-```
-
-- `request` is `{ address, abi, functionName, args }`. `request.args` holds the plain `100n`, the hash of `42n`, and the signature, typed from the ABI.
-- `abi` must be the JSON ABI the compiler produced, because the SDK reads its `internalType` fields. An ABI written with `parseAbi` has no `externalEuint32` in it.
-- The contract you call is taken as the consuming contract. If a different contract calls `FHE.asEuint*` with these inputs, name it: `.encryptCall({...}).setConsumingContract(otherAddress)`.
-- `encryptCall` returns the same builder as `encryptInputs`, so `.onStep(...)`, `.setAccount(...)` and the other [builder options](./encrypting-inputs.mdx#builder-api) work the same way.
-
-Use `encryptInputs` when the encrypted values do not go straight into one call, for example when you keep the hashes or build the arguments yourself.
-
-The two steps `encryptCall` runs are also exported from `@cofhe/sdk/abi` as `extractEncryptableValues` and `insertEncryptedValues`, for code that needs them separately. `@cofhe/abi` re-exports the same functions.
-
-:::info
-The helpers take the `bytes` immediately after the encrypted parameters as the signature slot, so
-ERC-7984-style `*AndCall` overloads — where a `data` payload follows the proof — wire up without
-any special handling. The one layout they reject is `external*` parameters that are not adjacent to
-each other: they share a single signature, so there is no unambiguous slot to pair them with.
-:::
+The two steps that `encryptCall` adds around this are exported from `@cofhe/sdk/abi` as `extractEncryptableValues` and `insertEncryptedValues`, for code that needs them separately. `@cofhe/abi` re-exports the same functions.
 
 ## Common pitfalls
 
-- **Wrong `Encryptable` type**: the `Encryptable.*` factory must match the Solidity parameter type (`externalEuint32` vs `externalEuint64`, etc).
+- **An ABI without `internalType`**: `encryptCall` needs the compiler's JSON ABI. With a hand-written ABI it finds no encrypted parameters and throws `INVALID_ARGUMENT`, so that plain values are never sent where the contract expects encrypted ones.
 - **Missing or misplaced signature parameter**: a contract function with `external*` inputs needs a plain `bytes` parameter immediately after them to receive the shared batch signature. Other arguments may follow it, but the encrypted parameters themselves must be adjacent.
 - **Wrong account / chain**: encrypted inputs are authorized for a specific `account + chainId`. If you encrypt under the wrong wallet/network, the contract call may revert.
-- **Splitting a batch**: don't reorder the hashes relative to how they were encrypted, and don't pass a subset of a batch's hashes with its signature — the signature covers the exact ordered set produced by that `execute()` call.
+- **Wrong `Encryptable` type** (`encryptInputs` only): the `Encryptable.*` factory must match the Solidity parameter type (`externalEuint32` vs `externalEuint64`, etc).
+- **Splitting a batch** (`encryptInputs` only): don't reorder the hashes relative to how they were encrypted, and don't pass a subset of a batch's hashes with its signature — the signature covers the exact ordered set produced by that `execute()` call.

@@ -585,6 +585,19 @@ describe('EncryptInputsBuilder', () => {
       expect(overridden.address).toBe(tokenAddress);
     });
 
+    it('refuses a function that has no encrypted parameters in the ABI', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      // What a hand-written ABI looks like to the SDK: no `externalEuint32` to find.
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnNoEncryptedInputs',
+          args: [5],
+        })
+      ).toThrow(expect.objectContaining({ code: CofheErrorCode.InvalidArgument }));
+    });
+
     it('rejects a plain value of the wrong type at compile time', () => {
       const { inputs: _inputs, ...params } = createDefaultParams();
       EncryptInputsBuilder.forCall(params, {
