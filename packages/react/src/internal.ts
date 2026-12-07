@@ -6,12 +6,9 @@
 // Hooks
 export {
   ETH_ADDRESS_LOWERCASE,
-  getCofheTokenClaimUnshieldedCallArgs,
   getCofheTokenShieldCallArgs,
   getCofheTokenUnshieldCallArgs,
   useCofheAllACPs,
-  useCofheTaskManagerAddress,
-  useCofheStatuses,
   useCofheTokenClaimable,
   useCofheTokenClaims,
   useCofheTokenApprove,
@@ -19,7 +16,6 @@ export {
   useCofheTokenDecryptedBalance,
   useCofheTokenPublicBalance,
   useCofheTokenLists,
-  useCofheToken,
   useKnownCofheToken,
   useCofheTokens,
   useCofheTokensClaimable,
@@ -27,34 +23,20 @@ export {
   useCofheTokensWithExistingEncryptedBalances,
   useCofheTokenTransactions,
   useCofheTokenTransfer,
-  useResolvedCofheToken,
   useCofheTransactions,
   addCofheTransaction,
   useCofheTokenUnshield,
-  useCoingeckoContractMarketChartRange,
-  useCoingeckoUsdPrice,
   useTokenAllowance,
   useTokensWithPublicBalances,
-  type Erc20Pair,
-  type UnshieldClaimsSummary,
   type AddCofheTransactionInput,
 } from '@/hooks/index';
 
-export { useCofheEncryptAndWriteContract } from '@/hooks/useCofheEncryptAndWriteContract';
 export { useCofheReadContractAndDecrypt } from '@/hooks/useCofheReadContractAndDecrypt';
 
-export { type CofheShareLabel, type UseCofheShareLabelsResult } from '@/hooks/acps/useCofheShareLabels';
+export { type UseCofheShareLabelsResult } from '@/hooks/acps/useCofheShareLabels';
 
 // Utils
-export {
-  FheTypesList,
-  formatRelativeTime,
-  getBlockExplorerAddressUrl,
-  getBlockExplorerTokenUrl,
-  getBlockExplorerTxUrl,
-  isWrappedEthToken,
-  truncateHash,
-} from './utils/index';
+export { formatRelativeTime, getBlockExplorerTxUrl, isWrappedEthToken, truncateHash } from './utils/index';
 
 // Stores
 export { useCustomTokensStore } from './stores/customTokensStore';
@@ -63,7 +45,6 @@ export {
   actionToString,
   isCustomTransactionActionType,
   statusToString,
-  transactionMatchesToken,
   TransactionActionType,
   TransactionStatus,
   useTransactionStore,
@@ -80,15 +61,8 @@ export {
 // Types
 export type { TransactionRenderer, TransactionRendererProps, TransactionRenderers } from './types/index';
 
-export { useCofheNavigateToCreateACP } from '@/hooks/acps/useCofheNavigateToCreateACP';
-
-export { CofheFloatingButtonProvider, sortCofheStatuses } from './components/index';
-export { COFHE_STATUS_IDS, CofheStatusActionIntents } from './components/CofheFloatingButton/types';
-
-export type { CofheStatus, CofheStatusActionIntent, CofheStatusId } from './components/CofheFloatingButton/types';
 export type { ConfidentialToken } from './types/token';
-export { getConfidentialDecimals, getPublicDecimals, getPublicSymbol } from './types/token';
-export { quantizeAmount } from './utils/format';
+export { getConfidentialDecimals, getPublicDecimals } from './types/token';
 
 export { useCofheDecryptionActivity } from '@/hooks/useCofheDecryptionActivity';
 export type {
@@ -104,43 +78,14 @@ export { useInternalQueryClient } from './providers/index';
 
 // Thin accessors and setup helpers
 export { useCofheContext } from './providers/index';
-export { createCofheClient } from '@cofhe/sdk/web';
-export { useCofheEnabled, useCofhePublicClient, useCofheWalletClient } from '@/hooks/index';
-export { useCofheAutoConnect } from '@/hooks/useCofheAutoConnect';
-export { useCofheACPScope } from '@/hooks/useCofheACPScope';
-export type { CofheContextValue } from './types/index';
-export type { CofheDecryptMeta, CofheQueryMeta } from './meta';
 
-// Type bridges for apps whose viem version differs from this package's
-export { asCofhePublicClient, asCofheWalletClient } from './utils/viemClientBridge';
-
-// What the read and write hooks use to keep reads fresh after a write
-export { constructCofheReadContractQueryForInvalidation } from '@/hooks/useCofheReadContract';
-export {
-  invalidateQueriesWithContext,
-  withInvalidationContext,
-  findMatchingInvalidationContext,
-  type InvalidationContextQueryFilters,
-} from './utils/invalidationContext';
-export {
-  maybeWaitUntilRpcAware,
-  maybeWaitUntilRpcAwareAndReadContract,
-} from './utils/waitUntilRpcAwareAndReadContract';
-export { resolveReceiptBlockHash } from './utils/resolveReceiptBlockHash';
-export { useInvalidationContextStore } from './stores/invalidationContextStore';
-
-// Option and result types of the hooks in the main entry
-export type { CofheProviderProps } from './types/index';
-export type { CofheACPInput } from '@/hooks/useCofheACPScope';
-export type { UseCofheReadContractResult, UseCofheReadContractQueryOptions } from '@/hooks/useCofheReadContract';
+// Types of the read and write hooks that the main entry does not export: two building blocks of
+// `useCofheReadContracts`, and the former names of types the main entry now exports as
+// `Use<Hook>Parameters` and `Use<Hook>ReturnType`.
+export type { UseCofheReadContractResult } from '@/hooks/useCofheReadContract';
 export type {
   CofheReadContractsContract,
   CofheReadContractsData,
   UseCofheReadContractsResult,
-  UseCofheReadContractsQueryOptions,
 } from '@/hooks/useCofheReadContracts';
-export type {
-  useCofheWriteContractOptions,
-  CofheWriteInvalidates,
-  CofheReadInvalidationDescriptor,
-} from '@/hooks/useCofheWriteContract';
+export type { useCofheWriteContractOptions } from '@/hooks/useCofheWriteContract';

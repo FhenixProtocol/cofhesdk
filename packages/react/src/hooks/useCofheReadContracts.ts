@@ -61,10 +61,18 @@ export type CofheReadContractsEntries<contracts extends readonly unknown[]> = co
         ? readonly CofheReadContractsEntry<contract>[]
         : readonly CofheReadContractsContract[];
 
-export type CofheReadContractsItem<TResult = unknown> = {
-  result?: TResult;
-  error?: Error;
-};
+/**
+ * What one `contracts` entry came back with, at its index in `useCofheReadContracts(...).data`.
+ * Branch on `status`: `'success'` has the entry's decoded `result`, `'failure'` has the `error`.
+ * An entry that is still loading has no response yet: its index in `data` is `undefined`.
+ * The shape follows similar packages, so it reads the same as their multi-read results.
+ */
+export type CofheReadContractsResponse<TResult = unknown> =
+  | { status: 'success'; result: TResult; error?: undefined }
+  | { status: 'failure'; error: Error; result?: undefined };
+
+/** @deprecated Use `CofheReadContractsResponse`. */
+export type CofheReadContractsItem<TResult = unknown> = CofheReadContractsResponse<TResult>;
 
 /**
  * The decoded result of one `contracts` entry: what `useCofheReadContract` returns for the same
@@ -82,9 +90,9 @@ export type CofheReadContractsEntryResult<contract> = contract extends { abi: in
   : unknown;
 
 /**
- * `data` for a `contracts` array: one item per entry, in input order, each typed by its own entry.
+ * `data` for a `contracts` array: one `CofheReadContractsResponse` per entry, in input order, each typed by its own entry.
  * A literal tuple maps index by index; a homogeneous list (`tokens.map(...)`, with a literal
- * `functionName`) maps to an array of that entry's item; anything looser keeps `unknown` results.
+ * `functionName`) maps to an array of that entry's response; anything looser keeps `unknown` results.
  * The walk mirrors viem's `MulticallResults`, with the SDK's encrypted-aware return type per entry.
  */
 export type CofheReadContractsData<
@@ -95,13 +103,13 @@ export type CofheReadContractsData<
   : contracts extends readonly [infer contract, ...infer rest]
     ? CofheReadContractsData<
         [...rest],
-        [...result, CofheReadContractsItem<CofheReadContractsEntryResult<contract>> | undefined]
+        [...result, CofheReadContractsResponse<CofheReadContractsEntryResult<contract>> | undefined]
       >
     : readonly unknown[] extends contracts
-      ? (CofheReadContractsItem | undefined)[]
+      ? (CofheReadContractsResponse | undefined)[]
       : contracts extends readonly (infer contract)[]
-        ? (CofheReadContractsItem<CofheReadContractsEntryResult<contract>> | undefined)[]
-        : (CofheReadContractsItem | undefined)[];
+        ? (CofheReadContractsResponse<CofheReadContractsEntryResult<contract>> | undefined)[]
+        : (CofheReadContractsResponse | undefined)[];
 
 export type UseCofheReadContractsQueryOptions = Omit<
   UseQueryOptions<unknown, Error>,
@@ -110,9 +118,9 @@ export type UseCofheReadContractsQueryOptions = Omit<
   enabled?: boolean;
 };
 
-export type UseCofheReadContractsResult<TContracts extends readonly unknown[] = readonly unknown[]> = {
+export type UseCofheReadContractsReturnType<TContracts extends readonly unknown[] = readonly unknown[]> = {
   /**
-   * One item per contract entry, in input order, typed by its entry (see `CofheReadContractsData`).
+   * One `CofheReadContractsResponse` per contract entry, in input order, typed by its entry (see `CofheReadContractsData`).
    * An index is `undefined` while that read has not resolved yet — entries settle independently, so
    * a partially-resolved array is normal. The whole array is `undefined` when the hook is disabled or
    * `contracts` is empty.
@@ -129,7 +137,7 @@ export type UseCofheReadContractsResult<TContracts extends readonly unknown[] = 
   /**
    * `null` unless `allowFailure` is `false` and at least one entry failed — then the first failure,
    * mirroring viem's multicall throw-on-failure semantics. With `allowFailure: true` (the default)
-   * failures stay per-item in `data[i].error`.
+   * failures stay per-entry in `data[i].error`.
    */
   error: Error | null;
   /** Refetches every entry. */
@@ -139,6 +147,30 @@ export type UseCofheReadContractsResult<TContracts extends readonly unknown[] = 
   /** True when the batch is pinned to a `chainId` the client able to serve it is not on (see `CofheReadChainParams`). */
   disabledDueToWrongChain: boolean;
 };
+
+/** @deprecated Use `UseCofheReadContractsReturnType`. */
+export type UseCofheReadContractsResult<TContracts extends readonly unknown[] = readonly unknown[]> =
+  UseCofheReadContractsReturnType<TContracts>;
+
+/** What `useCofheReadContracts` takes: the list of reads, their ACP gating, and the chain and client. */
+export type UseCofheReadContractsParameters<
+  TContracts extends readonly unknown[] = readonly CofheReadContractsContract[],
+> = {
+  contracts?: CofheReadContractsEntries<Narrow<TContracts>>;
+  /**
+   * Kept for API compatibility with the multicall-based implementation; only `allowFailure` is
+   * honored (see `UseCofheReadContractsReturnType.error`). Other multicall options are obsolete —
+   * the reads are individual calls now.
+   */
+  multicallOptions?: { allowFailure?: boolean; [key: string]: unknown };
+  /** Gate every read on a valid ACP (see `acp`), like `useCofheReadContract`. Defaults to `false`. */
+  requiresACP?: boolean;
+  /**
+   * Gate on this ACP (or the hash of a stored one) instead of the enclosing `<CofheACPScope>` or
+   * the active ACP. The active ACP is not changed.
+   */
+  acp?: CofheACPInput;
+} & CofheReadChainParams;
 
 /**
  * Plural companion of `useCofheReadContract`: a DYNAMIC-length list of reads in one hook call —
@@ -169,24 +201,9 @@ export type UseCofheReadContractsResult<TContracts extends readonly unknown[] = 
 export function useCofheReadContracts<
   const TContracts extends readonly unknown[] = readonly CofheReadContractsContract[],
 >(
-  params: {
-    contracts?: CofheReadContractsEntries<Narrow<TContracts>>;
-    /**
-     * Kept for API compatibility with the multicall-based implementation; only `allowFailure` is
-     * honored (see `UseCofheReadContractsResult.error`). Other multicall options are obsolete —
-     * the reads are individual calls now.
-     */
-    multicallOptions?: { allowFailure?: boolean; [key: string]: unknown };
-    /** Gate every read on a valid ACP (see `acp`), like `useCofheReadContract`. Defaults to `false`. */
-    requiresACP?: boolean;
-    /**
-     * Gate on this ACP (or the hash of a stored one) instead of the enclosing `<CofheACPScope>` or
-     * the active ACP. The active ACP is not changed.
-     */
-    acp?: CofheACPInput;
-  } & CofheReadChainParams,
+  params: UseCofheReadContractsParameters<TContracts>,
   queryOptions?: UseCofheReadContractsQueryOptions
-): UseCofheReadContractsResult<TContracts> {
+): UseCofheReadContractsReturnType<TContracts> {
   const { contracts, multicallOptions, requiresACP = false, acp } = params;
   const allowFailure = multicallOptions?.allowFailure ?? true;
   // The per-entry types live at the signature; the batch itself runs on the loose entry shape,
@@ -223,14 +240,14 @@ export function useCofheReadContracts<
       })
     ),
     combine: (queryResults) => {
-      const items = queryResults.map((query): CofheReadContractsItem | undefined => {
-        if (query.isSuccess) return { result: query.data };
-        if (query.isError) return { error: query.error };
+      const responses = queryResults.map((query): CofheReadContractsResponse | undefined => {
+        if (query.isSuccess) return { status: 'success', result: query.data };
+        if (query.isError) return { status: 'failure', error: query.error };
         return undefined;
       });
 
       return {
-        data: queryResults.length > 0 ? items : undefined,
+        data: queryResults.length > 0 ? responses : undefined,
         isLoading: queryResults.some((query) => query.isLoading),
         isFetching: queryResults.some((query) => query.isFetching),
         isSuccess: queryResults.length > 0 && queryResults.every((query) => query.isSuccess),
@@ -245,7 +262,7 @@ export function useCofheReadContracts<
 
   return {
     ...results,
-    // `combine` assembles the items on the loose shape; each `result` is what the singular query
+    // `combine` assembles the responses on the loose shape; each `result` is what the singular query
     // for that entry decoded, which is exactly what `CofheReadContractsData` states per entry.
     data: results.data as CofheReadContractsData<Narrow<TContracts>> | undefined,
     disabledDueToMissingValidACP: requiresACP && !gateACP.isValid,

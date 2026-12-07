@@ -17,8 +17,8 @@ import { acpStore } from '@cofhe/sdk/acps';
 import { createCofheClient } from '@cofhe/sdk/web';
 import { simpleTestAbi } from '@cofhe/test-setup';
 import { CofheACPScope, CofheProvider, createCofheConfig, useCofheACPs } from '@cofhe/react';
-import { type CofheACPInput } from '@cofhe/react/internal';
-import { useCofheACPScope } from '@cofhe/react/internal';
+import { type CofheACPInput } from '@cofhe/react';
+import { useCofheACPScope } from '@/hooks/useCofheACPScope';
 import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
 import { freshAccount, deploySimpleTest } from './fixtures';
 

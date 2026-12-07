@@ -239,11 +239,10 @@ value createCofheClient
 value createCofheConfig
 
 ## @cofhe/sdk/web (web/index.ts)
-value areWorkersAvailable
 value createCofheClient
 value createCofheConfig
 value createIndexedDbStorage
-value createSsrStorage
+value createNoOpStorage
 value createWebStorage
 value getTfheThreadPoolStatus
 value hasDOM

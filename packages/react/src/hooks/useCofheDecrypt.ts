@@ -3,7 +3,7 @@ import { useCofheContext, useInternalQuery, useInternalQueryClient } from '@/pro
 import { removeDecryptsOfACPs } from '@/providers/acpDecryptCache';
 import { isHandleOutOfScope, useCofheEffectiveACP, type CofheACPInput } from './useCofheACPScope';
 import { useCofheChainId } from './useCofheConnection';
-import { CofheError, FheTypes, type DecryptPollCallbackFunction, type UnsealedItem } from '@cofhe/sdk';
+import { isCofheError, FheTypes, type DecryptPollCallbackFunction, type UnsealedItem } from '@cofhe/sdk';
 import type { UseQueryOptions, UseQueryResult } from '@tanstack/react-query';
 import { assert } from 'ts-essentials';
 import type { EncryptedReturnTypeByUtype } from '@cofhe/abi';
@@ -27,42 +27,68 @@ export function constructCofheDecryptQueryKey(params: {
 }
 
 /**
+ * What `useCofheDecrypt` returns: the query result of the decrypt, and the two cases in which no
+ * decrypt is sent and no value will arrive.
+ */
+export type UseCofheDecryptReturnType<TData> = UseQueryResult<TData, Error> & {
+  /**
+   * The handle is 0: the contract never wrote this value, so there is no ciphertext. Nothing is sent
+   * for decryption and `data` stays undefined. The contract library computes with such a handle as
+   * the zero of its type (0, `false`), so a balance can be shown as 0; whether "never written" means
+   * zero for other values is for the app to decide.
+   */
+  isUninitialized: boolean;
+  /**
+   * The decrypt ACP is a SNAPSHOT (handle-scope) share that does not list this handle, so it is never
+   * sent for decryption. Shares of other scopes are not pre-checked: a value they do not cover
+   * shows as a decrypt error.
+   */
+  isOutOfScope: boolean;
+};
+
+/** @deprecated Use `UseCofheDecryptReturnType`. */
+export type UseCofheDecryptResult<TData> = UseCofheDecryptReturnType<TData>;
+
+/** What `useCofheDecrypt` takes: the ciphertext, and where and with which ACP to decrypt it. */
+export type UseCofheDecryptParameters<U extends FheTypes = FheTypes> = {
+  input?: EncryptedReturnTypeByUtype<U>;
+  onPoll?: DecryptPollCallbackFunction;
+  /** Consumer-supplied metadata for debug/activity views. */
+  meta?: CofheDecryptMeta;
+  /** Structural context from the originating read (address/method), for recognition. */
+  context?: { chainId?: number; address?: string; functionName?: string };
+  /**
+   * The chain the ciphertext lives on — the connected chain by default. Gates on and decrypts
+   * with THAT chain's active ACP, e.g. for a value read through a chain-pinned read.
+   */
+  chainId?: number;
+  /**
+   * Decrypt with this ACP (or the hash of a stored one) instead of the enclosing
+   * `<CofheACPScope>` or the active ACP. The active ACP is not changed.
+   */
+  acp?: CofheACPInput;
+};
+
+/** The React Query options of `useCofheDecrypt`, its second argument. */
+export type UseCofheDecryptQueryOptions<U extends FheTypes = FheTypes, TSelectedData = UnsealedItem<U>> = Omit<
+  UseQueryOptions<UnsealedItem<U>, Error, TSelectedData>,
+  'queryKey' | 'queryFn'
+>;
+
+/**
  * Hook to decrypt a ciphertext using the Cofhe client.
  * @param input - Ciphertext and FHE type
  * @param onPoll - Optional callback fired before each retry of the decrypt request
  * @param chainId - Chain the ciphertext lives on (default: the connected chain)
  * @param acp - ACP to decrypt with (default: the enclosing `<CofheACPScope>`, else the active ACP)
  * @param queryOptions - Optional React Query options
- * @returns Decrypted balance as bigint
+ * @returns The decrypt query result (`data` is the decrypted value), with `isUninitialized` and
+ *   `isOutOfScope` for the two cases in which nothing is sent
  */
 export function useCofheDecrypt<U extends FheTypes, TSeletedData = UnsealedItem<U>>(
-  {
-    input,
-    onPoll,
-    meta,
-    context,
-    chainId,
-    acp,
-  }: {
-    input?: EncryptedReturnTypeByUtype<U>;
-    onPoll?: DecryptPollCallbackFunction;
-    /** Consumer-supplied metadata for debug/activity views. */
-    meta?: CofheDecryptMeta;
-    /** Structural context from the originating read (address/method), for recognition. */
-    context?: { chainId?: number; address?: string; functionName?: string };
-    /**
-     * The chain the ciphertext lives on — the connected chain by default. Gates on and decrypts
-     * with THAT chain's active ACP, e.g. for a value read through a chain-pinned read.
-     */
-    chainId?: number;
-    /**
-     * Decrypt with this ACP (or the hash of a stored one) instead of the enclosing
-     * `<CofheACPScope>` or the active ACP. The active ACP is not changed.
-     */
-    acp?: CofheACPInput;
-  },
-  queryOptions?: Omit<UseQueryOptions<UnsealedItem<U>, Error, TSeletedData>, 'queryKey' | 'queryFn'>
-): UseQueryResult<TSeletedData, Error> {
+  { input, onPoll, meta, context, chainId, acp }: UseCofheDecryptParameters<U>,
+  queryOptions?: UseCofheDecryptQueryOptions<U, TSeletedData>
+): UseCofheDecryptReturnType<TSeletedData> {
   const { client } = useCofheContext();
   // The chain this decrypt runs on: the one given, else the connected chain. It picks the ACP
   // below and the threshold network inside the builder, so it is part of the cache key.
@@ -94,7 +120,7 @@ export function useCofheDecrypt<U extends FheTypes, TSeletedData = UnsealedItem<
     enabled: userEnabled,
     meta: optionMeta,
     retry = (failureCount: number, error: Error) => {
-      if (error instanceof CofheError) return false; // don't retry decryption errors
+      if (isCofheError(error)) return false; // don't retry decryption errors
 
       // default retry behavior - 3 retries
       return failureCount < 3;
@@ -102,11 +128,13 @@ export function useCofheDecrypt<U extends FheTypes, TSeletedData = UnsealedItem<
     ...restQueryOptions
   } = queryOptions || {};
   // A SNAPSHOT share that does not list this handle can only fail: never send it.
-  const outOfScope = isHandleOutOfScope(scopedACP, input?.ctHash);
+  const isOutOfScope = isHandleOutOfScope(scopedACP, input?.ctHash);
+  // A 0 handle has no ciphertext behind it: never send it either.
+  const isUninitialized = !!input && BigInt(input.ctHash) === 0n;
   const enabled =
-    !!input && BigInt(input.ctHash) > 0n && !!client && effectiveACP.isValid && !outOfScope && (userEnabled ?? true);
+    !!input && !isUninitialized && !!client && effectiveACP.isValid && !isOutOfScope && (userEnabled ?? true);
 
-  return useInternalQuery({
+  const result = useInternalQuery({
     enabled,
     queryKey: constructCofheDecryptQueryKey({
       ctHash: input?.ctHash.toString(),
@@ -137,4 +165,6 @@ export function useCofheDecrypt<U extends FheTypes, TSeletedData = UnsealedItem<
     ...restQueryOptions,
     retry,
   });
+
+  return { ...result, isUninitialized, isOutOfScope };
 }

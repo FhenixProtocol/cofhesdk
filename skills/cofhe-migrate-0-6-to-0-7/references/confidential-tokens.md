@@ -356,7 +356,7 @@ const [handle, signature] = await client
 await token.confidentialTransfer(to, handle, signature);
 ```
 
-`@cofhe/abi` (`insertEncryptedValues`, `useCofheEncryptAndWriteContract`) already handles this
+`@cofhe/abi` (`insertEncryptedValues`) already handles this
 shape: the `bytes` slot immediately after the run of `external*` parameters is the signature, which
 is exactly how the `*AndCall` overloads are declared. Regenerate typechain/ABI artifacts — a stale
 artifact still describing the `InEuint64` tuple encodes a call the contract cannot decode.

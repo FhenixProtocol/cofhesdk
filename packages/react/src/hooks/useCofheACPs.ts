@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { NOOP_CALLBACK } from '../utils';
 import { ACP_STORE_DEFAULTS, ACPUtils, type ACP } from '@cofhe/sdk/acps';
 import { useCofheConnection } from './useCofheConnection';
+import { displayErrorMessage } from '@/utils/cofheErrors';
 
 const subscribeToACPsConstructor = (client: CofheClient) => (onStoreChange: () => void) => {
   return client.acp.subscribe(() => {
@@ -85,19 +86,19 @@ export function useNowAtExpiry(acp: ACP | undefined): number {
   return stale ? nowSec() : clock.nowSec;
 }
 
+export type UseCofheActiveACPReturnType =
+  | {
+      acp: ACP;
+      isValid: boolean;
+    }
+  | undefined;
+
 /**
  * The connected account's active ACP on `chainId` — the connected chain by default. ACPs are
  * stored per chain, so a read pinned to another chain gates on THAT chain's ACP. Creating one
  * still needs the wallet on that chain (the user signs for it).
  */
-export const useCofheActiveACP = (
-  chainId?: number
-):
-  | {
-      acp: ACP;
-      isValid: boolean;
-    }
-  | undefined => {
+export const useCofheActiveACP = (chainId?: number): UseCofheActiveACPReturnType => {
   const connection = useCofheConnection();
   const { account, connected } = connection;
   const acpChainId = chainId ?? connection.chainId;
@@ -130,12 +131,15 @@ export const useCofheActiveACPHash = (): string | undefined => {
   return useMemo(() => activeACP?.acp.hash, [activeACP?.acp.hash]);
 };
 
+export type UseCofheACPsParameters = { chainId?: number; type?: ACP['type'] };
+export type UseCofheACPsReturnType = ACP[];
+
 /**
  * The connected account ACPs stored on `chainId` (the connected chain by default), optionally
  * narrowed to one `type`, e.g. `useCofheACPs({ type: 'recipient' })` for the shares the user
  * received. Empty while disconnected.
  */
-export const useCofheACPs = ({ chainId, type }: { chainId?: number; type?: ACP['type'] } = {}): ACP[] => {
+export const useCofheACPs = ({ chainId, type }: UseCofheACPsParameters = {}): UseCofheACPsReturnType => {
   const connection = useCofheConnection();
   const { account, connected } = connection;
   const acpChainId = chainId ?? connection.chainId;
@@ -172,7 +176,17 @@ type Callbacks = {
   onError?: (error: Error) => void;
 };
 
-export const useCofheRemoveACP = ({ onSuccess, onError }: Callbacks = {}) => {
+export type UseCofheRemoveACPParameters = Callbacks;
+/** Removes the stored ACP with this hash; failures go to `onError`, the promise does not reject. */
+export type UseCofheRemoveACPReturnType = (hashToRemove: string) => Promise<void>;
+export type UseCofheSelectACPParameters = Callbacks;
+/** Makes the stored ACP with this hash the active one; failures go to `onError`. */
+export type UseCofheSelectACPReturnType = (hashToSet: string) => void;
+
+export const useCofheRemoveACP = ({
+  onSuccess,
+  onError,
+}: UseCofheRemoveACPParameters = {}): UseCofheRemoveACPReturnType => {
   const { account, chainId } = useCofheConnection();
   const { client } = useCofheACPsStore();
 
@@ -186,14 +200,17 @@ export const useCofheRemoveACP = ({ onSuccess, onError }: Callbacks = {}) => {
         client.acp.removeACP(hashToRemove, chainId, account);
         onSuccess?.();
       } catch (error) {
-        onError?.(new Error(error instanceof Error ? error.message : 'Unknown error'));
+        onError?.(new Error(displayErrorMessage(error, 'Unknown error')));
       }
     },
     [client, chainId, account, onSuccess, onError]
   );
 };
 
-export const useCofheSelectACP = ({ onSuccess, onError }: Callbacks = {}) => {
+export const useCofheSelectACP = ({
+  onSuccess,
+  onError,
+}: UseCofheSelectACPParameters = {}): UseCofheSelectACPReturnType => {
   const { account, chainId } = useCofheConnection();
   const { client } = useCofheACPsStore();
 
@@ -206,7 +223,7 @@ export const useCofheSelectACP = ({ onSuccess, onError }: Callbacks = {}) => {
         client.acp.selectActiveACP(hashToSet, chainId, account);
         onSuccess?.();
       } catch (error) {
-        onError?.(new Error(error instanceof Error ? error.message : 'Unknown error'));
+        onError?.(new Error(displayErrorMessage(error, 'Unknown error')));
       }
     },
     [client, chainId, account, onSuccess, onError]

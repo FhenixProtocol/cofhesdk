@@ -10,8 +10,11 @@ const LOCAL_DB_NAME = 'cofhesdk';
 const LOCAL_STORE_NAME = 'keyval';
 
 /**
- * Key storage in the page's own IndexedDB. No iframe, no sharing across origins. Holds the CRS
- * (about 8 MB), which localStorage cannot. Throws from each call when IndexedDB is not available.
+ * Key storage in the page's own IndexedDB. Pass the result as `fheKeyStorage` in `createCofheConfig`
+ * when you do not want the shared hub that `createWebStorage` tries first.
+ *
+ * No iframe, no sharing across origins. Holds the CRS (about 8 MB), which localStorage cannot. Throws
+ * from each call when IndexedDB is not available.
  */
 export const createIndexedDbStorage = (dbName = LOCAL_DB_NAME, storeName = LOCAL_STORE_NAME): IStorage => {
   let db: Promise<IDBDatabase> | undefined;

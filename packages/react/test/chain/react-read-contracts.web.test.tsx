@@ -55,13 +55,10 @@ import {
   useCofheReadContracts,
   useCofheWriteContract,
 } from '@cofhe/react';
-import { type CofheWriteInvalidates } from '@cofhe/react/internal';
-import {
-  constructCofheReadContractQueryForInvalidation,
-  findMatchingInvalidationContext,
-  invalidateQueriesWithContext,
-  useInvalidationContextStore,
-} from '@cofhe/react/internal';
+import { type CofheWriteInvalidates } from '@cofhe/react';
+import { constructCofheReadContractQueryForInvalidation } from '@/hooks/useCofheReadContract';
+import { findMatchingInvalidationContext, invalidateQueriesWithContext } from '@/utils/invalidationContext';
+import { useInvalidationContextStore } from '@/stores/invalidationContextStore';
 import { useCofheReadContractAndDecrypt } from '@cofhe/react/internal';
 import { freshAccount, deploySimpleTest } from './fixtures';
 

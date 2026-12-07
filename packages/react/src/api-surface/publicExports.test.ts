@@ -5,7 +5,9 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Records every name this package exports, per entry point, in `exports.snap.txt`.
+ * Records every name this package exports, per entry point, in `exports.snap.txt`. A name whose
+ * declaration carries `@deprecated` is marked so. Deprecated members of an export (a method, an enum
+ * member) are not listed.
  *
  * An export is a promise to outside users, so adding or removing one should be a decision someone
  * sees in review. When this test fails, check that the change to the public surface is intended,
@@ -56,7 +58,11 @@ function listExports(): string {
       }
       // A class or an enum is both a type and a value: it is listed as a value.
       const isValue = (target.flags & ts.SymbolFlags.Value) !== 0;
-      return `${isValue ? 'value' : 'type '} ${exported.getName()}`;
+      // Deprecating a name is a change to the promise too, so the tag is part of the record.
+      const isDeprecated = [exported, target].some((symbol) =>
+        symbol.getJsDocTags(checker).some((tag) => tag.name === 'deprecated')
+      );
+      return `${isValue ? 'value' : 'type '} ${exported.getName()}${isDeprecated ? '  @deprecated' : ''}`;
     });
     lines.sort((a, b) => a.slice(6).localeCompare(b.slice(6), 'en') || a.localeCompare(b, 'en'));
 
@@ -77,5 +83,33 @@ describe('public exports', () => {
 
   it('match the recorded list', async () => {
     await expect(listExports()).toMatchFileSnapshot('./exports.snap.txt');
+  }, 120_000);
+
+  // One name, one import path: a name the main entry or the UI entry exports is not repeated in
+  // `internal`, where a reader could not tell that it is supported.
+  it('exports no name from internal that another entry exports', () => {
+    const sections = listExports()
+      .split('\n\n')
+      .map(
+        (section) =>
+          new Set(
+            section
+              .split('\n')
+              .slice(1)
+              .map((line) => line.slice(6).split(' ')[0])
+          )
+      );
+    const [main, internal, ui] = sections;
+    expect([...internal].filter((name) => main.has(name) || ui.has(name))).toEqual([]);
+  }, 120_000);
+
+  // A hook whose types cannot be named leaves the app that wraps it to rebuild them by hand.
+  it('exports the return type of every hook in the main entry', () => {
+    const main = listExports().split('\n\n')[0].split('\n').slice(1);
+    const names = new Set(main.map((line) => line.slice(6).split(' ')[0]));
+    const hooks = [...names].filter((name) => /^use[A-Z]/.test(name));
+    expect(hooks.length).toBeGreaterThan(0);
+    const missing = hooks.map((hook) => `U${hook.slice(1)}ReturnType`).filter((type) => !names.has(type));
+    expect(missing).toEqual([]);
   }, 120_000);
 });

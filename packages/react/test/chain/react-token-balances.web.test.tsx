@@ -36,12 +36,10 @@ import {
 } from 'viem';
 import { hardhat as hardhatCofheChain } from '@cofhe/sdk/chains';
 import { CofheProvider, createCofheConfig, useCofheReadContract, useCofheWriteContract } from '@cofhe/react';
-import { type CofheWriteInvalidates } from '@cofhe/react/internal';
-import {
-  constructCofheReadContractQueryForInvalidation,
-  findMatchingInvalidationContext,
-  useInvalidationContextStore,
-} from '@cofhe/react/internal';
+import { type CofheWriteInvalidates } from '@cofhe/react';
+import { constructCofheReadContractQueryForInvalidation } from '@/hooks/useCofheReadContract';
+import { findMatchingInvalidationContext } from '@/utils/invalidationContext';
+import { useInvalidationContextStore } from '@/stores/invalidationContextStore';
 import { useCofheTokenPublicBalance, useTokenAllowance, type ConfidentialToken } from '@cofhe/react/internal';
 import { freshAccount } from './fixtures';
 

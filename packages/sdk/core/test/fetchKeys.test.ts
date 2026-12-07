@@ -152,9 +152,17 @@ describe('fetchKeysFromUrl', () => {
   });
 
   it('should not reuse a cached CRS from a different security zone', async () => {
-    // CoFHE serves a distinct CRS per security zone, so a zone 0 CRS must not satisfy zone 1
+    // The CRS is cached per security zone, so a zone 0 CRS must not satisfy zone 1. The network
+    // serves zone 0 only, so the reply for zone 1 is faked here: this is a test of the cache key.
     const zone0Crs = '0x2345678901';
+    const zone1Crs = '0x3456789012';
+    const zone1PublicKey = '0x' + '45'.repeat(8000); // fetchKeys rejects a key shorter than 15000 characters
     keysStorage.setCrs(sepolia.id, 0, zone0Crs);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const body = String(url).endsWith('/GetCrs') ? { crs: zone1Crs } : { publicKey: zone1PublicKey };
+      return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+    });
 
     const [, [crs, crsFetchedFromCoFHE]] = await fetchKeys(
       config,
@@ -166,7 +174,12 @@ describe('fetchKeysFromUrl', () => {
     );
 
     expect(crsFetchedFromCoFHE).toBe(true);
-    expect(crs).not.toEqual(zone0Crs);
+    expect(crs).toEqual(zone1Crs);
+
+    // The CRS was requested for zone 1, and cached under zone 1
+    const crsCall = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/GetCrs'));
+    expect(JSON.parse(String(crsCall?.[1]?.body))).toEqual({ securityZone: 1 });
+    expect(keysStorage.getCrs(sepolia.id, 1)).toEqual(zone1Crs);
 
     // The zone 0 entry is untouched
     expect(keysStorage.getCrs(sepolia.id, 0)).toEqual(zone0Crs);
