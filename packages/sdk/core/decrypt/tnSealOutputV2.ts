@@ -5,8 +5,8 @@ import { CofheError, CofheErrorCode } from '../error.js';
 import { type DecryptPollCallbackFunction } from '../types.js';
 import { sleep } from '../utils.js';
 import {
-  classifySubmitResponse,
   normalizeAccessDeniedRetryTimeoutMs,
+  readSubmitError,
   submitErrorRetryDelayMs,
   type SubmitRetryReason,
   submitRetryDelayMs,
@@ -198,86 +198,84 @@ async function submitSealOutputRequest(
       });
     }
 
-    const responseClassification = await classifySubmitResponse({
-      response,
-      fallbackErrorCode: CofheErrorCode.SealOutputFailed,
-    });
+    // 204: the result is not ready yet. The answer has no body.
+    if (response.status === 204) {
+      const elapsedMs = Date.now() - overallStartTime;
 
-    if (responseClassification.kind === 'http-error') {
-      const { retryReason } = responseClassification;
-      const retryDelayMs = retryDelayMsFor(retryReason);
-      if (retryReason !== undefined && retryDelayMs !== undefined) {
-        await sleepBeforeRetry(retryReason, retryDelayMs);
+      throwIfSubmitRetryTimedOut({
+        operationLabel: 'sealOutput',
+        errorCode: CofheErrorCode.SealOutputFailed,
+        status: 204,
+        elapsedMs,
+        overallTimeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
+        thresholdNetworkUrl,
+        body,
+        attemptIndex,
+      });
+
+      const delayMs = submitRetryDelayMs(firstNotReadyWait, SEAL_OUTPUT_TIMEOUT_MS - elapsedMs);
+      onPoll?.({
+        operation: 'sealoutput',
+        requestId: '',
+        attemptIndex,
+        elapsedMs,
+        intervalMs: delayMs,
+        timeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
+      });
+
+      await sleep(delayMs);
+      firstNotReadyWait = false;
+      transientRetries = 0;
+      attemptIndex += 1;
+      continue;
+    }
+
+    if (!response.ok) {
+      const error = await readSubmitError(response, CofheErrorCode.SealOutputFailed);
+      const retryDelayMs = retryDelayMsFor(error.retryReason);
+      if (error.retryReason !== undefined && retryDelayMs !== undefined) {
+        await sleepBeforeRetry(error.retryReason, retryDelayMs);
         continue;
       }
 
       throw new CofheError({
-        code: responseClassification.cofheErrorCode,
-        apiErrorCode: responseClassification.apiErrorCode,
-        httpStatus: responseClassification.status,
-        message: `sealOutput request failed: ${responseClassification.errorMessage}`,
-        hint: responseClassification.hint ?? 'Check the threshold network URL and request parameters.',
+        code: error.cofheErrorCode,
+        apiErrorCode: error.apiErrorCode,
+        httpStatus: error.status,
+        message: `sealOutput request failed: ${error.errorMessage}`,
+        hint: error.hint ?? 'Check the threshold network URL and request parameters.',
         context: {
           thresholdNetworkUrl,
-          status: responseClassification.status,
+          status: error.status,
           body,
           attemptIndex,
         },
       });
     }
 
-    if (responseClassification.kind === 'parse-json') {
-      let submitResponse: SealOutputSubmitResponse;
-      try {
-        submitResponse = (await response.json()) as SealOutputSubmitResponse;
-      } catch (e) {
-        throw new CofheError({
-          code: CofheErrorCode.SealOutputFailed,
-          message: `Failed to parse sealOutput submit response`,
-          cause: e instanceof Error ? e : undefined,
-          context: {
-            thresholdNetworkUrl,
-            body,
-            attemptIndex,
-          },
-        });
-      }
-
-      // The network answers a sealoutput in this one response: a 200 carries the result.
-      return parseCompletedSealOutputResponse({
-        value: submitResponse,
-        thresholdNetworkUrl,
-        requestId: submitResponse.request_id,
+    // 200: the result.
+    let submitResponse: SealOutputSubmitResponse;
+    try {
+      submitResponse = (await response.json()) as SealOutputSubmitResponse;
+    } catch (e) {
+      throw new CofheError({
+        code: CofheErrorCode.SealOutputFailed,
+        message: `Failed to parse sealOutput submit response`,
+        cause: e instanceof Error ? e : undefined,
+        context: {
+          thresholdNetworkUrl,
+          body,
+          attemptIndex,
+        },
       });
     }
 
-    const elapsedMs = Date.now() - overallStartTime;
-
-    throwIfSubmitRetryTimedOut({
-      operationLabel: 'sealOutput',
-      errorCode: CofheErrorCode.SealOutputFailed,
-      status: responseClassification.status,
-      elapsedMs,
-      overallTimeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
+    // The network answers a sealoutput in this one response: a 200 carries the result.
+    return parseCompletedSealOutputResponse({
+      value: submitResponse,
       thresholdNetworkUrl,
-      body,
-      attemptIndex,
+      requestId: submitResponse.request_id,
     });
-
-    const delayMs = submitRetryDelayMs(firstNotReadyWait, SEAL_OUTPUT_TIMEOUT_MS - elapsedMs);
-    onPoll?.({
-      operation: 'sealoutput',
-      requestId: '',
-      attemptIndex,
-      elapsedMs,
-      intervalMs: delayMs,
-      timeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
-    });
-
-    await sleep(delayMs);
-    firstNotReadyWait = false;
-    transientRetries = 0;
-    attemptIndex += 1;
   }
 }
 

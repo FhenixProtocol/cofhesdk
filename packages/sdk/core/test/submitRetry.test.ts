@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { classifySubmitResponse, submitRetryDelayMs, throwIfSubmitRetryTimedOut } from '../decrypt/submitRetry.js';
+import { readSubmitError, submitRetryDelayMs, throwIfSubmitRetryTimedOut } from '../decrypt/submitRetry.js';
 import { CofheError, CofheErrorCode } from '../error.js';
 
 const makeResponse = (opts: {
@@ -16,55 +16,12 @@ const makeResponse = (opts: {
   } as unknown as Response;
 };
 
-describe('classifySubmitResponse', () => {
-  it('classifies 204 as retryable without reading the body', async () => {
-    const json = vi.fn(async () => {
-      throw new Error('json() should not be called for 204');
-    });
-    const response = makeResponse({ ok: true, status: 204, json });
+describe('readSubmitError', () => {
+  const read = (status: number, body: unknown, fallback = CofheErrorCode.DecryptFailed) =>
+    readSubmitError(makeResponse({ ok: false, status, json: async () => body }), fallback);
 
-    const result = await classifySubmitResponse({ response, fallbackErrorCode: CofheErrorCode.DecryptFailed });
-
-    expect(result).toEqual({ kind: 'not-ready', status: 204 });
-    expect(json).not.toHaveBeenCalled();
-  });
-
-  it('classifies 200 as parse-json', async () => {
-    const response = makeResponse({ ok: true, status: 200, json: async () => ({}) });
-
-    const result = await classifySubmitResponse({ response, fallbackErrorCode: CofheErrorCode.DecryptFailed });
-
-    expect(result).toEqual({ kind: 'parse-json' });
-  });
-
-  it('classifies 404 ct_not_found as fatal CtNotFound, not retryable', async () => {
-    const response = makeResponse({
-      ok: false,
-      status: 404,
-      json: async () => ({ error: 'ct_not_found' }),
-    });
-
-    const result = await classifySubmitResponse({ response, fallbackErrorCode: CofheErrorCode.DecryptFailed });
-
-    expect(result).toMatchObject({
-      kind: 'http-error',
-      status: 404,
-      cofheErrorCode: CofheErrorCode.CtNotFound,
-      apiErrorCode: 'ct_not_found',
-    });
-  });
-
-  it('classifies other non-ok statuses as fatal with the mapped error code', async () => {
-    const response = makeResponse({
-      ok: false,
-      status: 500,
-      json: async () => ({ error: 'internal_error', error_message: 'decrypt task panicked' }),
-    });
-
-    const result = await classifySubmitResponse({ response, fallbackErrorCode: CofheErrorCode.SealOutputFailed });
-
-    expect(result).toEqual({
-      kind: 'http-error',
+  it('maps the error code of the API to its CofheErrorCode', async () => {
+    expect(await read(500, { error: 'internal_error', error_message: 'decrypt task panicked' })).toEqual({
       status: 500,
       retryReason: undefined,
       cofheErrorCode: CofheErrorCode.InternalError,
@@ -73,23 +30,36 @@ describe('classifySubmitResponse', () => {
     });
   });
 
-  it('names the reason an error may be sent again', async () => {
-    const classify = (status: number, error?: string) =>
-      classifySubmitResponse({
-        response: makeResponse({ ok: false, status, json: async () => ({ error }) }),
-        fallbackErrorCode: CofheErrorCode.DecryptFailed,
-      });
+  it('uses the fallback code when the body has no error code', async () => {
+    expect(await read(400, {}, CofheErrorCode.SealOutputFailed)).toMatchObject({
+      status: 400,
+      cofheErrorCode: CofheErrorCode.SealOutputFailed,
+      apiErrorCode: undefined,
+    });
+  });
 
-    expect(await classify(502)).toMatchObject({ kind: 'http-error', retryReason: 'server-error' });
-    expect(await classify(503)).toMatchObject({ retryReason: 'server-error' });
-    expect(await classify(504)).toMatchObject({ retryReason: 'server-error' });
-    expect(((await classify(500)) as any).retryReason).toBeUndefined();
-    expect(await classify(401, 'acp_denied')).toMatchObject({ retryReason: 'access-denied' });
-    expect(await classify(403, 'not_publicly_allowed')).toMatchObject({ retryReason: 'access-denied' });
+  it('gives ct_not_found a hint and no retry reason', async () => {
+    expect(await read(404, { error: 'ct_not_found' })).toMatchObject({
+      cofheErrorCode: CofheErrorCode.CtNotFound,
+      apiErrorCode: 'ct_not_found',
+      retryReason: undefined,
+      hint: expect.stringContaining('no ciphertext for this handle'),
+    });
+  });
+
+  it('names the reason an error may be sent again', async () => {
+    const reason = async (status: number, error?: string) => (await read(status, { error })).retryReason;
+
+    expect(await reason(502)).toBe('server-error');
+    expect(await reason(503)).toBe('server-error');
+    expect(await reason(504)).toBe('server-error');
+    expect(await reason(500)).toBeUndefined();
+    expect(await reason(401, 'acp_denied')).toBe('access-denied');
+    expect(await reason(403, 'not_publicly_allowed')).toBe('access-denied');
     // An error code in the body does not change it.
-    expect(await classify(502, 'ct_source_error')).toMatchObject({ retryReason: 'server-error' });
-    expect(await classify(504, 'ct_source_timeout')).toMatchObject({ retryReason: 'server-error' });
-    expect(((await classify(500, 'internal_error')) as any).retryReason).toBeUndefined();
+    expect(await reason(502, 'ct_source_error')).toBe('server-error');
+    expect(await reason(504, 'ct_source_timeout')).toBe('server-error');
+    expect(await reason(500, 'internal_error')).toBeUndefined();
   });
 });
 

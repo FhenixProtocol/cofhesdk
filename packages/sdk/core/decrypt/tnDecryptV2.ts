@@ -6,8 +6,8 @@ import { type DecryptPollCallbackFunction } from '../types';
 import { normalizeTnSignature, parseDecryptedBytesToBigInt } from './tnDecryptUtils';
 import { sleep } from '../utils.js';
 import {
-  classifySubmitResponse,
   normalizeAccessDeniedRetryTimeoutMs,
+  readSubmitError,
   submitErrorRetryDelayMs,
   type SubmitRetryReason,
   submitRetryDelayMs,
@@ -200,89 +200,87 @@ async function submitDecryptRequestV2(
       });
     }
 
-    const responseClassification = await classifySubmitResponse({
-      response,
-      fallbackErrorCode: CofheErrorCode.DecryptFailed,
-    });
+    // 204: the result is not ready yet. The answer has no body.
+    if (response.status === 204) {
+      const elapsedMs = Date.now() - overallStartTime;
 
-    if (responseClassification.kind === 'http-error') {
-      const { retryReason } = responseClassification;
-      const retryDelayMs = retryDelayMsFor(retryReason);
-      if (retryReason !== undefined && retryDelayMs !== undefined) {
-        await sleepBeforeRetry(retryReason, retryDelayMs);
+      throwIfSubmitRetryTimedOut({
+        operationLabel: 'decrypt',
+        errorCode: CofheErrorCode.DecryptFailed,
+        status: 204,
+        elapsedMs,
+        overallTimeoutMs: DECRYPT_TIMEOUT_MS,
+        thresholdNetworkUrl,
+        body,
+        attemptIndex,
+      });
+
+      const delayMs = submitRetryDelayMs(firstNotReadyWait, DECRYPT_TIMEOUT_MS - elapsedMs);
+      onPoll?.({
+        operation: 'decrypt',
+        requestId: '',
+        attemptIndex,
+        elapsedMs,
+        intervalMs: delayMs,
+        timeoutMs: DECRYPT_TIMEOUT_MS,
+      });
+
+      await sleep(delayMs);
+      firstNotReadyWait = false;
+      transientRetries = 0;
+      attemptIndex += 1;
+      continue;
+    }
+
+    if (!response.ok) {
+      const error = await readSubmitError(response, CofheErrorCode.DecryptFailed);
+      const retryDelayMs = retryDelayMsFor(error.retryReason);
+      if (error.retryReason !== undefined && retryDelayMs !== undefined) {
+        await sleepBeforeRetry(error.retryReason, retryDelayMs);
         continue;
       }
 
       throw new CofheError({
-        code: responseClassification.cofheErrorCode,
-        apiErrorCode: responseClassification.apiErrorCode,
-        httpStatus: responseClassification.status,
-        message: `decrypt request failed: ${responseClassification.errorMessage}`,
-        hint: responseClassification.hint ?? 'Check the threshold network URL and request parameters.',
+        code: error.cofheErrorCode,
+        apiErrorCode: error.apiErrorCode,
+        httpStatus: error.status,
+        message: `decrypt request failed: ${error.errorMessage}`,
+        hint: error.hint ?? 'Check the threshold network URL and request parameters.',
         context: {
           thresholdNetworkUrl,
-          status: responseClassification.status,
+          status: error.status,
           body,
           attemptIndex,
         },
       });
     }
 
-    if (responseClassification.kind === 'parse-json') {
-      let submitResponse: DecryptSubmitResponseV2;
-      let rawJson: unknown;
-      try {
-        rawJson = (await response.json()) as unknown;
-      } catch (e) {
-        throw new CofheError({
-          code: CofheErrorCode.DecryptFailed,
-          message: `Failed to parse decrypt submit response`,
-          cause: e instanceof Error ? e : undefined,
-          context: {
-            thresholdNetworkUrl,
-            body,
-            attemptIndex,
-          },
-        });
-      }
-
-      submitResponse = assertDecryptSubmitResponseV2(rawJson);
-
-      // The network answers a decrypt in this one response: a 200 carries the result.
-      return parseCompletedDecryptResponseV2({
-        value: submitResponse,
-        thresholdNetworkUrl,
-        requestId: submitResponse.request_id,
+    // 200: the result.
+    let submitResponse: DecryptSubmitResponseV2;
+    let rawJson: unknown;
+    try {
+      rawJson = (await response.json()) as unknown;
+    } catch (e) {
+      throw new CofheError({
+        code: CofheErrorCode.DecryptFailed,
+        message: `Failed to parse decrypt submit response`,
+        cause: e instanceof Error ? e : undefined,
+        context: {
+          thresholdNetworkUrl,
+          body,
+          attemptIndex,
+        },
       });
     }
 
-    const elapsedMs = Date.now() - overallStartTime;
+    submitResponse = assertDecryptSubmitResponseV2(rawJson);
 
-    throwIfSubmitRetryTimedOut({
-      operationLabel: 'decrypt',
-      errorCode: CofheErrorCode.DecryptFailed,
-      status: responseClassification.status,
-      elapsedMs,
-      overallTimeoutMs: DECRYPT_TIMEOUT_MS,
+    // The network answers a decrypt in this one response: a 200 carries the result.
+    return parseCompletedDecryptResponseV2({
+      value: submitResponse,
       thresholdNetworkUrl,
-      body,
-      attemptIndex,
+      requestId: submitResponse.request_id,
     });
-
-    const delayMs = submitRetryDelayMs(firstNotReadyWait, DECRYPT_TIMEOUT_MS - elapsedMs);
-    onPoll?.({
-      operation: 'decrypt',
-      requestId: '',
-      attemptIndex,
-      elapsedMs,
-      intervalMs: delayMs,
-      timeoutMs: DECRYPT_TIMEOUT_MS,
-    });
-
-    await sleep(delayMs);
-    firstNotReadyWait = false;
-    transientRetries = 0;
-    attemptIndex += 1;
   }
 }
 

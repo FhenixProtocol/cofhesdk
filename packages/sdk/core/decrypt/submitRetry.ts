@@ -41,27 +41,24 @@ export type SubmitRetryableStatus = 204;
  * - `server-error`: the answer is a 5xx other than 500, with or without an error code in the body.
  *   500 is a fault that sending the request again does not fix. The verify request has the same
  *   rule.
- * - `no-response`: no answer arrived at all, so there is no status. Not a result of classifying a
- *   response; the caller passes it when the request itself failed.
+ * - `no-response`: no answer arrived at all, so there is no status and no error answer to read.
+ *   The caller passes it when the request itself failed.
  *
  * The last two are different things with one retry limit: `TRANSIENT_MAX_RETRIES` in a row,
  * counted together.
  */
 export type SubmitRetryReason = 'access-denied' | 'server-error' | 'no-response';
 
-export type SubmitResponseClassification =
-  | { kind: 'not-ready'; status: 204 }
-  | { kind: 'parse-json' }
-  | {
-      kind: 'http-error';
-      status: number;
-      /** Set when sending the same request again may succeed. Without it the error is final. */
-      retryReason?: SubmitRetryReason;
-      cofheErrorCode: CofheErrorCode;
-      apiErrorCode?: string;
-      errorMessage: string;
-      hint?: string;
-    };
+/** An error answer to a submit, read into the parts the SDK reports. */
+export type SubmitError = {
+  status: number;
+  /** Set when sending the same request again may succeed. Without it the error is final. */
+  retryReason?: SubmitRetryReason;
+  cofheErrorCode: CofheErrorCode;
+  apiErrorCode?: string;
+  errorMessage: string;
+  hint?: string;
+};
 
 export function normalizeAccessDeniedRetryTimeoutMs(params: {
   timeoutMs: number | undefined;
@@ -122,38 +119,22 @@ export function submitErrorRetryDelayMs(params: {
 }
 
 /**
- * Classifies a submit (POST) response by what it is: a bodyless 204 (result not ready), a 200 to be
- * JSON-parsed, or an error carrying the CofheErrorCode mapped from the body's error code. An error
- * is final unless it has a `retryReason`. A 404 is final like most error statuses.
+ * Reads an error answer to a submit: the status, the API's error code from the body, the
+ * CofheErrorCode it maps to (`fallbackErrorCode` when the body has no known code), and the reason
+ * it may be sent again, if there is one.
  */
-export async function classifySubmitResponse(params: {
-  response: Response;
-  fallbackErrorCode: CofheErrorCode;
-}): Promise<SubmitResponseClassification> {
-  const { response, fallbackErrorCode } = params;
-
-  // 204 is documented bodyless — never touch response.json() for it.
-  if (response.status === 204) {
-    return { kind: 'not-ready', status: 204 };
-  }
-
-  if (response.ok) {
-    return { kind: 'parse-json' };
-  }
-
+export async function readSubmitError(response: Response, fallbackErrorCode: CofheErrorCode): Promise<SubmitError> {
   const { apiErrorCode, errorMessage } = await parseApiErrorResponseBody(response);
-
   const cofheErrorCode = mapApiErrorCodeToCofheErrorCode(apiErrorCode, fallbackErrorCode);
 
   return {
-    kind: 'http-error',
     status: response.status,
     retryReason: submitRetryReason(response.status, apiErrorCode),
     cofheErrorCode,
     apiErrorCode,
     errorMessage,
-    // `ct_not_found` (sent with a 404) means the network has no ciphertext for a handle the caller
-    // may read. That is a fault on the network side, not a handle that needs more time.
+    // `ct_not_found` means the network has no ciphertext for a handle the caller may read. That is
+    // a fault on the network side, not a handle that needs more time.
     hint:
       cofheErrorCode === CofheErrorCode.CtNotFound
         ? 'The network has no ciphertext for this handle. Waiting does not help; check the chain and environment the handle belongs to.'
