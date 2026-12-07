@@ -50,15 +50,15 @@ describe('readSubmitError', () => {
   it('names the reason an error may be sent again', async () => {
     const reason = async (status: number, error?: string) => (await read(status, { error })).retryReason;
 
-    expect(await reason(502)).toBe('server-error');
-    expect(await reason(503)).toBe('server-error');
-    expect(await reason(504)).toBe('server-error');
+    expect(await reason(502)).toBe('server-temporary-error');
+    expect(await reason(503)).toBe('server-temporary-error');
+    expect(await reason(504)).toBe('server-temporary-error');
     expect(await reason(500)).toBeUndefined();
     expect(await reason(401, 'acp_denied')).toBe('access-denied');
     expect(await reason(403, 'not_publicly_allowed')).toBe('access-denied');
     // An error code in the body does not change it.
-    expect(await reason(502, 'ct_source_error')).toBe('server-error');
-    expect(await reason(504, 'ct_source_timeout')).toBe('server-error');
+    expect(await reason(502, 'ct_source_error')).toBe('server-temporary-error');
+    expect(await reason(504, 'ct_source_timeout')).toBe('server-temporary-error');
     expect(await reason(500, 'internal_error')).toBeUndefined();
   });
 });
