@@ -76,21 +76,29 @@ type GuardedStorage = IStorage & { status: () => KeysStorageStatus };
  */
 function guardStorage(storage: IStorage): GuardedStorage {
   let degraded = false;
-  const run = async <T>(operation: keyof IStorage, call: () => Promise<T>, fallback: T): Promise<T> => {
-    if (degraded) return fallback;
-    try {
-      return await call();
-    } catch (error) {
-      // Calls already in flight fail too; only the first one warns.
-      if (!degraded) {
-        degraded = true;
-        console.warn(
-          `[cofhe] FHE key storage failed on ${operation}; keeping the keys in memory for this session.`,
-          error
-        );
+  // Calls run one at a time, in the order they were made. `persist` does not await its `setItem`, and
+  // a storage can finish calls out of order (the node storage awaits a mkdir before writing), so an
+  // older snapshot could otherwise land after a newer one or after `removeItem`.
+  let last: Promise<unknown> = Promise.resolve();
+  const run = <T>(operation: keyof IStorage, call: () => Promise<T>, fallback: T): Promise<T> => {
+    const next = last.then(async () => {
+      if (degraded) return fallback;
+      try {
+        return await call();
+      } catch (error) {
+        // Calls already in flight fail too; only the first one warns.
+        if (!degraded) {
+          degraded = true;
+          console.warn(
+            `[cofhe] FHE key storage failed on ${operation}; keeping the keys in memory for this session.`,
+            error
+          );
+        }
+        return fallback;
       }
-      return fallback;
-    }
+    });
+    last = next;
+    return next;
   };
   return {
     getItem: (name) => run('getItem', () => storage.getItem(name), null),
@@ -151,10 +159,11 @@ export function createKeysStore(storage: IStorage | null): KeysStorage {
   };
 
   const clearKeysStorage = async () => {
+    // Reset the in-memory keys too, otherwise the next set* call persists them again.
+    keysStore.setState({ fhe: {}, crs: {} });
     if (guarded) {
       await guarded.removeItem(KEYSTORE_NAME);
     }
-    // If no storage, this is a no-op
   };
 
   const storageStatus = () => guarded?.status() ?? 'memory';
