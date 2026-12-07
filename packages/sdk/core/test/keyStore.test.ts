@@ -162,9 +162,34 @@ describe('KeyStore', () => {
       expect(persistedKeys.getCrs(testChainId, 0)).toBeUndefined();
 
       persistedKeys.setFheKey(testChainId + 1, 0, '0xnewkey');
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
       const written = JSON.parse(persisted.get(storeName)!);
       expect(written.state).toEqual({ fhe: { [testChainId + 1]: { 0: '0xnewkey' } }, crs: {} });
+    });
+
+    it('should not let the write of the cleared state land after a later set', async () => {
+      // The first write is slow and the next one is fast, like the node storage, which awaits a
+      // mkdir before it writes the file.
+      const persisted = new Map<string, string>();
+      const delays = [20];
+      const slowFirstWrite = {
+        getItem: async (name: string) => persisted.get(name) ?? null,
+        setItem: async (name: string, value: string) => {
+          await new Promise((resolve) => setTimeout(resolve, delays.shift() ?? 0));
+          persisted.set(name, value);
+        },
+        removeItem: async (name: string) => void persisted.delete(name),
+      };
+      const storeName = `cofhesdk-keys-v${TFHE_RS_KEY_VERSION}`;
+      const keys = createKeysStore(slowFirstWrite);
+
+      await keys.clearKeysStorage();
+      keys.setFheKey(testChainId, 0, '0xnewkey');
+      await new Promise((resolve) => setTimeout(resolve, 40));
+
+      const written = JSON.parse(persisted.get(storeName)!);
+      expect(written.state.fhe).toEqual({ [testChainId]: { 0: '0xnewkey' } });
     });
 
     it('should clear the keys of a non-persisted store', async () => {
