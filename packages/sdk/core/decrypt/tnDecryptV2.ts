@@ -6,10 +6,10 @@ import { type DecryptPollCallbackFunction } from '../types';
 import { normalizeTnSignature, parseDecryptedBytesToBigInt } from './tnDecryptUtils';
 import { sleep } from '../utils.js';
 import {
-  ACCESS_DENIED_RETRY_INTERVAL_MS,
   classifySubmitResponse,
   normalizeAccessDeniedRetryTimeoutMs,
-  shouldRetryAccessDenied,
+  submitErrorRetryDelayMs,
+  type SubmitRetryReason,
   submitRetryDelayMs,
   throwIfSubmitRetryTimedOut,
 } from './submitRetry.js';
@@ -133,8 +133,36 @@ async function submitDecryptRequestV2(
   }
 
   let attemptIndex = 0;
-  // Only a 204 ends the shorter first wait; an access-denied retry has its own fixed interval.
+  // Only a 204 ends the shorter first wait; a retry after an error has its own wait.
   let firstNotReadyWait = true;
+  // Retries in a row after a 5xx other than 500 or after no answer at all, counted together. Any
+  // other answer starts the count again.
+  let transientRetries = 0;
+
+  /** The wait before the request is sent again for `reason`, or `undefined` when the error is final. */
+  const retryDelayMsFor = (reason: SubmitRetryReason | undefined): number | undefined =>
+    submitErrorRetryDelayMs({
+      reason,
+      elapsedMs: Date.now() - overallStartTime,
+      overallTimeoutMs: DECRYPT_TIMEOUT_MS,
+      accessDeniedRetryTimeoutMs,
+      transientRetries,
+    });
+
+  /** Reports the wait to `onPoll`, sleeps for it, and counts the attempt. */
+  const sleepBeforeRetry = async (reason: SubmitRetryReason, delayMs: number): Promise<void> => {
+    onPoll?.({
+      operation: 'decrypt',
+      requestId: '',
+      attemptIndex,
+      elapsedMs: Date.now() - overallStartTime,
+      intervalMs: delayMs,
+      timeoutMs: DECRYPT_TIMEOUT_MS,
+    });
+    await sleep(delayMs);
+    transientRetries = reason === 'access-denied' ? 0 : transientRetries + 1;
+    attemptIndex += 1;
+  };
 
   for (;;) {
     let response: Response;
@@ -150,6 +178,15 @@ async function submitDecryptRequestV2(
         }
       );
     } catch (e) {
+      // No answer arrived. `fetch` fails the same way for a dropped connection, a malformed URL and a
+      // CORS block, so all three are retried. Only the first can recover; the other two end in the
+      // same error a few seconds later.
+      const retryDelayMs = retryDelayMsFor('no-response');
+      if (retryDelayMs !== undefined) {
+        await sleepBeforeRetry('no-response', retryDelayMs);
+        continue;
+      }
+
       throw new CofheError({
         code: CofheErrorCode.DecryptFailed,
         message: `decrypt request failed`,
@@ -168,25 +205,11 @@ async function submitDecryptRequestV2(
       fallbackErrorCode: CofheErrorCode.DecryptFailed,
     });
 
-    if (responseClassification.kind === 'fatal-http') {
-      const elapsedMs = Date.now() - overallStartTime;
-      if (
-        shouldRetryAccessDenied({
-          apiErrorCode: responseClassification.apiErrorCode,
-          elapsedMs,
-          accessDeniedRetryTimeoutMs,
-        })
-      ) {
-        onPoll?.({
-          operation: 'decrypt',
-          requestId: '',
-          attemptIndex,
-          elapsedMs,
-          intervalMs: ACCESS_DENIED_RETRY_INTERVAL_MS,
-          timeoutMs: DECRYPT_TIMEOUT_MS,
-        });
-        await sleep(ACCESS_DENIED_RETRY_INTERVAL_MS);
-        attemptIndex += 1;
+    if (responseClassification.kind === 'http-error') {
+      const { retryReason } = responseClassification;
+      const retryDelayMs = retryDelayMsFor(retryReason);
+      if (retryReason !== undefined && retryDelayMs !== undefined) {
+        await sleepBeforeRetry(retryReason, retryDelayMs);
         continue;
       }
 
@@ -258,6 +281,7 @@ async function submitDecryptRequestV2(
 
     await sleep(delayMs);
     firstNotReadyWait = false;
+    transientRetries = 0;
     attemptIndex += 1;
   }
 }

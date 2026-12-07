@@ -25,7 +25,7 @@ describe('classifySubmitResponse', () => {
 
     const result = await classifySubmitResponse({ response, fallbackErrorCode: CofheErrorCode.DecryptFailed });
 
-    expect(result).toEqual({ kind: 'retryable', status: 204 });
+    expect(result).toEqual({ kind: 'not-ready', status: 204 });
     expect(json).not.toHaveBeenCalled();
   });
 
@@ -47,7 +47,7 @@ describe('classifySubmitResponse', () => {
     const result = await classifySubmitResponse({ response, fallbackErrorCode: CofheErrorCode.DecryptFailed });
 
     expect(result).toMatchObject({
-      kind: 'fatal-http',
+      kind: 'http-error',
       status: 404,
       cofheErrorCode: CofheErrorCode.CtNotFound,
       apiErrorCode: 'ct_not_found',
@@ -64,12 +64,32 @@ describe('classifySubmitResponse', () => {
     const result = await classifySubmitResponse({ response, fallbackErrorCode: CofheErrorCode.SealOutputFailed });
 
     expect(result).toEqual({
-      kind: 'fatal-http',
+      kind: 'http-error',
       status: 500,
+      retryReason: undefined,
       cofheErrorCode: CofheErrorCode.InternalError,
       apiErrorCode: 'internal_error',
       errorMessage: 'decrypt task panicked',
     });
+  });
+
+  it('names the reason an error may be sent again', async () => {
+    const classify = (status: number, error?: string) =>
+      classifySubmitResponse({
+        response: makeResponse({ ok: false, status, json: async () => ({ error }) }),
+        fallbackErrorCode: CofheErrorCode.DecryptFailed,
+      });
+
+    expect(await classify(502)).toMatchObject({ kind: 'http-error', retryReason: 'server-error' });
+    expect(await classify(503)).toMatchObject({ retryReason: 'server-error' });
+    expect(await classify(504)).toMatchObject({ retryReason: 'server-error' });
+    expect(((await classify(500)) as any).retryReason).toBeUndefined();
+    expect(await classify(401, 'acp_denied')).toMatchObject({ retryReason: 'access-denied' });
+    expect(await classify(403, 'not_publicly_allowed')).toMatchObject({ retryReason: 'access-denied' });
+    // An error code in the body does not change it.
+    expect(await classify(502, 'ct_source_error')).toMatchObject({ retryReason: 'server-error' });
+    expect(await classify(504, 'ct_source_timeout')).toMatchObject({ retryReason: 'server-error' });
+    expect(((await classify(500, 'internal_error')) as any).retryReason).toBeUndefined();
   });
 });
 

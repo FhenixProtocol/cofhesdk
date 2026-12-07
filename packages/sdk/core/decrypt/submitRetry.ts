@@ -18,14 +18,45 @@ export const DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS = 0;
 /** Wait between two access-denied retries. */
 export const ACCESS_DENIED_RETRY_INTERVAL_MS = 1000;
 
+/** A 5xx other than 500, or a request that got no answer, is sent again at most this many times in a row. */
+export const TRANSIENT_MAX_RETRIES = 3;
+
+/**
+ * Wait before sending a submit again after a 5xx other than 500 or after no answer at all: random, up to 1 s, then
+ * 2 s, then 4 s. Clients that failed together do not all come back at the same moment. The wait
+ * never runs past `remainingMs`, the time left in the caller's budget.
+ */
+export function transientRetryDelayMs(retry: number, remainingMs: number): number {
+  return Math.min(Math.random() * 1000 * 2 ** retry, remainingMs);
+}
+
 export type SubmitRetryableStatus = 204;
 
+/**
+ * Why an error answer may be worth sending again.
+ *
+ * - `access-denied`: the network answers "access denied" for a handle whose grant it has not seen
+ *   yet, the same way it does for a handle the caller may never read. Only the caller knows a grant
+ *   is on its way, so this is retried only inside the window the caller asked for (0 by default).
+ * - `server-error`: the answer is a 5xx other than 500, with or without an error code in the body.
+ *   500 is a fault that sending the request again does not fix. The verify request has the same
+ *   rule.
+ * - `no-response`: no answer arrived at all, so there is no status. Not a result of classifying a
+ *   response; the caller passes it when the request itself failed.
+ *
+ * The last two are different things with one retry limit: `TRANSIENT_MAX_RETRIES` in a row,
+ * counted together.
+ */
+export type SubmitRetryReason = 'access-denied' | 'server-error' | 'no-response';
+
 export type SubmitResponseClassification =
-  | { kind: 'retryable'; status: 204 }
+  | { kind: 'not-ready'; status: 204 }
   | { kind: 'parse-json' }
   | {
-      kind: 'fatal-http';
+      kind: 'http-error';
       status: number;
+      /** Set when sending the same request again may succeed. Without it the error is final. */
+      retryReason?: SubmitRetryReason;
       cofheErrorCode: CofheErrorCode;
       apiErrorCode?: string;
       errorMessage: string;
@@ -54,25 +85,46 @@ export function normalizeAccessDeniedRetryTimeoutMs(params: {
   return timeoutMs;
 }
 
-/**
- * The network answers "access denied" for a handle whose grant it has not seen yet, the same
- * way it does for a handle the caller may never read. Only the caller knows a grant is on its
- * way, so this is retried only inside the window the caller asked for (0 by default).
- */
-export function shouldRetryAccessDenied(params: {
-  apiErrorCode: string | undefined;
-  elapsedMs: number;
-  accessDeniedRetryTimeoutMs: number;
-}): boolean {
-  const { apiErrorCode, elapsedMs, accessDeniedRetryTimeoutMs } = params;
-  if (apiErrorCode !== 'acp_denied' && apiErrorCode !== 'not_publicly_allowed') return false;
-  return elapsedMs <= accessDeniedRetryTimeoutMs && accessDeniedRetryTimeoutMs > 0;
+function submitRetryReason(status: number, apiErrorCode: string | undefined): SubmitRetryReason | undefined {
+  if (apiErrorCode === 'acp_denied' || apiErrorCode === 'not_publicly_allowed') return 'access-denied';
+  if (status > 500 && status < 600) return 'server-error';
+  return undefined;
 }
 
 /**
- * Classifies a submit (POST) response into: bodyless-retryable 204, a 200 to be JSON-parsed, or a
- * fatal error carrying the CofheErrorCode mapped from the body's error code. A 404 is fatal like
- * any other error status.
+ * The wait before a submit is sent again after an error, or `undefined` when the error is final:
+ * it has no retry reason, or the limit for its reason is used up.
+ *
+ * - `access-denied`: a fixed wait, while inside the caller's window.
+ * - `server-error`, `no-response`: a random wait, at most `TRANSIENT_MAX_RETRIES` times in a row and never past
+ *   the overall time budget.
+ */
+export function submitErrorRetryDelayMs(params: {
+  reason: SubmitRetryReason | undefined;
+  elapsedMs: number;
+  overallTimeoutMs: number;
+  accessDeniedRetryTimeoutMs: number;
+  transientRetries: number;
+}): number | undefined {
+  const { reason, elapsedMs, overallTimeoutMs, accessDeniedRetryTimeoutMs, transientRetries } = params;
+
+  if (reason === 'access-denied') {
+    const insideWindow = accessDeniedRetryTimeoutMs > 0 && elapsedMs <= accessDeniedRetryTimeoutMs;
+    return insideWindow ? ACCESS_DENIED_RETRY_INTERVAL_MS : undefined;
+  }
+
+  if (reason === 'server-error' || reason === 'no-response') {
+    if (transientRetries >= TRANSIENT_MAX_RETRIES || elapsedMs >= overallTimeoutMs) return undefined;
+    return transientRetryDelayMs(transientRetries, overallTimeoutMs - elapsedMs);
+  }
+
+  return undefined;
+}
+
+/**
+ * Classifies a submit (POST) response by what it is: a bodyless 204 (result not ready), a 200 to be
+ * JSON-parsed, or an error carrying the CofheErrorCode mapped from the body's error code. An error
+ * is final unless it has a `retryReason`. A 404 is final like most error statuses.
  */
 export async function classifySubmitResponse(params: {
   response: Response;
@@ -82,7 +134,7 @@ export async function classifySubmitResponse(params: {
 
   // 204 is documented bodyless — never touch response.json() for it.
   if (response.status === 204) {
-    return { kind: 'retryable', status: 204 };
+    return { kind: 'not-ready', status: 204 };
   }
 
   if (response.ok) {
@@ -94,8 +146,9 @@ export async function classifySubmitResponse(params: {
   const cofheErrorCode = mapApiErrorCodeToCofheErrorCode(apiErrorCode, fallbackErrorCode);
 
   return {
-    kind: 'fatal-http',
+    kind: 'http-error',
     status: response.status,
+    retryReason: submitRetryReason(response.status, apiErrorCode),
     cofheErrorCode,
     apiErrorCode,
     errorMessage,
