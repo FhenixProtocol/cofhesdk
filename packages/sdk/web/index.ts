@@ -13,7 +13,7 @@ import {
 } from '@/core';
 
 // Import web-specific storage (internal use only)
-import { createIndexedDbStorage, createSsrStorage, createWebStorage } from './storage.js';
+import { createIndexedDbStorage, createNoOpStorage, createWebStorage } from './storage.js';
 
 // Import worker manager
 import { getWorkerManager, terminateWorker, areWorkersAvailable } from './workerManager.js';
@@ -60,7 +60,14 @@ const readWorkerStoredKeys: WorkerStoredKeysReader = async (chainId, securityZon
 };
 
 /**
- * Creates a CoFHE configuration for web with IndexedDB storage as default
+ * The first step of using the SDK in a browser: turns your settings (at least `supportedChains`) into
+ * the config that `createCofheClient` takes. Keys are stored with `createWebStorage` (or nowhere, when
+ * there is no DOM) unless you pass your own `fheKeyStorage`, or `null` to not persist them.
+ *
+ * @example
+ * const config = createCofheConfig({ supportedChains: [arbSepolia] });
+ * const client = createCofheClient(config);
+ *
  * @param config - The CoFHE input configuration (fheKeyStorage will default to IndexedDB if not provided)
  * @returns The CoFHE configuration with web defaults applied
  */
@@ -69,14 +76,22 @@ export function createCofheConfig(config: CofheInputConfig): CofheConfig {
     environment: 'web',
     ...config,
     fheKeyStorage:
-      config.fheKeyStorage === null ? null : config.fheKeyStorage ?? (hasDOM ? createWebStorage() : createSsrStorage()),
+      config.fheKeyStorage === null
+        ? null
+        : config.fheKeyStorage ?? (hasDOM ? createWebStorage() : createNoOpStorage()),
   });
 }
 
 /**
- * Creates a CoFHE client instance for web with TFHE automatically configured
- * TFHE will be initialized automatically on first encryption - no manual setup required
- * Workers are automatically enabled if available (can be disabled via config.useWorkers)
+ * Creates the CoFHE client for the browser: the object you encrypt inputs and decrypt values with.
+ * Call `client.connect(publicClient, walletClient)` before using it. TFHE is set up on the first
+ * encryption, with no manual step. Proofs are generated in a Web Worker when one is available; set
+ * `useWorkers: false` in the config to keep them on the main thread.
+ *
+ * @example
+ * const client = createCofheClient(createCofheConfig({ supportedChains: [arbSepolia] }));
+ * await client.connect(publicClient, walletClient);
+ *
  * @param config - The CoFHE configuration (use createCofheConfig to create with web defaults)
  * @returns The CoFHE client instance
  */
@@ -93,19 +108,11 @@ export function createCofheClient<TConfig extends CofheConfig>(config: TConfig):
   });
 }
 
-/**
- * Terminate the worker (call on app cleanup)
- */
 export { terminateWorker };
-
-/**
- * Check if workers are available
- */
-export { areWorkersAvailable };
 
 // `createWebStorage` is the default `fheKeyStorage` of `createCofheConfig` (the shared hub, falling back
 // to `createIndexedDbStorage`, the page's own IndexedDB). Exported so that an app can put its own observer
 // around either (e.g. to report a storage it had to give up on) and pass the result.
-export { createSsrStorage, createWebStorage, createIndexedDbStorage };
+export { createWebStorage, createIndexedDbStorage };
 export type { OnStorageFallback, StorageOperation } from './storage.js';
-export { hasDOM };
+export { hasDOM, createNoOpStorage };

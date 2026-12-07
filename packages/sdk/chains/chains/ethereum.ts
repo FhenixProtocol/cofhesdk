@@ -1,7 +1,8 @@
 import { defineChain } from '../defineChain.js';
 
 /**
- * Ethereum mainnet chain configuration
+ * CoFHE on Ethereum mainnet (chain id 1): the chain and its CoFHE service URLs.
+ * Add it to `supportedChains` in `createCofheConfig` to use the client on this chain.
  */
 export const ethereum = defineChain({
   id: 1,

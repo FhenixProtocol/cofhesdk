@@ -5,6 +5,14 @@ import { type AdapterResult } from './types.js';
 
 type Ethers6Signer = AbstractSigner | Wallet;
 
+/**
+ * For apps built on ethers v6: turns an ethers provider and signer into the viem clients that
+ * `client.connect` takes. Signing stays with the ethers signer.
+ *
+ * @example
+ * const { publicClient, walletClient } = await Ethers6Adapter(provider, signer);
+ * await client.connect(publicClient, walletClient);
+ */
 export async function Ethers6Adapter(provider: Provider, signer: Ethers6Signer): Promise<AdapterResult> {
   const address = (await signer.getAddress()) as `0x${string}`;
   // Create transport from provider

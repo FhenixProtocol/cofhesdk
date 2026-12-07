@@ -40,9 +40,17 @@ const createHubStorage = (opts = { enableLog: false }): IStorage => {
   };
 };
 
+/**
+ * The name of a storage call: `'getItem'`, `'setItem'` or `'removeItem'`. Tells an `OnStorageFallback`
+ * callback which call failed.
+ */
 export type StorageOperation = keyof IStorage;
 
-/** Called once, when a storage switches to its fallback: which call failed, and with what. */
+/**
+ * The type of the `onFallback` option of `createWebStorage`. Called once, when a storage switches to
+ * its fallback: which call failed, and with what. Use it to report that the shared key storage was
+ * given up on.
+ */
 export type OnStorageFallback = (info: { operation: StorageOperation; error: unknown }) => void;
 
 /**
@@ -82,6 +90,10 @@ export const withFallback = (
  * Creates the default web key storage: the shared hub, and the page's own IndexedDB when the hub
  * fails (iframe blocked, hub unreachable). Keys then persist for this origin only. If that fails
  * too, the keys store keeps the keys in memory for the session.
+ *
+ * `createCofheConfig` already uses it. Call it yourself only to set an option, such as `onFallback`,
+ * and pass the result as `fheKeyStorage`.
+ *
  * Must only be called in a browser environment (requires `document` for iframe injection).
  * @returns IStorage implementation for browser environments
  */
@@ -95,7 +107,13 @@ export const createWebStorage = (opts: { enableLog?: boolean; onFallback?: OnSto
   );
 };
 
-export function createSsrStorage(): IStorage {
+/**
+ * Key storage that stores nothing. The default where there is no browser storage to use: on a server,
+ * during SSR. Exported so that `@cofhe/react` uses the same no-op storage there as the SDK does.
+ *
+ * @internal Used internally; not a supported API. Undocumented and may change in any release.
+ */
+export function createNoOpStorage(): IStorage {
   // TODO: consider doing something like wagmi's cookies storage for SSR - this in-memory storage will not persist across requests, but it also won't throw errors if accessed in SSR (e.g. during getServerSideProps in Next.js)
   // https://wagmi.sh/react/guides/ssr#_1-set-up-cookie-storage
   console.warn('using no-op server-side SSR storage');
