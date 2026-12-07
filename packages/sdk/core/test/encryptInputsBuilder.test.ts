@@ -385,6 +385,35 @@ describe('EncryptInputsBuilder', () => {
         expect((error as CofheError).code).toBe(CofheErrorCode.AccountUninitialized);
       }
     });
+
+    it('rejects an account that is not an address before any encrypt step runs', async () => {
+      for (const notAnAddress of ['0x123', 'not-an-address', `0x${'ab'.repeat(32)}`]) {
+        const steps = vi.fn();
+        const invalid = new EncryptInputsBuilder(createDefaultParams())
+          .setConsumingContract(defaultConsumingContract)
+          .setAccount(notAnAddress)
+          .onStep(steps);
+        try {
+          await invalid.execute();
+          expect.unreachable(`execute() should have thrown for ${notAnAddress}`);
+        } catch (error) {
+          expect(error, notAnAddress).toBeInstanceOf(CofheError);
+          expect((error as CofheError).code, notAnAddress).toBe(CofheErrorCode.InvalidArgument);
+        }
+        // Rejected before initTfhe, so no step (and no proving) ever started.
+        expect(steps, notAnAddress).not.toHaveBeenCalled();
+      }
+    });
+
+    it('accepts a mixed-case account whose checksum is wrong', async () => {
+      const wrongChecksum = '0xABCDabcdABCDabcdABCDabcdABCDabcdABCDabcd';
+      expect(isAddress(wrongChecksum)).toBe(false);
+      expect(isAddress(wrongChecksum, { strict: false })).toBe(true);
+
+      const result = await builder.setAccount(wrongChecksum).execute();
+
+      expect(Array.isArray(result)).toBe(true);
+    });
   });
 
   describe('setSecurityZone', () => {
