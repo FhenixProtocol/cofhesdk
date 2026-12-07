@@ -1,4 +1,4 @@
-265 exports: 166 with a JSDoc, 99 without
+265 exports: 182 with a JSDoc, 83 without
 
 ## @cofhe/sdk (core/index.ts)
 type  CofheClient
@@ -92,22 +92,6 @@ type  StoredValueDescription
 type  UnlabelledDescription
 
 ## @cofhe/sdk/abi (abi/index.ts)
-type  CofheAbiParametersToPrimitiveTypes
-type  CofheAbiParameterToPrimitiveType
-type  CofheInputArgs
-type  CofheReturnType
-type  CofheReturnTypePostTransform
-type  ContractReturnType
-type  EAddress
-type  EBool
-type  EncryptedReturnType
-type  EUint128
-type  EUint16
-type  EUint32
-type  EUint64
-type  EUint8
-type  FhenixInternalTypeMap
-type  FhenixInternalTypeMapUnion
 
 ## @cofhe/sdk/node (node/index.ts)
 

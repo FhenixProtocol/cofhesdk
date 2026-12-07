@@ -46,6 +46,11 @@ export type CofheFirstReturnFheType<
   args extends readonly unknown[] | undefined = readonly unknown[] | undefined,
 > = FheTypeFromCofheReturnValue<FirstCofheReturnValue<CofheReturnType<abi, functionName, args>>>;
 
+/**
+ * The result of a contract read with its encrypted outputs as `{ ctHash, utype }`: what
+ * `transformEncryptedReturnTypes` returns. An `euint32` output is an `EUint32`; plain outputs keep
+ * their usual types. Use it to type the data of a read from a CoFHE contract before decryption.
+ */
 export type CofheReturnType<
   abi extends Abi | readonly unknown[] = Abi,
   functionName extends string = string,
@@ -105,6 +110,11 @@ type EncryptedReturnTypesToReturnTypes<T> = T extends Primitive
         [K in keyof T]: EncryptedReturnTypesToReturnTypes<T[K]>;
       };
 
+/**
+ * The result of a contract read once its encrypted outputs are decrypted: an `EUint32` becomes a
+ * `bigint`, an `EBool` a `boolean`, an `EAddress` a `string`. Use it to type the decrypted form of a
+ * read, for example what a "read and decrypt" helper returns.
+ */
 export type CofheReturnTypePostTransform<
   abi extends Abi | readonly unknown[] = Abi,
   functionName extends string = string,

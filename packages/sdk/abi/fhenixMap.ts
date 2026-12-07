@@ -18,34 +18,73 @@ import type {
 } from 'abitype';
 import type { AbiBasicType, Error, Merge, Tuple, MaybeExtractArrayParameterType } from './utils';
 
+/**
+ * An encrypted bool as a contract read returns it: the handle (`ctHash`) with its FHE type. An
+ * `ebool` output becomes this after `transformEncryptedReturnTypes`. Pass `ctHash` to
+ * `client.decryptForView` to read the value.
+ */
 export type EBool = {
   ctHash: string;
   utype: FheTypes.Bool;
 };
+/**
+ * An encrypted uint8 as a contract read returns it: the handle (`ctHash`) with its FHE type. An
+ * `euint8` output becomes this after `transformEncryptedReturnTypes`. Pass `ctHash` to
+ * `client.decryptForView` to read the value.
+ */
 export type EUint8 = {
   ctHash: string;
   utype: FheTypes.Uint8;
 };
+/**
+ * An encrypted uint16 as a contract read returns it: the handle (`ctHash`) with its FHE type. An
+ * `euint16` output becomes this after `transformEncryptedReturnTypes`. Pass `ctHash` to
+ * `client.decryptForView` to read the value.
+ */
 export type EUint16 = {
   ctHash: string;
   utype: FheTypes.Uint16;
 };
+/**
+ * An encrypted uint32 as a contract read returns it: the handle (`ctHash`) with its FHE type. An
+ * `euint32` output becomes this after `transformEncryptedReturnTypes`. Pass `ctHash` to
+ * `client.decryptForView` to read the value.
+ */
 export type EUint32 = {
   ctHash: string;
   utype: FheTypes.Uint32;
 };
+/**
+ * An encrypted uint64 as a contract read returns it: the handle (`ctHash`) with its FHE type. An
+ * `euint64` output becomes this after `transformEncryptedReturnTypes`. Pass `ctHash` to
+ * `client.decryptForView` to read the value.
+ */
 export type EUint64 = {
   ctHash: string;
   utype: FheTypes.Uint64;
 };
+/**
+ * An encrypted uint128 as a contract read returns it: the handle (`ctHash`) with its FHE type. An
+ * `euint128` output becomes this after `transformEncryptedReturnTypes`. Pass `ctHash` to
+ * `client.decryptForView` to read the value.
+ */
 export type EUint128 = {
   ctHash: string;
   utype: FheTypes.Uint128;
 };
+/**
+ * An encrypted address as a contract read returns it: the handle (`ctHash`) with its FHE type. An
+ * `eaddress` output becomes this after `transformEncryptedReturnTypes`. Pass `ctHash` to
+ * `client.decryptForView` to read the value.
+ */
 export type EAddress = {
   ctHash: string;
   utype: FheTypes.Uint160;
 };
+/**
+ * Any encrypted value that a contract read returns: the union of `EBool`, `EUint8` to `EUint128` and
+ * `EAddress`. Use it to type a helper that takes an encrypted read result whatever its FHE type.
+ */
 export type EncryptedReturnType = EBool | EUint8 | EUint16 | EUint32 | EUint64 | EUint128 | EAddress;
 
 /**
@@ -56,6 +95,11 @@ export type EncryptedReturnType = EBool | EUint8 | EUint16 | EUint32 | EUint64 |
  */
 export type EncryptedReturnTypeByUtype<U extends FheTypes> = Extract<EncryptedReturnType, { utype: U }>;
 
+/**
+ * Maps the `internalType` names of the encrypted Solidity types to their TypeScript types:
+ * `externalEuint32` to `ExternalUint32Hash`, `euint32` to `EUint32`, and so on. The ABI types of this
+ * entry are built on it. Use it when you write your own type over a contract ABI.
+ */
 export type FhenixInternalTypeMap = {
   // Encrypted input handles (Solidity: externalEbool, externalEuint*, externalEaddress -
   // plain bytes32-based value types, not structs)
@@ -77,8 +121,19 @@ export type FhenixInternalTypeMap = {
   eaddress: EAddress;
 };
 
+/**
+ * The names of the encrypted Solidity types as they appear in an ABI's `internalType`:
+ * `'externalEbool'` to `'externalEaddress'` for inputs, `'ebool'` to `'eaddress'` for outputs. Use it to
+ * test whether an ABI parameter is encrypted.
+ */
 export type FhenixInternalTypeMapUnion = keyof FhenixInternalTypeMap;
 
+/**
+ * The TypeScript type of one ABI parameter of a CoFHE contract. Like abitype's
+ * `AbiParameterToPrimitiveType`, but aware of encrypted types: an `externalEuint32` is an
+ * `ExternalUint32Hash` and an `euint32` is an `EUint32`, also inside arrays and structs. Use it to type
+ * a single parameter when you build your own types over an ABI.
+ */
 export type CofheAbiParameterToPrimitiveType<
   abiParameter extends AbiParameter | { name: string; type: unknown; internalType?: unknown },
   abiParameterKind extends AbiParameterKind = AbiParameterKind,
@@ -113,6 +168,10 @@ export type CofheAbiParameterToPrimitiveType<
               ? abiParameter['components']
               : unknown;
 
+/**
+ * The TypeScript types of a list of ABI parameters of a CoFHE contract, such as the `inputs` or the
+ * `outputs` of a function. See `CofheAbiParameterToPrimitiveType` for how each one is mapped.
+ */
 export type CofheAbiParametersToPrimitiveTypes<
   abiParameters extends readonly AbiParameter[],
   abiParameterKind extends AbiParameterKind = AbiParameterKind,

@@ -30,6 +30,15 @@ import {
   tupleComponentsAreNamed,
 } from './utils';
 
+/**
+ * The arguments of a contract function as the contract takes them: each encrypted parameter as its
+ * hash, and the signature argument included. This is the type of `args` in what `client.encryptCall`
+ * returns. Use it to type arguments that are ready for `writeContract`.
+ *
+ * @example
+ * // function add(uint256 a, externalEuint32 b, bytes signature)
+ * type Args = CofheInputArgs<typeof abi, 'add'>; // readonly [bigint, ExternalUint32Hash, `0x${string}`]
+ */
 export type CofheInputArgs<abi extends Abi | readonly unknown[] = Abi, functionName extends string = string> = GetArgs<
   abi,
   functionName
