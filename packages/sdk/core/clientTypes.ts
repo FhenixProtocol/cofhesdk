@@ -3,9 +3,9 @@ import { type Hex, type PublicClient, type WalletClient } from 'viem';
 import { type CofheConfig } from './config.js';
 import { type DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
 import { type DecryptForTxBuilderUnset } from './decrypt/decryptForTxBuilder.js';
-import { type EncryptInputsBuilderUnset } from './encrypt/encryptInputsBuilder.js';
+import { type EncryptInputsBuilderUnset, type EncryptInputsCall } from './encrypt/encryptInputsBuilder.js';
 import type { Abi } from 'abitype';
-import type { CofheInputArgs, CofheInputArgsPreTransform } from '../abi/encryptedInputs.js';
+import type { CofheInputArgs } from '../abi/encryptedInputs.js';
 import { type ProvingParams } from './encrypt/provingPaths.js';
 import { type ZkBuilderAndCrsGenerator, type ProvingWorker } from './encrypt/zkPackProveVerify.js';
 import { type FheKeyDeserializer } from './fetchKeys.js';
@@ -28,16 +28,6 @@ import type {
 import type { ShareLabelCheck, ShareLabelVerifyMode } from 'acps/share-metadata/verify.js';
 
 // CLIENT
-
-/**
- * A contract call whose arguments `client.encryptInputs` encrypts: the ABI, the function, and the
- * arguments as plain values. The signature argument is left out; the SDK adds it.
- */
-export type EncryptInputsCall<TAbi extends Abi | readonly unknown[] = Abi, TFunctionName extends string = string> = {
-  abi: TAbi;
-  functionName: TFunctionName;
-  args: CofheInputArgsPreTransform<TAbi, TFunctionName>;
-};
 
 export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
   // --- state access ---

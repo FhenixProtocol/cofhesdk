@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest';
 import { EncryptInputsBuilder } from '../encrypt/encryptInputsBuilder.js';
 import {
   type EncryptableItem,
   FheTypes,
   Encryptable,
   type EncryptableUint128,
+  type ExternalUint32Hash,
   EncryptStep,
   type EncryptStepCallbackContext,
   type TfheInitializer,
@@ -16,6 +17,7 @@ import { type CofheConfig, createCofheConfigBase } from '../config.js';
 import { type ProvingWorker, type ZkBuilderAndCrsGenerator } from '../encrypt/zkPackProveVerify.js';
 import { type KeysStorage, createKeysStore } from '../keyStore.js';
 import { type FheKeyDeserializer } from '../fetchKeys.js';
+import { TestABI } from '../../abi/test/TestABI.js';
 
 const MockZkVerifierUrl = 'http://localhost:3001';
 
@@ -504,21 +506,6 @@ describe('EncryptInputsBuilder', () => {
       expect(Array.isArray(result)).toBe(true);
     });
 
-    it('resolves to what toResult makes of the hashes and the signature', async () => {
-      const plain = await new EncryptInputsBuilder(createDefaultParams())
-        .setConsumingContract(defaultConsumingContract)
-        .execute();
-
-      const forCall = await new EncryptInputsBuilder({
-        ...createDefaultParams(),
-        toResult: ([hash, signature]) => ({ args: [7n, hash, signature] }),
-      })
-        .setConsumingContract(defaultConsumingContract)
-        .execute();
-
-      expect(forCall).toEqual({ args: [7n, plain[0], plain[1]] });
-    });
-
     it('rejects a consuming contract that is not an address before any encrypt step runs', async () => {
       for (const notAnAddress of ['0x0', 'not-an-address', '0xbeefbeefbeefbeefbeefbeefbeefbeefbeefbee']) {
         const steps = vi.fn();
@@ -535,6 +522,42 @@ describe('EncryptInputsBuilder', () => {
         // Rejected before initTfhe, so no step (and no proving) ever started.
         expect(steps, notAnAddress).not.toHaveBeenCalled();
       }
+    });
+  });
+
+  describe('for a contract call', () => {
+    // function fnBlendedInputsIncludingEncryptedInput(uint256 value, externalEuint32 inNumber, bytes inputProof)
+    it('returns the arguments of the call, with the hash and the signature in place', async () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+
+      // What the plain form returns for the same value: the hash and the signature.
+      const [hash, signature] = await new EncryptInputsBuilder({ ...params, inputs: [Encryptable.uint32(200n)] })
+        .setConsumingContract(defaultConsumingContract)
+        .execute();
+
+      // The caller passes the plain values: `value` and `inNumber`. No signature argument.
+      const args = await EncryptInputsBuilder.forCall(params, {
+        abi: TestABI,
+        functionName: 'fnBlendedInputsIncludingEncryptedInput',
+        args: [500n, 200n],
+      })
+        .setConsumingContract(defaultConsumingContract)
+        .execute();
+
+      // The result is typed from the ABI: uint256, externalEuint32, bytes.
+      expectTypeOf(args).toEqualTypeOf<readonly [bigint, ExternalUint32Hash, `0x${string}`]>();
+      // `value` is untouched; `inNumber` became its hash; the signature fills `inputProof`.
+      expect(args).toEqual([500n, hash, signature]);
+    });
+
+    it('rejects a plain value of the wrong type at compile time', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      EncryptInputsBuilder.forCall(params, {
+        abi: TestABI,
+        functionName: 'fnBlendedInputsIncludingEncryptedInput',
+        // @ts-expect-error inNumber is a uint32: a bigint or a string, not a boolean
+        args: [500n, true],
+      });
     });
   });
 

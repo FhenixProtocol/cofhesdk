@@ -1,3 +1,10 @@
+import type { Abi } from 'abitype';
+import {
+  extractEncryptableValues,
+  insertEncryptedValues,
+  type CofheInputArgs,
+  type CofheInputArgsPreTransform,
+} from '../../abi/encryptedInputs.js';
 import { type KeysTarget, type VerifyBatchResult, zkVerifyBatch, constructZkPoKMetadata } from './zkPackProveVerify.js';
 import {
   mainThreadProvingPath,
@@ -23,13 +30,17 @@ import { sleep } from '../utils.js';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { type KeysStorage } from '../keyStore.js';
 
-type EncryptInputsBuilderParams<T extends EncryptableItem[], R = HashPlusProofResult<T>> = BaseBuilderParams & {
-  /**
-   * Turns the hashes and the signature into what `execute()` resolves to. Set when the builder was
-   * created from a contract call, to put them into the call's arguments.
-   */
-  toResult?: (encrypted: HashPlusProofResult<T>) => R;
+/**
+ * A contract call whose arguments `client.encryptInputs` encrypts: the ABI, the function, and the
+ * arguments as plain values. The signature argument is left out; the SDK adds it.
+ */
+export type EncryptInputsCall<TAbi extends Abi | readonly unknown[] = Abi, TFunctionName extends string = string> = {
+  abi: TAbi;
+  functionName: TFunctionName;
+  args: CofheInputArgsPreTransform<TAbi, TFunctionName>;
+};
 
+type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams & {
   inputs: [...T];
   securityZone?: number;
 
@@ -62,7 +73,8 @@ export type EncryptInputsBuilderUnset<T extends EncryptableItem[], R = HashPlusP
 >;
 
 export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProofResult<T>> extends BaseBuilder {
-  private toResult?: (encrypted: HashPlusProofResult<T>) => R;
+  /** Set by `forCall`: the contract call whose arguments this builder encrypts and returns. */
+  private call?: { abi: Abi | readonly unknown[]; functionName: string; args: unknown };
   private securityZone: number;
   private securityZoneSet: boolean;
   protected consumingContract: string | undefined;
@@ -85,7 +97,25 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
     [EncryptStep.Verify]: 0,
   };
 
-  constructor(params: EncryptInputsBuilderParams<T, R>) {
+  /**
+   * The builder for a contract call. The ABI says which arguments are encrypted: their plain values
+   * become the items to encrypt, and `execute()` resolves to the full argument list, with the hashes
+   * and the signature in place. `client.encryptInputs({ abi, functionName, args })` calls this.
+   */
+  static forCall<const TAbi extends Abi | readonly unknown[], TFunctionName extends string>(
+    params: Omit<EncryptInputsBuilderParams<EncryptableItem[]>, 'inputs'>,
+    call: EncryptInputsCall<TAbi, TFunctionName>
+  ): EncryptInputsBuilderUnset<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>> {
+    const inputs = extractEncryptableValues(call.abi as Abi, call.functionName, call.args as never);
+    const builder = new EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>({
+      ...params,
+      inputs,
+    });
+    builder.call = call;
+    return builder;
+  }
+
+  constructor(params: EncryptInputsBuilderParams<T>) {
     super({
       config: params.config,
       chainId: params.chainId,
@@ -94,7 +124,6 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
     });
 
     this.inputItems = params.inputs;
-    this.toResult = params.toResult;
     this.securityZone = params.securityZone ?? 0;
     this.securityZoneSet = params.securityZone != null;
 
@@ -617,7 +646,10 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
     else result = await this.productionExecute();
 
     const encrypted = this.buildBatchResult(result);
-    // Without `toResult`, R is HashPlusProofResult<T>: the hashes and the signature as they are.
-    return this.toResult ? this.toResult(encrypted) : (encrypted as R);
+    // Plain items: R is HashPlusProofResult<T>, the hashes and the signature as they are.
+    if (!this.call) return encrypted as R;
+    // A contract call: the hashes and the signature go into their slots in the argument list.
+    const { abi, functionName, args } = this.call;
+    return insertEncryptedValues(abi as Abi, functionName, args as never, encrypted) as R;
   }
 }

@@ -4,7 +4,11 @@ import { decodeShareMetadata, shareAppKey, verifyShareLabels } from '@/acps';
 import { createStore } from 'zustand/vanilla';
 import { type Hex, type PublicClient, type WalletClient } from 'viem';
 import { CofheError, CofheErrorCode } from './error.js';
-import { EncryptInputsBuilder, type EncryptInputsBuilderUnset } from './encrypt/encryptInputsBuilder.js';
+import {
+  EncryptInputsBuilder,
+  type EncryptInputsBuilderUnset,
+  type EncryptInputsCall,
+} from './encrypt/encryptInputsBuilder.js';
 import { createKeysStore } from './keyStore.js';
 import { acps } from './acps.js';
 import { DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
@@ -17,13 +21,12 @@ import type {
   CofheClient,
   CofheClientACPs,
   CofheClientACPsClients,
-  EncryptInputsCall,
 } from './clientTypes.js';
 import { FheTypeValueUtype, FheTypeValues } from './types.js';
 import type { EncryptableItem, FheTypes, FheTypeValue, FheTypeValueUtypeMap } from './types.js';
 import type { CofheConfig } from './config.js';
 import type { Abi } from 'abitype';
-import { extractEncryptableValues, insertEncryptedValues, type CofheInputArgs } from '../abi/encryptedInputs.js';
+import type { CofheInputArgs } from '../abi/encryptedInputs.js';
 import { type MocksRequestFn } from './mockClients.js';
 
 export const InitialConnectStore: CofheClientConnectionState = {
@@ -178,20 +181,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     inputsOrCall: EncryptableItem[] | EncryptInputsCall<Abi, string>
   ): EncryptInputsBuilderUnset<EncryptableItem[], unknown> {
     const state = connectStore.getState();
-
-    // A contract call: the ABI says which arguments are encrypted, and where the results go.
-    const call = Array.isArray(inputsOrCall) ? undefined : inputsOrCall;
-    const inputs = call
-      ? extractEncryptableValues(call.abi, call.functionName, call.args)
-      : (inputsOrCall as EncryptableItem[]);
-    const toResult = call
-      ? (encrypted: readonly `0x${string}`[]) =>
-          insertEncryptedValues(call.abi, call.functionName, call.args, encrypted)
-      : undefined;
-
-    return new EncryptInputsBuilder<EncryptableItem[], unknown>({
-      inputs,
-      toResult,
+    const params = {
       account: state.account ?? undefined,
       chainId: state.chainId ?? undefined,
 
@@ -202,7 +192,12 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
       keysStorage,
 
       _mocksRequestFn: getMocksRequestFn(),
-    });
+    };
+
+    // The plain form: an array of Encryptable items.
+    if (Array.isArray(inputsOrCall)) return new EncryptInputsBuilder({ ...params, inputs: inputsOrCall });
+    // The call form: { abi, functionName, args }.
+    return EncryptInputsBuilder.forCall(params, inputsOrCall);
   }
 
   /** `'uint64'` -> `FheTypes.Uint64`; an `FheTypes` member passes through. */

@@ -25,7 +25,6 @@ export type {
   CofheClientParams as CofheClientParams,
   CofheClientConnectionState as CofheClientConnectionState,
   CofheClientACPs as CofheClientACPs,
-  EncryptInputsCall,
 } from './clientTypes.js';
 
 export type {
@@ -93,7 +92,7 @@ export type { KeysStorage, KeysStore, KeysStorageStatus } from './keyStore.js';
 
 // Builders (exported via client, but can be imported directly for typing)
 export { EncryptInputsBuilder } from './encrypt/encryptInputsBuilder.js';
-export type { EncryptInputsBuilderUnset } from './encrypt/encryptInputsBuilder.js';
+export type { EncryptInputsBuilderUnset, EncryptInputsCall } from './encrypt/encryptInputsBuilder.js';
 export { DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
 export { DecryptForTxBuilder } from './decrypt/decryptForTxBuilder.js';
 export type { DecryptForTxResult } from './decrypt/decryptForTxBuilder.js';
