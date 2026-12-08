@@ -35,14 +35,35 @@ contract ABITest {
     euint32 encryptedResult;
   }
 
+  struct Plain {
+    uint256 id;
+    address owner;
+  }
+
+  // A plain field between two encrypted ones. The struct is still one member of the run.
+  struct MixedEncrypted {
+    externalEuint64 a;
+    uint32 c;
+    externalEbool b;
+  }
+
   // INPUTS
   //
   // Encrypted inputs are `external*` ciphertext handles (plain bytes32-based value types).
-  // Every function that takes one or more `external*` params must end with a trailing
-  // `bytes` parameter - the single signature authenticating the whole batch of handles
-  // passed to that call.
+  // The convention the SDK's `encryptCall` relies on, stated in the SDK README under
+  // "Which functions `encryptCall` handles":
+  //   1. The encrypted inputs form a single uninterrupted run of parameters.
+  //   2. A parameter in the run is an `external*` value, an array of them, or a struct that
+  //      contains at least one at any depth.
+  //   3. The run is followed directly by one `bytes` parameter, the signature.
+  //   4. That one signature covers every encrypted input of the call.
+  //   5. Any parameters may come before the run.
+  //   6. Any parameters may come after the signature.
+  //
+  // `packages/sdk/abi/test/TestABI.ts` holds this contract's ABI. After changing a function here,
+  // run `forge build` and copy its entry from `out/ABITest.sol/ABITest.json` into that file.
 
-  function fnNoEncryptedInputs(uint8 value) public {}
+  // FOLLOW THE CONVENTION
 
   function fnEncryptedInput(externalEuint32 inNumber, bytes memory inputProof) public {}
 
@@ -71,6 +92,74 @@ contract ABITest {
   function fnArrayContainsEncryptedInput(externalEuint32[] memory inEuint32Array, bytes memory inputProof) public {}
 
   function fnTupleContainsEncryptedInput(externalEuint32[2] memory inEuint32Array, bytes memory inputProof) public {}
+
+  function fnStructArrayContainsEncryptedInput(
+    ContainsEncryptedInput[] memory orders,
+    bytes memory inputProof
+  ) public {}
+
+  function fnStructArrayFixedContainsEncryptedInput(
+    ContainsEncryptedInput[2] memory orders,
+    bytes memory inputProof
+  ) public {}
+
+  function fnProofNotLast(
+    address to,
+    externalEuint64 encryptedAmount,
+    bytes memory inputProof,
+    bytes memory data
+  ) public {}
+
+  function fnTwoHashesProofThenExtra(
+    externalEuint32 amount,
+    externalEuint32 fee,
+    bytes memory signature,
+    string memory memo
+  ) public {}
+
+  function fnMixedStructThenExtra(
+    uint64 value,
+    MixedEncrypted memory mixed,
+    bytes memory inputProof,
+    bool flag
+  ) public {}
+
+  // NOT ENCRYPTED AT ALL
+
+  function fnNoEncryptedInputs(uint8 value) public {}
+
+  function fnPlainStructArray(Plain[] memory rows) public {}
+
+  // BREAK THE CONVENTION
+
+  // Point 1: a plain parameter interrupts the run.
+  function fnNonContiguousExternals(
+    externalEuint32 a,
+    address to,
+    externalEuint32 b,
+    bytes memory signature
+  ) public {}
+
+  // Points 1 and 4: two runs, each with its own signature.
+  function fnTwoRunsTwoProofs(
+    externalEuint32 a,
+    bytes memory proofA,
+    externalEuint32 b,
+    bytes memory proofB
+  ) public {}
+
+  // Point 3: no signature.
+  function fnMissingProofSlot(externalEuint32 amount) public {}
+
+  // Point 3: the run is followed by something other than `bytes`.
+  function fnRunFollowedByNonBytes(externalEuint32 a, uint256 value) public {}
+
+  // Point 3: the signature comes before the run.
+  function fnProofBeforeExternals(bytes memory inputProof, externalEuint32 a) public {}
+
+  // Point 3, and no check can see it: `data` sits where the signature belongs, and both are
+  // plain `bytes` in the ABI.
+  function fnTwoBytesAfterRun(externalEuint32 a, bytes memory data, bytes memory inputProof) public {}
 
   // OUTPUTS
 

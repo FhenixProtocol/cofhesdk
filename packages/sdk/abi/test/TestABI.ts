@@ -787,6 +787,75 @@ export const TestABI = [
     outputs: [],
     stateMutability: 'nonpayable',
   },
+  // Valid: a struct with a plain field between two encrypted ones is one member of the run.
+  {
+    type: 'function',
+    name: 'fnMixedStructThenExtra',
+    inputs: [
+      { name: 'value', type: 'uint64', internalType: 'uint64' },
+      {
+        name: 'mixed',
+        type: 'tuple',
+        internalType: 'struct ABITest.MixedEncrypted',
+        components: [
+          { name: 'a', type: 'bytes32', internalType: 'externalEuint64' },
+          { name: 'c', type: 'uint32', internalType: 'uint32' },
+          { name: 'b', type: 'bytes32', internalType: 'externalEbool' },
+        ],
+      },
+      { name: 'inputProof', type: 'bytes', internalType: 'bytes' },
+      { name: 'flag', type: 'bool', internalType: 'bool' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Invalid: two runs, each with its own signature.
+  {
+    type: 'function',
+    name: 'fnTwoRunsTwoProofs',
+    inputs: [
+      { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+      { name: 'proofA', type: 'bytes', internalType: 'bytes' },
+      { name: 'b', type: 'bytes32', internalType: 'externalEuint32' },
+      { name: 'proofB', type: 'bytes', internalType: 'bytes' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Invalid: the run is followed by something other than `bytes`.
+  {
+    type: 'function',
+    name: 'fnRunFollowedByNonBytes',
+    inputs: [
+      { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+      { name: 'value', type: 'uint256', internalType: 'uint256' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Invalid: the signature comes before the run.
+  {
+    type: 'function',
+    name: 'fnProofBeforeExternals',
+    inputs: [
+      { name: 'inputProof', type: 'bytes', internalType: 'bytes' },
+      { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Invalid, and no check can see it: `data` sits where the signature belongs.
+  {
+    type: 'function',
+    name: 'fnTwoBytesAfterRun',
+    inputs: [
+      { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+      { name: 'data', type: 'bytes', internalType: 'bytes' },
+      { name: 'inputProof', type: 'bytes', internalType: 'bytes' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
   // Invalid: nothing follows the encrypted input.
   {
     type: 'function',
