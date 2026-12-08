@@ -30,11 +30,11 @@ export const DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS = 0;
 /** Wait between two access-denied retries. */
 export const ACCESS_DENIED_RETRY_INTERVAL_MS = 1000;
 
-/** A 5xx other than 500, or a request that got no answer, is sent again at most this many times in a row. */
+/** A request that got a temporary server error, or no answer, is sent again at most this many times in a row. */
 export const TRANSIENT_MAX_RETRIES = 3;
 
 /**
- * Wait before sending a submit again after a 5xx other than 500 or after no answer at all: random, up to 1 s, then
+ * Wait before sending a submit again after a temporary server error or after no answer at all: random, up to 1 s, then
  * 2 s, then 4 s. Clients that failed together do not all come back at the same moment. The wait
  * never runs past `remainingMs`, the time left in the caller's budget.
  */
@@ -50,9 +50,11 @@ export type SubmitRetryableStatus = 204;
  * - `access-denied`: the network answers "access denied" for a handle whose grant it has not seen
  *   yet, the same way it does for a handle the caller may never read. Only the caller knows a grant
  *   is on its way, so this is retried only inside the window the caller asked for (0 by default).
- * - `server-temporary-error`: the answer is a 5xx other than 500, with or without an error code in the body.
- *   500 is a fault that sending the request again does not fix. The verify request has the same
- *   rule.
+ * - `server-temporary-error`: the answer is a 5xx other than 500 and its body has no error code of
+ *   the API. Such an answer comes from what stands in front of the network (a load balancer while
+ *   the service restarts), not from the network itself. The network says "send it again" with a
+ *   204, and every error it sends has a code; some of its coded 502s are refusals that a resend does
+ *   not change (`commitment_mismatch`), so an answer with a code is never retried for this reason.
  * - `no-response`: no answer arrived at all, so there is no status and no error answer to read.
  *   The caller passes it when the request itself failed.
  *
@@ -96,6 +98,9 @@ export function normalizeAccessDeniedRetryTimeoutMs(params: {
 
 function submitRetryReason(status: number, apiErrorCode: string | undefined): SubmitRetryReason | undefined {
   if (apiErrorCode === 'acp_denied' || apiErrorCode === 'not_publicly_allowed') return 'access-denied';
+  // An error code means the network itself answered, and it marks what is retryable with a 204.
+  if (apiErrorCode !== undefined) return undefined;
+  // 500 is a fault that sending the request again does not fix.
   if (status > 500 && status < 600) return 'server-temporary-error';
   return undefined;
 }
@@ -218,7 +223,7 @@ export async function submitUntilResult<T>(params: {
   let attemptIndex = 0;
   // Only a 204 ends the shorter first wait; a retry after an error has its own wait.
   let firstNotReadyWait = true;
-  // Retries in a row after a 5xx other than 500 or after no answer at all, counted together. Any
+  // Retries in a row after a temporary server error or after no answer at all, counted together. Any
   // other answer starts the count again.
   let transientRetries = 0;
 

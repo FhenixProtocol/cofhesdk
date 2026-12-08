@@ -70,18 +70,13 @@ describe('decrypt/sealoutput API-RESPONSES.md error-code coverage', () => {
 
       const expectedCode = SHARED_ERROR_CASES.find((c) => c.error === error)!.cofheErrorCode;
 
-      const pending = run({ ctHash: 1n, chainId: 1, acp: {} as any, thresholdNetworkUrl } as any);
-      const assertion = expect(pending).rejects.toMatchObject({
+      await expect(run({ ctHash: 1n, chainId: 1, acp: {} as any, thresholdNetworkUrl } as any)).rejects.toMatchObject({
         code: expectedCode,
         apiErrorCode: error,
         httpStatus: status,
         message: expect.stringContaining(`backend said ${error}`),
       });
-      // A 5xx other than 500 is sent again three times before the caller gets this error.
-      await vi.advanceTimersByTimeAsync(7000);
-
-      await assertion;
-      expect(fetchMock).toHaveBeenCalledTimes(status > 500 ? 4 : 1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('falls back to the operation-level generic code for an unrecognized future error code', async () => {

@@ -3,12 +3,13 @@ import { tnDecryptV2 } from '../decrypt/tnDecryptV2.js';
 import { tnSealOutputV2 } from '../decrypt/tnSealOutputV2.js';
 import { CofheErrorCode } from '../error.js';
 
-// A temporary failure on the network's side: no answer at all, or a 5xx other than 500. The submit
-// loop sends the same request again, a few times.
+// The network itself did not answer: no answer at all, or a 5xx other than 500 without an error code
+// of the API (what a load balancer sends while the service restarts). The submit loop sends the same
+// request again, a few times. An answer with an error code is final.
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
-describe('submit retry after a 5xx or no answer', () => {
+describe('submit retry when the network itself did not answer', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -47,29 +48,22 @@ describe('submit retry after a 5xx or no answer', () => {
       expect(fetchMock.mock.calls[1][1].body).toBe(fetchMock.mock.calls[0][1].body);
     });
 
-    it('does not retry a 500: sending it again does not fix it', async () => {
-      fetchMock.mockResolvedValueOnce(json(500, { error: 'internal_error' }));
+    it.each([
+      { status: 500, error: 'internal_error', code: CofheErrorCode.InternalError },
+      { status: 502, error: 'ct_source_error', code: CofheErrorCode.CtSourceError },
+      { status: 504, error: 'ct_source_timeout', code: CofheErrorCode.CtSourceTimeout },
+    ])('does not retry a $status with the code $error: the network itself answered', async (c) => {
+      fetchMock.mockResolvedValueOnce(json(c.status, { error: c.error }));
 
-      await expect(call()).rejects.toMatchObject({ code: CofheErrorCode.InternalError });
+      await expect(call()).rejects.toMatchObject({ code: c.code, apiErrorCode: c.error, httpStatus: c.status });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it.each([
-      { status: 502, error: 'ct_source_error', code: CofheErrorCode.CtSourceError },
-      { status: 504, error: 'ct_source_timeout', code: CofheErrorCode.CtSourceTimeout },
-    ])('retries a $status with the code $error, and the caller gets that code when it stays', async (c) => {
-      fetchMock.mockImplementation(async () => json(c.status, { error: c.error }));
+    it('does not retry a 500 without an error code', async () => {
+      fetchMock.mockResolvedValueOnce(new Response('Internal Server Error', { status: 500 }));
 
-      const pending = call();
-      const assertion = expect(pending).rejects.toMatchObject({
-        code: c.code,
-        apiErrorCode: c.error,
-        httpStatus: c.status,
-      });
-      await vi.advanceTimersByTimeAsync(3500);
-
-      await assertion;
-      expect(fetchMock).toHaveBeenCalledTimes(4);
+      await expect(call()).rejects.toMatchObject({ code: failed, httpStatus: 500 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it.each([502, 504])('sends the request again after a %i without an error code', async (status) => {

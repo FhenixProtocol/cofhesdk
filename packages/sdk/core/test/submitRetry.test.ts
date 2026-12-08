@@ -56,9 +56,10 @@ describe('readSubmitError', () => {
     expect(await reason(500)).toBeUndefined();
     expect(await reason(401, 'acp_denied')).toBe('access-denied');
     expect(await reason(403, 'not_publicly_allowed')).toBe('access-denied');
-    // An error code in the body does not change it.
-    expect(await reason(502, 'ct_source_error')).toBe('server-temporary-error');
-    expect(await reason(504, 'ct_source_timeout')).toBe('server-temporary-error');
+    // With an error code the network itself answered: final, whatever the status.
+    expect(await reason(502, 'ct_source_error')).toBeUndefined();
+    expect(await reason(502, 'commitment_mismatch')).toBeUndefined();
+    expect(await reason(504, 'ct_source_timeout')).toBeUndefined();
     expect(await reason(500, 'internal_error')).toBeUndefined();
   });
 });
