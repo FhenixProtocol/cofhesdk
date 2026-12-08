@@ -71,6 +71,32 @@ await walletClient.writeContract(request); // { address, abi, functionName, args
 - The called contract is the consuming contract: the one that calls `FHE.asEuint*`, and the only one the signature works for. `.setConsumingContract(other)` overrides it.
 - With ethers, spread the arguments: `contract.setValue(...request.args)`.
 
+### Which functions `encryptCall` handles
+
+`encryptCall` relies on one convention for where a function takes its encrypted inputs and their signature. A function follows it when:
+
+1. Its encrypted inputs form a single uninterrupted run of parameters.
+2. Each parameter in the run is an `external*` value, an array of them, or a struct that contains at least one at any depth. Such a struct may also hold plain fields.
+3. The run is followed directly by one `bytes` parameter, the signature.
+4. That one signature covers every encrypted input of the call.
+5. Any parameters may come before the run.
+6. Any parameters may come after the signature.
+
+```solidity
+// Follows the convention.
+function add(uint256 id, externalEuint32 a, externalEuint32 b, bytes memory signature, bool flag) external;
+
+// Does not: the run is interrupted, and there are two signatures.
+function addEach(externalEuint32 a, bytes memory sigA, externalEuint32 b, bytes memory sigB) external;
+```
+
+Two things the SDK cannot see in an ABI:
+
+- **Which parameters are encrypted, without `internalType`.** An encrypted parameter is recognised by its `internalType` and by nothing else. In an ABI without these fields, an `externalEuint32` is an ordinary `bytes32`.
+- **Whether the `bytes` after the run is the signature.** A signature is a plain `bytes`, so the first `bytes` after the run is taken as the signature. For `f(externalEuint32 a, bytes data, bytes signature)` the SDK would place the signature in `data`. Keep the signature directly after the encrypted inputs.
+
+For a function that does not follow the convention, use `encryptInputs` and place the results yourself.
+
 ### When you need more control: `encryptInputs`
 
 `encryptInputs` is the lower level under `encryptCall`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
