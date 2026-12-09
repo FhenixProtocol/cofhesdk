@@ -2,9 +2,11 @@
 pragma solidity ^0.8.13;
 
 import { CofheTest } from '../contracts/CofheTest.sol';
-import { InvalidAddress } from '@cofhe/mock-contracts/contracts/MockTaskManager.sol';
+import { ITaskManagerErrors } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol';
+import { IAccessControl } from '@openzeppelin/contracts/access/IAccessControl.sol';
 
-/// @notice MockTaskManager implements the TaskManager's access list functions (cofhe-contracts 1.0.2).
+/// @notice MockTaskManager inherits the TaskManager's access list, role check included.
+///         `deployMocks()` gives TM_ADMIN every role.
 contract MockAccessListTest is CofheTest {
   event AccessGranted(address indexed account);
   event AccessRevoked(address indexed account);
@@ -27,6 +29,7 @@ contract MockAccessListTest is CofheTest {
     emit AccessGranted(ALICE);
     vm.expectEmit(true, false, false, false, address(mockTaskManager));
     emit AccessGranted(BOB);
+    vm.prank(TM_ADMIN);
     mockTaskManager.addToAccessList(_accounts(ALICE, BOB));
 
     assertTrue(mockTaskManager.accessList(ALICE));
@@ -34,12 +37,14 @@ contract MockAccessListTest is CofheTest {
   }
 
   function testRemoveFromAccessList() public {
+    vm.prank(TM_ADMIN);
     mockTaskManager.addToAccessList(_accounts(ALICE, BOB));
 
     address[] memory alice = new address[](1);
     alice[0] = ALICE;
     vm.expectEmit(true, false, false, false, address(mockTaskManager));
     emit AccessRevoked(ALICE);
+    vm.prank(TM_ADMIN);
     mockTaskManager.removeFromAccessList(alice);
 
     assertFalse(mockTaskManager.accessList(ALICE));
@@ -47,10 +52,24 @@ contract MockAccessListTest is CofheTest {
   }
 
   function testRejectsTheZeroAddress() public {
-    vm.expectRevert(InvalidAddress.selector);
+    vm.startPrank(TM_ADMIN);
+    vm.expectRevert(ITaskManagerErrors.InvalidAddress.selector);
     mockTaskManager.addToAccessList(_accounts(ALICE, address(0)));
 
-    vm.expectRevert(InvalidAddress.selector);
+    vm.expectRevert(ITaskManagerErrors.InvalidAddress.selector);
     mockTaskManager.removeFromAccessList(_accounts(address(0), BOB));
+    vm.stopPrank();
+  }
+
+  function testRejectsACallerWithoutTheRole() public {
+    vm.expectRevert(
+      abi.encodeWithSelector(
+        IAccessControl.AccessControlUnauthorizedAccount.selector,
+        ALICE,
+        mockTaskManager.ACCESS_LIST_MANAGER_ROLE()
+      )
+    );
+    vm.prank(ALICE);
+    mockTaskManager.addToAccessList(_accounts(ALICE, BOB));
   }
 }

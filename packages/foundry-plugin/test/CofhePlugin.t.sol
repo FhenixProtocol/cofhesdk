@@ -5,7 +5,7 @@ import { Test } from 'forge-std/Test.sol';
 import { CofheTest } from '../contracts/CofheTest.sol';
 import { CofheClient, SharedACPExport } from '../contracts/CofheClient.sol';
 import { ACP } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/Permissioned.sol';
-import { ZK_VERIFIER_SIGNER_ADDRESS } from '@cofhe/mock-contracts/contracts/MockCoFHE.sol';
+import { ZK_VERIFIER_SIGNER_ADDRESS } from '@cofhe/mock-contracts/contracts/MockAddresses.sol';
 import '@fhenixprotocol/cofhe-contracts/FHE.sol';
 
 /// @dev Helper contract that stores encrypted values and exposes ACL operations.
@@ -142,11 +142,11 @@ contract CofheTestUtilsTest is CofheTest {
   // --------------- deployMocks ---------------
 
   function testDeployMocks_contractsExist() public view {
-    assertTrue(mockAddressBook.exists());
-    assertTrue(mockTaskManager.exists());
-    assertTrue(mockAcl.exists());
-    assertTrue(mockZkVerifier.exists());
-    assertTrue(mockThresholdNetwork.exists());
+    assertGt(address(mockAddressBook).code.length, 0);
+    assertGt(address(mockTaskManager).code.length, 0);
+    assertGt(address(mockAcl).code.length, 0);
+    assertGt(address(mockZkVerifier).code.length, 0);
+    assertGt(address(mockThresholdNetwork).code.length, 0);
   }
 
   function testDeployMocks_contractsLinked() public view {

@@ -1,25 +1,8 @@
 import { type HardhatRuntimeEnvironment } from 'hardhat/types';
 import chalk from 'chalk';
-import { Contract, Wallet } from 'ethers';
+import { Contract } from 'ethers';
 
-import {
-  MockCoFHEAddressBookArtifact,
-  MockTaskManagerArtifact,
-  MockACLArtifact,
-  ACPTimestampRevokerArtifact,
-  ACPShareRegistryArtifact,
-  MockERC1967ProxyArtifact,
-  MockZkVerifierArtifact,
-  MockThresholdNetworkArtifact,
-} from '@cofhe/mock-contracts';
-
-import {
-  TASK_MANAGER_ID,
-  MOCKS_ZK_VERIFIER_SIGNER_ADDRESS,
-  MOCKS_DECRYPT_RESULT_SIGNER_PRIVATE_KEY,
-  MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY,
-} from '@cofhe/sdk';
-import { deployMockContractFromArtifact } from './utils';
+import { deployMockStack, type MockDeployHost } from '@cofhe/mock-contracts';
 
 // Deployment
 
@@ -62,65 +45,23 @@ export const deployMocks = async (
 
   log('vv', chalk.bold('cofhe-hardhat-plugin :: deploy mocks'), 0);
 
-  // Deploy mock contracts
-  const addressBook = await deployMockAddressBook(hre);
-  logDeployment('MockCoFHEAddressBook', await addressBook.getAddress());
-
-  const taskManager = await deployMockTaskManager(hre);
-  logDeployment('MockTaskManager', await taskManager.getAddress());
-
-  await registerTaskManager(addressBook, taskManager);
-  log('vv', 'TaskManager registered in CoFHEAddressBook', 2);
-
-  const acl = await deployMockACL(hre);
-  logDeployment('MockACL', await acl.getAddress());
-
-  // ACP (ACP V3): default revoker (verification is inherited by the ACL)
-  const acpRevoker = await deployMockContractFromArtifact(hre, ACPTimestampRevokerArtifact);
-  logDeployment('ACPTimestampRevoker', await acpRevoker.getAddress());
-  await (await acl.setDefaultRevokerContract(await acpRevoker.getAddress())).wait();
-  log('vv', 'Default revoker contract set in ACL', 2);
-
-  // ACP: on-chain hand-off for sharing ACPs
-  // The production contract (upgradeable): behind a proxy, initialized with the deployer as admin
-  const acpShareRegistryImpl = await deployMockContractFromArtifact(hre, ACPShareRegistryArtifact);
-  const [registryAdmin] = await hre.ethers.getSigners();
-  const acpShareRegistryProxy = await deployMockContractFromArtifact(hre, MockERC1967ProxyArtifact, [
-    await acpShareRegistryImpl.getAddress(),
-    acpShareRegistryImpl.interface.encodeFunctionData('initialize', [registryAdmin.address]),
-  ]);
-  const acpShareRegistry = acpShareRegistryImpl.attach(await acpShareRegistryProxy.getAddress()) as Contract;
-  logDeployment('ACPShareRegistry', await acpShareRegistry.getAddress());
-  await (await acl.setShareRegistry(await acpShareRegistry.getAddress())).wait();
-  log('vv', 'Share registry set in ACL', 2);
-
-  await linkTaskManagerAndACL(taskManager, acl);
-  log('vv', 'ACL address set in TaskManager, TaskManager address set in ACL', 2);
-
-  await setVerifierSigner(taskManager);
-  log('vv', 'Verifier signer set', 2);
-
-  await setDecryptResultSigner(taskManager);
-  log('vv', 'Decrypt result signer set', 2);
-
-  await fundZkVerifierSigner(hre);
-  log('vv', `ZkVerifier signer (${MOCKS_ZK_VERIFIER_SIGNER_ADDRESS}) funded`, 1);
-
-  const zkVerifierSignerBalance = await getZkVerifierSignerBalance(hre);
-  log('vv', `ETH balance: ${zkVerifierSignerBalance.toString()}`, 2);
-
-  const zkVerifier = await deployMockZkVerifier(hre);
-  logDeployment('MockZkVerifier', await zkVerifier.getAddress());
-
-  const thresholdNetwork = await deployMockThresholdNetwork(hre, taskManager, acl);
-  logDeployment('MockThresholdNetwork', await thresholdNetwork.getAddress());
-
-  // The TaskManager is placed with hardhat_setCode, so its `logOps = true` initializer never runs
-  // and logging starts off. Turn it on here when the config asks for it.
-  if (hre.config.cofhe.logMocks) {
-    await (await taskManager.setLogOps(true)).wait();
-    log('vv', 'FHE operation logs enabled', 2);
-  }
+  // The deployment itself is shared with the Hardhat 3 plugin; this supplies the chain operations.
+  const [admin] = await hre.ethers.getSigners();
+  const host: MockDeployHost = {
+    admin: admin.address,
+    readArtifact: (contractName) => hre.artifacts.readArtifact(contractName),
+    setCode: (address, code) => hre.network.provider.send('hardhat_setCode', [address, code]),
+    setBalance: (address, wei) => hre.network.provider.send('hardhat_setBalance', [address, '0x' + wei.toString(16)]),
+    write: async ({ address, abi, functionName, args }) => {
+      const tx = await new Contract(address, abi, admin).getFunction(functionName)(...args);
+      await tx.wait();
+    },
+    read: ({ address, abi, functionName, args }) =>
+      new Contract(address, abi, admin).getFunction(functionName).staticCall(...args),
+    onDeployed: logDeployment,
+    onNote: (message) => log('vv', message, 2),
+  };
+  await deployMockStack(host, { logMocks: hre.config.cofhe.logMocks });
 
   log('v', chalk.bold('cofhe-hardhat-plugin :: mocks deployed'), 0);
 
@@ -139,119 +80,6 @@ export const deployMocks = async (
 
 const getIsHardhat = async (hre: HardhatRuntimeEnvironment) => {
   return hre.network.name === 'hardhat';
-};
-
-const deployMockAddressBook = async (hre: HardhatRuntimeEnvironment) => {
-  // Deploy MockCoFHEAddressBook to the address FHE.sol resolves the TaskManager through
-  const addressBook = await deployMockContractFromArtifact(hre, MockCoFHEAddressBookArtifact);
-
-  // Check if MockCoFHEAddressBook exists
-  const bookExists = await addressBook.exists();
-  if (!bookExists) {
-    throw new Error('MockCoFHEAddressBook does not exist');
-  }
-
-  return addressBook;
-};
-
-const registerTaskManager = async (addressBook: Contract, taskManager: Contract) => {
-  const setTmTx = await addressBook.setTm(TASK_MANAGER_ID, await taskManager.getAddress());
-  await setTmTx.wait();
-};
-
-const deployMockTaskManager = async (hre: HardhatRuntimeEnvironment) => {
-  const [signer] = await hre.ethers.getSigners();
-
-  // Deploy MockTaskManager
-  const taskManager = await deployMockContractFromArtifact(hre, MockTaskManagerArtifact);
-
-  // Initialize MockTaskManager
-  const initTx = await taskManager.initialize(signer.address);
-  await initTx.wait();
-
-  const securityZonesTx = await taskManager.setSecurityZones(0, 1);
-  await securityZonesTx.wait();
-
-  // Check if MockTaskManager exists
-  const tmExists = await taskManager.exists();
-  if (!tmExists) {
-    throw new Error('MockTaskManager does not exist');
-  }
-
-  return taskManager;
-};
-
-const deployMockACL = async (hre: HardhatRuntimeEnvironment): Promise<Contract> => {
-  // Deploy MockACL (uses ethers to deploy to ensure constructor called and EIP712 domain set)
-  const acl = await deployMockContractFromArtifact(hre, MockACLArtifact);
-
-  // Check if ACL exists
-  const exists = await acl.exists();
-  if (!exists) {
-    throw new Error('MockACL does not exist');
-  }
-
-  return acl;
-};
-
-const fundZkVerifierSigner = async (hre: HardhatRuntimeEnvironment) => {
-  const zkVerifierSigner = await hre.ethers.getSigner(MOCKS_ZK_VERIFIER_SIGNER_ADDRESS);
-  await hre.network.provider.send('hardhat_setBalance', [
-    zkVerifierSigner.address,
-    '0x' + hre.ethers.parseEther('10').toString(16),
-  ]);
-};
-
-const getZkVerifierSignerBalance = async (hre: HardhatRuntimeEnvironment) => {
-  return hre.ethers.provider.getBalance(MOCKS_ZK_VERIFIER_SIGNER_ADDRESS);
-};
-
-const linkTaskManagerAndACL = async (taskManager: Contract, acl: Contract) => {
-  const aclAddress = await acl.getAddress();
-  const linkAclTx = await taskManager.setACLContract(aclAddress);
-  await linkAclTx.wait();
-
-  const linkTaskManagerTx = await acl.setTaskManager(await taskManager.getAddress());
-  await linkTaskManagerTx.wait();
-};
-
-const setVerifierSigner = async (taskManager: Contract) => {
-  const signer = new Wallet(MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY);
-  const setSignerTx = await taskManager.setVerifierSigner(signer.address);
-  await setSignerTx.wait();
-};
-
-const setDecryptResultSigner = async (taskManager: Contract) => {
-  const signer = new Wallet(MOCKS_DECRYPT_RESULT_SIGNER_PRIVATE_KEY);
-  const setSignerTx = await taskManager.setDecryptResultSigner(signer.address);
-  await setSignerTx.wait();
-};
-
-const deployMockZkVerifier = async (hre: HardhatRuntimeEnvironment) => {
-  const zkVerifier = await deployMockContractFromArtifact(hre, MockZkVerifierArtifact);
-
-  const zkVerifierExists = await zkVerifier.exists();
-  if (!zkVerifierExists) {
-    throw new Error('MockZkVerifier does not exist');
-  }
-
-  return zkVerifier;
-};
-
-const deployMockThresholdNetwork = async (hre: HardhatRuntimeEnvironment, taskManager: Contract, acl: Contract) => {
-  const thresholdNetwork = await deployMockContractFromArtifact(hre, MockThresholdNetworkArtifact);
-
-  // Initialize MockThresholdNetwork
-  const initTx = await thresholdNetwork.initialize(await taskManager.getAddress(), await acl.getAddress());
-  await initTx.wait();
-
-  // Check if MockThresholdNetwork exists
-  const exists = await thresholdNetwork.exists();
-  if (!exists) {
-    throw new Error('MockThresholdNetwork does not exist');
-  }
-
-  return thresholdNetwork;
 };
 
 // Logging

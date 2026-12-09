@@ -5,19 +5,75 @@
 [license]: https://opensource.org/licenses/MIT
 [license-badge]: https://img.shields.io/badge/License-MIT-blue.svg
 
-A mock smart contract library for testing CoFHE (Confidential Computing Framework for Homomorphic Encryption) with FHE primitives. This package provides mock implementations of core CoFHE contracts for development and testing purposes.
+A mock smart contract library for testing CoFHE (Confidential Computing Framework for Homomorphic Encryption) with FHE primitives. This package provides the core CoFHE contracts for development and testing, with the work of the off-chain coprocessor done on-chain.
 
 ## Features
 
-- Mock implementations of core CoFHE contracts:
+- The CoFHE contracts a test chain needs:
   - MockCoFHEAddressBook (deployed at FHE.sol's `COFHE_ADDRESS_BOOK`, resolves the TaskManager)
-  - MockTaskManager
+  - MockTaskManager, the real `TaskManager` from `@fhenixprotocol/cofhe-contracts` plus the mock work
+  - MockACL, the real `ACL`
   - MockThresholdNetwork
   - MockZkVerifier
-  - ACL (Access Control List)
-- Synchronous operation simulation with mock delays
+- Synchronous operation simulation: the result of an FHE operation exists as soon as the transaction does
 - On-chain access to unencrypted values for testing
-- Compatible with the main `@fhenixprotocol/cofhe-contracts` package
+- The same validation, access control, events and errors as the deployed contracts
+
+## What is real and what is mocked
+
+`MockTaskManager` and `MockACL` inherit the production contracts published in `@fhenixprotocol/cofhe-contracts` (`internal/host-chain/contracts/TaskManager.sol` and `ACL.sol`). They do not re-implement them.
+
+| Part                                                                  | Source                                                                       |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Input validation, return type checks, security zones                  | real `TaskManager` and `TaskManagerLib`                                      |
+| Handle derivation, `TaskCreated` and `InputVerified` events           | real                                                                         |
+| Roles, the kill switch (`enable` / `disable`), access list, deny list | real                                                                         |
+| Decrypt result verification and storage                               | real (`PlaintextsStorage`, deployed by the mock when it is initialized)      |
+| ACL permissions, ACP checks, sharing                                  | real `ACL`                                                                   |
+| Computing the result of an FHE operation                              | mock: done on-chain right after the task is created, kept next to the handle |
+| Logging of FHE operations and `FHE.allow*` calls                      | mock                                                                         |
+| Initialization without a proxy                                        | mock: `MOCK_initialize` on the task manager and on the ACL                   |
+
+A test that passes against the mocks therefore went through the checks the deployed contracts make. For example, `createTask` with a `returnType` that is not the type the operation yields reverts with `ReturnTypeMismatch`, as it does on a live network.
+
+### Admin calls and roles
+
+The real contracts gate admin calls by role, not by an owner. The account passed to `MockTaskManager.MOCK_initialize(admin)` gets `DEFAULT_ADMIN_ROLE` and every operational role (`PAUSER_ROLE`, `SECURITY_ZONE_MANAGER_ROLE`, `ACCESS_LIST_MANAGER_ROLE`, `VERIFIER_SIGNER_MANAGER_ROLE`, `DECRYPT_SIGNER_MANAGER_ROLE`, `CONFIG_MANAGER_ROLE`, `UPGRADER_ROLE`). The Hardhat plugins use the first signer; the Foundry plugin uses `TM_ADMIN`.
+
+- An admin call from any other account reverts with OpenZeppelin's `AccessControlUnauthorizedAccount(account, role)`.
+- `addToAccessList` / `removeFromAccessList` (and `FHE.addToAccessList` / `FHE.removeFromAccessList` from a contract) need `ACCESS_LIST_MANAGER_ROLE`. Grant it to the contract under test with `grantRole` from the admin.
+- Both signers are set to the mock signers the SDK signs with. Setting one to the zero address with `setVerifierSigner` / `setDecryptResultSigner` turns that signature check off.
+
+### Deploying the mocks yourself
+
+The plugins do this for you. For a custom setup in TypeScript, call `deployMockStack` from this package. It needs a few chain operations from you (read a compiled artifact, set code, set a balance, send and read a call) and does the rest:
+
+```ts
+import { deployMockStack, type MockDeployHost } from '@cofhe/mock-contracts';
+
+const host: MockDeployHost = {
+  admin, // becomes admin of the mocks
+  readArtifact, // (contractName) => { deployedBytecode, deployedLinkReferences }
+  setCode, // hardhat_setCode / anvil_setCode
+  setBalance,
+  write, // send a call from `admin` and wait for it
+  read,
+};
+const addresses = await deployMockStack(host);
+```
+
+The Hardhat plugins are thin callers of this function, so they deploy the same stack.
+
+The wiring is not in that function. It is in the contracts, so the Foundry plugin gets the same result from the same calls:
+
+- `MockTaskManager.MOCK_initialize(admin)` gives `admin` every role, registers the task manager in the address book, points it at the ACL's fixed address, opens security zones 0 and 1, sets the two mock signers, and deploys `PlaintextsStorage`.
+- `MockACL.MOCK_initialize(admin, taskManager)` initializes the ACL, then deploys the ACP revoker and share registry and registers them. Read them back with `defaultRevokerContract()` and `shareRegistry()`.
+
+What is left for a deployer is placing code. `MockTaskManager`'s bytecode has a placeholder for `TaskManagerLib` and must be linked against the library's address (`linkBytecode` in this package). The ACL is placed by setting code as well: compiled without the optimizer it is over the 24KB limit of a normal deployment.
+
+The fixed addresses are declared once, in `contracts/MockAddresses.sol`; the artifacts (`MockTaskManagerArtifact.fixedAddress` and so on) are generated from it.
+
+Solidity code that needs the task manager's errors or the handle helpers imports them from `@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol` (`ITaskManagerErrors`, `TMCommon`).
 
 ## Installation
 
@@ -117,7 +173,7 @@ During the execution of a mock FHE operation, say `FHE.add(euint8 ctHashA, euint
 
 For tx-oriented decryption, the consumer calls the Threshold Network decrypt endpoint and receives the plaintext together with a signature binding that plaintext to the `ctHash`. Contracts can then use that signature with `FHE.publishDecryptResult(...)` or `FHE.verifyDecryptResult(...)`.
 
-When working with the mocks, the equivalent result is produced by the mock contracts. A random number between 1 and 10 is generated to simulate async delay, but the flow still resolves to the same kind of tx-ready decrypt result.
+When working with the mocks, the equivalent result is produced by the mock contracts: `MockThresholdNetwork` returns the plaintext and the SDK signs it with the mock decrypt signer. Publishing and verifying it then run through the real `TaskManager` code, which checks the signature and stores the result in `PlaintextsStorage`.
 
 ### ZkVerifying
 

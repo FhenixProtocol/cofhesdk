@@ -380,7 +380,7 @@ The protocol’s trust boundary here is not “an HTTP endpoint”, it’s **an 
 
 - The on-chain trust anchor is the **Task Manager** contract (the CoFHE system contract your app uses via `FHE.sol`).
 - When a contract receives an `EncryptedInput` (ctHash + metadata + signature), the Task Manager verifies the signature and accepts the input only if it was signed by the configured **verifier signer**.
-  - You can see the exact mechanism in the mocks: `MockTaskManager.verifyInput()` recovers the signer and compares it against `verifierSigner`.
+  - The mocks run this same code: `MockTaskManager` inherits the real `TaskManager`, whose `batchVerifyInputs()` recovers the signer and compares it against `verifierSigner`.
 
 Operationally, in production the verifier service/API returns signatures that are produced by the verifier’s authorized signing authority _after_ the ZK proof checks pass. How that signing authority is implemented is intentionally an off-chain concern (it could be a single signer, an HSM-backed key, or a distributed/threshold signer), but the on-chain rule is stable: **only signatures from the authorized verifier identity are accepted**.
 
@@ -639,8 +639,9 @@ This allows developers to:
 - `packages/sdk/core/encrypt/cofheMocksZkVerifySign.ts` - Encryption in mock mode
 - `packages/sdk/core/decrypt/cofheMocksDecryptForTx.ts` - decryptForTx in mock mode
 - `packages/sdk/core/decrypt/cofheMocksDecryptForView.ts` - Decrypting in view calls (mock mode)
-- `packages/mock-contracts/contracts/MockTaskManager.sol` - Main mock contract
-- `packages/mock-contracts/contracts/MockACL.sol` - Permission management
+- `packages/mock-contracts/contracts/MockTaskManager.sol` - The real `TaskManager` from cofhe-contracts, plus the mock work (computes and stores the plaintext result of each task)
+- `packages/mock-contracts/contracts/MockCoFHE.sol` - The mock work itself: plaintext storage, the FHE operations on plaintexts, logging, gas tracking
+- `packages/mock-contracts/contracts/MockACL.sol` - The real `ACL` from cofhe-contracts, with an initializer for running without a proxy
 
 **Client API:**
 

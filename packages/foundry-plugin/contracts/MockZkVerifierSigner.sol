@@ -5,7 +5,7 @@ pragma solidity >=0.8.19 <0.9.0;
 
 import { Test } from 'forge-std/Test.sol';
 import { UnsignedEncryptedInput } from '@fhenixprotocol/cofhe-contracts/ICofhe.sol';
-import { ZK_VERIFIER_SIGNER_PRIVATE_KEY } from '@cofhe/mock-contracts/contracts/MockCoFHE.sol';
+import { ZK_VERIFIER_SIGNER_PRIVATE_KEY } from '@cofhe/mock-contracts/contracts/MockAddresses.sol';
 
 /**
  * @dev Generates valid signatures for encrypted inputs.

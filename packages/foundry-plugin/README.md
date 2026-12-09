@@ -17,7 +17,6 @@ Add to `foundry.toml`:
 libs = ["node_modules", "lib"]
 remappings = [
   "forge-std/=node_modules/forge-std/src/",
-  "hardhat/=node_modules/forge-std/src/",
   "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
   "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
   "@fhenixprotocol/cofhe-contracts/=node_modules/@fhenixprotocol/cofhe-contracts/",
@@ -91,6 +90,15 @@ Note: upgrading to a version with this feature will lower existing `forge snapsh
 | `expectPlaintext(handle, value)` | Asserts the plaintext of an encrypted handle matches `value`                                       |
 
 `getPlaintext` and `expectPlaintext` have typed overloads for `ebool`, `euint8`, `euint16`, `euint32`, `euint64`, `euint128`, and `eaddress`.
+
+### Admin calls on the mocks
+
+`MockTaskManager` and `MockACL` are the production `TaskManager` and `ACL` from `@fhenixprotocol/cofhe-contracts` with the coprocessor's work added, so their admin calls are gated by role as on a live network.
+
+- `deployMocks()` gives `TM_ADMIN` every TaskManager role. Call admin functions as that account: `vm.prank(TM_ADMIN); mockTaskManager.setSecurityZones(0, 2);`. From another account they revert with `AccessControlUnauthorizedAccount`.
+- A contract that calls `FHE.addToAccessList` needs `ACCESS_LIST_MANAGER_ROLE`: `vm.prank(TM_ADMIN); mockTaskManager.grantRole(mockTaskManager.ACCESS_LIST_MANAGER_ROLE(), address(target));`.
+- Your test contract is the admin of `mockAcl`.
+- The task manager's errors are members of `ITaskManagerErrors`, in `@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol`: `vm.expectRevert(ITaskManagerErrors.InvalidAddress.selector)`.
 
 ### `CofheClient`
 

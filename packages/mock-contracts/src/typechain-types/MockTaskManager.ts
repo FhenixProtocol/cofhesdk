@@ -78,52 +78,90 @@ export type ACPStructOutput = [
 export interface MockTaskManagerInterface extends Interface {
   getFunction(
     nameOrSignature:
+      | 'ACCESS_LIST_MANAGER_ROLE'
+      | 'CONFIG_MANAGER_ROLE'
+      | 'DECRYPT_SIGNER_MANAGER_ROLE'
+      | 'DEFAULT_ADMIN_ROLE'
       | 'MOCK_dispatchOperation'
+      | 'MOCK_initialize'
       | 'MOCK_logAllow'
       | 'MOCK_setInEuintKey'
+      | 'PAUSER_ROLE'
+      | 'SECURITY_ZONE_MANAGER_ROLE'
+      | 'UPGRADER_ROLE'
+      | 'UPGRADE_INTERFACE_VERSION'
+      | 'VERIFIER_SIGNER_MANAGER_ROLE'
+      | '_aggregators'
+      | 'acceptDefaultAdminTransfer'
       | 'accessList'
+      | 'accessListEnabled'
       | 'acl'
       | 'addToAccessList'
-      | 'aggregator'
       | 'allow'
       | 'allowForDecryption'
       | 'allowGlobal'
       | 'allowTransient'
       | 'batchVerifyInputs'
-      | 'createDecryptTask'
+      | 'beginDefaultAdminTransfer'
+      | 'cancelDefaultAdminTransfer'
+      | 'changeDefaultAdminDelay'
       | 'createRandomTask'
       | 'createTask'
       | 'decryptResultSigner'
-      | 'exists'
+      | 'defaultAdmin'
+      | 'defaultAdminDelay'
+      | 'defaultAdminDelayIncreaseWait'
+      | 'denyList'
+      | 'disable'
+      | 'disableAccessList'
+      | 'enable'
+      | 'enableAccessList'
       | 'getDecryptResult'
       | 'getDecryptResultSafe'
-      | 'handleDecryptResult'
-      | 'handleError'
+      | 'getRoleAdmin'
+      | 'getVersion'
+      | 'grantRole'
+      | 'hasRole'
       | 'inMockStorage'
+      | 'incVersion'
       | 'initialize'
+      | 'initializeV2'
       | 'isAllowed'
       | 'isAllowedWithPermission'
+      | 'isEnabled'
       | 'isInitialized'
       | 'isPubliclyAllowed'
       | 'logOps'
       | 'mockGasExcluded'
       | 'mockStorage'
+      | 'owner'
+      | 'pendingDefaultAdmin'
+      | 'pendingDefaultAdminDelay'
+      | 'plaintextsStorage'
+      | 'proxiableUUID'
       | 'publishDecryptResult'
       | 'publishDecryptResultBatch'
       | 'receiveCtHash'
       | 'removeFirstLetter'
       | 'removeFromAccessList'
+      | 'renounceRole'
+      | 'revokeRole'
+      | 'rollbackDefaultAdminDelay'
       | 'setACLContract'
-      | 'setAggregator'
       | 'setDecryptResultSigner'
+      | 'setDenyList'
       | 'setLogOps'
       | 'setMockGasExcluded'
+      | 'setPlaintextsStorage'
       | 'setSecurityZoneMax'
       | 'setSecurityZoneMin'
       | 'setSecurityZones'
       | 'setVerifierSigner'
       | 'shareCtHash'
       | 'sliceString'
+      | 'supportsInterface'
+      | 'upgradeToAndCall'
+      | 'verifierSigner'
       | 'verifyDecryptResult'
       | 'verifyDecryptResultBatch'
       | 'verifyDecryptResultBatchSafe'
@@ -134,27 +172,53 @@ export interface MockTaskManagerInterface extends Interface {
     nameOrSignatureOrTopic:
       | 'ACLContractChanged'
       | 'AccessGranted'
+      | 'AccessListEnabledSet'
       | 'AccessRevoked'
       | 'DecryptResultSignerChanged'
       | 'DecryptionResult'
+      | 'DefaultAdminDelayChangeCanceled'
+      | 'DefaultAdminDelayChangeScheduled'
+      | 'DefaultAdminTransferCanceled'
+      | 'DefaultAdminTransferScheduled'
+      | 'DenyListSet'
+      | 'EnabledSet'
+      | 'Initialized'
       | 'InputVerified'
       | 'MockGasConsumed'
+      | 'PlaintextsStorageChanged'
       | 'ProtocolNotification'
+      | 'RoleAdminChanged'
+      | 'RoleGranted'
+      | 'RoleRevoked'
       | 'SecurityZonesChanged'
       | 'TaskCreated'
+      | 'Upgraded'
       | 'VerifierSignerChanged'
+      | 'VersionIncremented'
   ): EventFragment;
 
+  encodeFunctionData(functionFragment: 'ACCESS_LIST_MANAGER_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'CONFIG_MANAGER_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'DECRYPT_SIGNER_MANAGER_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'DEFAULT_ADMIN_ROLE', values?: undefined): string;
   encodeFunctionData(
     functionFragment: 'MOCK_dispatchOperation',
     values: [BigNumberish, BigNumberish, BigNumberish[], BigNumberish]
   ): string;
+  encodeFunctionData(functionFragment: 'MOCK_initialize', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'MOCK_logAllow', values: [string, BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'MOCK_setInEuintKey', values: [BigNumberish, BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'PAUSER_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'SECURITY_ZONE_MANAGER_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'UPGRADER_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'UPGRADE_INTERFACE_VERSION', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'VERIFIER_SIGNER_MANAGER_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: '_aggregators', values: [AddressLike]): string;
+  encodeFunctionData(functionFragment: 'acceptDefaultAdminTransfer', values?: undefined): string;
   encodeFunctionData(functionFragment: 'accessList', values: [AddressLike]): string;
+  encodeFunctionData(functionFragment: 'accessListEnabled', values?: undefined): string;
   encodeFunctionData(functionFragment: 'acl', values?: undefined): string;
   encodeFunctionData(functionFragment: 'addToAccessList', values: [AddressLike[]]): string;
-  encodeFunctionData(functionFragment: 'aggregator', values?: undefined): string;
   encodeFunctionData(functionFragment: 'allow', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'allowForDecryption', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'allowGlobal', values: [BigNumberish]): string;
@@ -163,30 +227,46 @@ export interface MockTaskManagerInterface extends Interface {
     functionFragment: 'batchVerifyInputs',
     values: [UnsignedEncryptedInputStruct[], AddressLike, BytesLike]
   ): string;
-  encodeFunctionData(functionFragment: 'createDecryptTask', values: [BigNumberish, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'beginDefaultAdminTransfer', values: [AddressLike]): string;
+  encodeFunctionData(functionFragment: 'cancelDefaultAdminTransfer', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'changeDefaultAdminDelay', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'createRandomTask', values: [BigNumberish, BigNumberish, BigNumberish]): string;
   encodeFunctionData(
     functionFragment: 'createTask',
     values: [BigNumberish, BigNumberish, BigNumberish[], BigNumberish[]]
   ): string;
   encodeFunctionData(functionFragment: 'decryptResultSigner', values?: undefined): string;
-  encodeFunctionData(functionFragment: 'exists', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'defaultAdmin', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'defaultAdminDelay', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'defaultAdminDelayIncreaseWait', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'denyList', values: [AddressLike]): string;
+  encodeFunctionData(functionFragment: 'disable', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'disableAccessList', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'enable', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'enableAccessList', values?: undefined): string;
   encodeFunctionData(functionFragment: 'getDecryptResult', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'getDecryptResultSafe', values: [BigNumberish]): string;
-  encodeFunctionData(
-    functionFragment: 'handleDecryptResult',
-    values: [BigNumberish, BigNumberish, AddressLike[]]
-  ): string;
-  encodeFunctionData(functionFragment: 'handleError', values: [BigNumberish, string, string]): string;
+  encodeFunctionData(functionFragment: 'getRoleAdmin', values: [BytesLike]): string;
+  encodeFunctionData(functionFragment: 'getVersion', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'grantRole', values: [BytesLike, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'hasRole', values: [BytesLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'inMockStorage', values: [BigNumberish]): string;
-  encodeFunctionData(functionFragment: 'initialize', values: [AddressLike]): string;
+  encodeFunctionData(functionFragment: 'incVersion', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'initialize', values: [AddressLike, BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'initializeV2', values: [AddressLike, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'isAllowed', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'isAllowedWithPermission', values: [ACPStruct, BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'isEnabled', values?: undefined): string;
   encodeFunctionData(functionFragment: 'isInitialized', values?: undefined): string;
   encodeFunctionData(functionFragment: 'isPubliclyAllowed', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'logOps', values?: undefined): string;
   encodeFunctionData(functionFragment: 'mockGasExcluded', values?: undefined): string;
   encodeFunctionData(functionFragment: 'mockStorage', values: [BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'owner', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'pendingDefaultAdmin', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'pendingDefaultAdminDelay', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'plaintextsStorage', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'proxiableUUID', values?: undefined): string;
   encodeFunctionData(functionFragment: 'publishDecryptResult', values: [BigNumberish, BigNumberish, BytesLike]): string;
   encodeFunctionData(
     functionFragment: 'publishDecryptResultBatch',
@@ -195,17 +275,24 @@ export interface MockTaskManagerInterface extends Interface {
   encodeFunctionData(functionFragment: 'receiveCtHash', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'removeFirstLetter', values: [string]): string;
   encodeFunctionData(functionFragment: 'removeFromAccessList', values: [AddressLike[]]): string;
+  encodeFunctionData(functionFragment: 'renounceRole', values: [BytesLike, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'revokeRole', values: [BytesLike, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'rollbackDefaultAdminDelay', values?: undefined): string;
   encodeFunctionData(functionFragment: 'setACLContract', values: [AddressLike]): string;
-  encodeFunctionData(functionFragment: 'setAggregator', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'setDecryptResultSigner', values: [AddressLike]): string;
+  encodeFunctionData(functionFragment: 'setDenyList', values: [AddressLike[], boolean]): string;
   encodeFunctionData(functionFragment: 'setLogOps', values: [boolean]): string;
   encodeFunctionData(functionFragment: 'setMockGasExcluded', values: [boolean]): string;
+  encodeFunctionData(functionFragment: 'setPlaintextsStorage', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'setSecurityZoneMax', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'setSecurityZoneMin', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'setSecurityZones', values: [BigNumberish, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'setVerifierSigner', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'shareCtHash', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'sliceString', values: [string, BigNumberish, BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'supportsInterface', values: [BytesLike]): string;
+  encodeFunctionData(functionFragment: 'upgradeToAndCall', values: [AddressLike, BytesLike]): string;
+  encodeFunctionData(functionFragment: 'verifierSigner', values?: undefined): string;
   encodeFunctionData(functionFragment: 'verifyDecryptResult', values: [BigNumberish, BigNumberish, BytesLike]): string;
   encodeFunctionData(
     functionFragment: 'verifyDecryptResultBatch',
@@ -220,52 +307,90 @@ export interface MockTaskManagerInterface extends Interface {
     values: [BigNumberish, BigNumberish, BytesLike]
   ): string;
 
+  decodeFunctionResult(functionFragment: 'ACCESS_LIST_MANAGER_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'CONFIG_MANAGER_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'DECRYPT_SIGNER_MANAGER_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'DEFAULT_ADMIN_ROLE', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'MOCK_dispatchOperation', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'MOCK_initialize', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'MOCK_logAllow', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'MOCK_setInEuintKey', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'PAUSER_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'SECURITY_ZONE_MANAGER_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'UPGRADER_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'UPGRADE_INTERFACE_VERSION', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'VERIFIER_SIGNER_MANAGER_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: '_aggregators', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'acceptDefaultAdminTransfer', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'accessList', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'accessListEnabled', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'acl', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'addToAccessList', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'aggregator', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allow', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowForDecryption', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowGlobal', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowTransient', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'batchVerifyInputs', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'createDecryptTask', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'beginDefaultAdminTransfer', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'cancelDefaultAdminTransfer', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'changeDefaultAdminDelay', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'createRandomTask', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'createTask', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'decryptResultSigner', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'exists', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'defaultAdmin', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'defaultAdminDelay', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'defaultAdminDelayIncreaseWait', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'denyList', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'disable', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'disableAccessList', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'enable', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'enableAccessList', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getDecryptResult', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getDecryptResultSafe', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'handleDecryptResult', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'handleError', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'getRoleAdmin', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'getVersion', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'grantRole', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'hasRole', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'inMockStorage', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'incVersion', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'initialize', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'initializeV2', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowed', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowedWithPermission', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'isEnabled', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isInitialized', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isPubliclyAllowed', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'logOps', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'mockGasExcluded', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'mockStorage', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'owner', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'pendingDefaultAdmin', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'pendingDefaultAdminDelay', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'plaintextsStorage', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'proxiableUUID', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'publishDecryptResult', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'publishDecryptResultBatch', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'receiveCtHash', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'removeFirstLetter', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'removeFromAccessList', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'renounceRole', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'revokeRole', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'rollbackDefaultAdminDelay', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setACLContract', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'setAggregator', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setDecryptResultSigner', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'setDenyList', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setLogOps', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setMockGasExcluded', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'setPlaintextsStorage', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setSecurityZoneMax', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setSecurityZoneMin', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setSecurityZones', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setVerifierSigner', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'shareCtHash', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'sliceString', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'supportsInterface', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'upgradeToAndCall', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'verifierSigner', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'verifyDecryptResult', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'verifyDecryptResultBatch', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'verifyDecryptResultBatchSafe', data: BytesLike): Result;
@@ -290,6 +415,18 @@ export namespace AccessGrantedEvent {
   export type OutputTuple = [account: string];
   export interface OutputObject {
     account: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace AccessListEnabledSetEvent {
+  export type InputTuple = [enabled: boolean];
+  export type OutputTuple = [enabled: boolean];
+  export interface OutputObject {
+    enabled: boolean;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -336,6 +473,89 @@ export namespace DecryptionResultEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace DefaultAdminDelayChangeCanceledEvent {
+  export type InputTuple = [];
+  export type OutputTuple = [];
+  export interface OutputObject {}
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace DefaultAdminDelayChangeScheduledEvent {
+  export type InputTuple = [newDelay: BigNumberish, effectSchedule: BigNumberish];
+  export type OutputTuple = [newDelay: bigint, effectSchedule: bigint];
+  export interface OutputObject {
+    newDelay: bigint;
+    effectSchedule: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace DefaultAdminTransferCanceledEvent {
+  export type InputTuple = [];
+  export type OutputTuple = [];
+  export interface OutputObject {}
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace DefaultAdminTransferScheduledEvent {
+  export type InputTuple = [newAdmin: AddressLike, acceptSchedule: BigNumberish];
+  export type OutputTuple = [newAdmin: string, acceptSchedule: bigint];
+  export interface OutputObject {
+    newAdmin: string;
+    acceptSchedule: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace DenyListSetEvent {
+  export type InputTuple = [account: AddressLike, denied: boolean];
+  export type OutputTuple = [account: string, denied: boolean];
+  export interface OutputObject {
+    account: string;
+    denied: boolean;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace EnabledSetEvent {
+  export type InputTuple = [enabled: boolean];
+  export type OutputTuple = [enabled: boolean];
+  export interface OutputObject {
+    enabled: boolean;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitializedEvent {
+  export type InputTuple = [version: BigNumberish];
+  export type OutputTuple = [version: bigint];
+  export interface OutputObject {
+    version: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace InputVerifiedEvent {
   export type InputTuple = [ctHash: BigNumberish, commitment: BytesLike];
   export type OutputTuple = [ctHash: bigint, commitment: string];
@@ -361,6 +581,19 @@ export namespace MockGasConsumedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace PlaintextsStorageChangedEvent {
+  export type InputTuple = [oldStorage: AddressLike, newStorage: AddressLike];
+  export type OutputTuple = [oldStorage: string, newStorage: string];
+  export interface OutputObject {
+    oldStorage: string;
+    newStorage: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace ProtocolNotificationEvent {
   export type InputTuple = [ctHash: BigNumberish, operation: string, errorMessage: string];
   export type OutputTuple = [ctHash: bigint, operation: string, errorMessage: string];
@@ -368,6 +601,48 @@ export namespace ProtocolNotificationEvent {
     ctHash: bigint;
     operation: string;
     errorMessage: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace RoleAdminChangedEvent {
+  export type InputTuple = [role: BytesLike, previousAdminRole: BytesLike, newAdminRole: BytesLike];
+  export type OutputTuple = [role: string, previousAdminRole: string, newAdminRole: string];
+  export interface OutputObject {
+    role: string;
+    previousAdminRole: string;
+    newAdminRole: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace RoleGrantedEvent {
+  export type InputTuple = [role: BytesLike, account: AddressLike, sender: AddressLike];
+  export type OutputTuple = [role: string, account: string, sender: string];
+  export interface OutputObject {
+    role: string;
+    account: string;
+    sender: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace RoleRevokedEvent {
+  export type InputTuple = [role: BytesLike, account: AddressLike, sender: AddressLike];
+  export type OutputTuple = [role: string, account: string, sender: string];
+  export interface OutputObject {
+    role: string;
+    account: string;
+    sender: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -412,12 +687,36 @@ export namespace TaskCreatedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace VerifierSignerChangedEvent {
   export type InputTuple = [oldSigner: AddressLike, newSigner: AddressLike];
   export type OutputTuple = [oldSigner: string, newSigner: string];
   export interface OutputObject {
     oldSigner: string;
     newSigner: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace VersionIncrementedEvent {
+  export type InputTuple = [newVersion: BigNumberish];
+  export type OutputTuple = [newVersion: bigint];
+  export interface OutputObject {
+    newVersion: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -458,23 +757,47 @@ export interface MockTaskManager extends BaseContract {
   listeners(eventName?: string): Promise<Array<Listener>>;
   removeAllListeners<TCEvent extends TypedContractEvent>(event?: TCEvent): Promise<this>;
 
+  ACCESS_LIST_MANAGER_ROLE: TypedContractMethod<[], [string], 'view'>;
+
+  CONFIG_MANAGER_ROLE: TypedContractMethod<[], [string], 'view'>;
+
+  DECRYPT_SIGNER_MANAGER_ROLE: TypedContractMethod<[], [string], 'view'>;
+
+  DEFAULT_ADMIN_ROLE: TypedContractMethod<[], [string], 'view'>;
+
   MOCK_dispatchOperation: TypedContractMethod<
     [ctHash: BigNumberish, funcId: BigNumberish, inputs: BigNumberish[], arity: BigNumberish],
     [void],
     'nonpayable'
   >;
 
+  MOCK_initialize: TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
+
   MOCK_logAllow: TypedContractMethod<[operation: string, ctHash: BigNumberish, account: AddressLike], [void], 'view'>;
 
   MOCK_setInEuintKey: TypedContractMethod<[ctHash: BigNumberish, value: BigNumberish], [void], 'nonpayable'>;
 
+  PAUSER_ROLE: TypedContractMethod<[], [string], 'view'>;
+
+  SECURITY_ZONE_MANAGER_ROLE: TypedContractMethod<[], [string], 'view'>;
+
+  UPGRADER_ROLE: TypedContractMethod<[], [string], 'view'>;
+
+  UPGRADE_INTERFACE_VERSION: TypedContractMethod<[], [string], 'view'>;
+
+  VERIFIER_SIGNER_MANAGER_ROLE: TypedContractMethod<[], [string], 'view'>;
+
+  _aggregators: TypedContractMethod<[aggregator: AddressLike], [boolean], 'view'>;
+
+  acceptDefaultAdminTransfer: TypedContractMethod<[], [void], 'nonpayable'>;
+
   accessList: TypedContractMethod<[account: AddressLike], [boolean], 'view'>;
+
+  accessListEnabled: TypedContractMethod<[], [boolean], 'view'>;
 
   acl: TypedContractMethod<[], [string], 'view'>;
 
   addToAccessList: TypedContractMethod<[accounts: AddressLike[]], [void], 'nonpayable'>;
-
-  aggregator: TypedContractMethod<[], [string], 'view'>;
 
   allow: TypedContractMethod<[ctHash: BigNumberish, account: AddressLike], [void], 'nonpayable'>;
 
@@ -490,7 +813,11 @@ export interface MockTaskManager extends BaseContract {
     'nonpayable'
   >;
 
-  createDecryptTask: TypedContractMethod<[ctHash: BigNumberish, arg1: AddressLike], [void], 'nonpayable'>;
+  beginDefaultAdminTransfer: TypedContractMethod<[newAdmin: AddressLike], [void], 'nonpayable'>;
+
+  cancelDefaultAdminTransfer: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  changeDefaultAdminDelay: TypedContractMethod<[newDelay: BigNumberish], [void], 'nonpayable'>;
 
   createRandomTask: TypedContractMethod<
     [returnType: BigNumberish, seed: BigNumberish, securityZone: BigNumberish],
@@ -506,35 +833,47 @@ export interface MockTaskManager extends BaseContract {
 
   decryptResultSigner: TypedContractMethod<[], [string], 'view'>;
 
-  exists: TypedContractMethod<[], [boolean], 'view'>;
+  defaultAdmin: TypedContractMethod<[], [string], 'view'>;
+
+  defaultAdminDelay: TypedContractMethod<[], [bigint], 'view'>;
+
+  defaultAdminDelayIncreaseWait: TypedContractMethod<[], [bigint], 'view'>;
+
+  denyList: TypedContractMethod<[account: AddressLike], [boolean], 'view'>;
+
+  disable: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  disableAccessList: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  enable: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  enableAccessList: TypedContractMethod<[], [void], 'nonpayable'>;
 
   getDecryptResult: TypedContractMethod<[ctHash: BigNumberish], [bigint], 'view'>;
 
-  getDecryptResultSafe: TypedContractMethod<
-    [ctHash: BigNumberish],
-    [[bigint, boolean] & { result: bigint; decrypted: boolean }],
-    'view'
-  >;
+  getDecryptResultSafe: TypedContractMethod<[ctHash: BigNumberish], [[bigint, boolean]], 'view'>;
 
-  handleDecryptResult: TypedContractMethod<
-    [ctHash: BigNumberish, result: BigNumberish, arg2: AddressLike[]],
-    [void],
-    'nonpayable'
-  >;
+  getRoleAdmin: TypedContractMethod<[role: BytesLike], [string], 'view'>;
 
-  handleError: TypedContractMethod<
-    [ctHash: BigNumberish, operation: string, errorMessage: string],
-    [void],
-    'nonpayable'
-  >;
+  getVersion: TypedContractMethod<[], [bigint], 'view'>;
+
+  grantRole: TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+
+  hasRole: TypedContractMethod<[role: BytesLike, account: AddressLike], [boolean], 'view'>;
 
   inMockStorage: TypedContractMethod<[arg0: BigNumberish], [boolean], 'view'>;
 
-  initialize: TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
+  incVersion: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  initialize: TypedContractMethod<[initialAdmin: AddressLike, initialDelay: BigNumberish], [void], 'nonpayable'>;
+
+  initializeV2: TypedContractMethod<[initialAdmin: AddressLike, initialDelay: BigNumberish], [void], 'nonpayable'>;
 
   isAllowed: TypedContractMethod<[ctHash: BigNumberish, account: AddressLike], [boolean], 'view'>;
 
   isAllowedWithPermission: TypedContractMethod<[acp: ACPStruct, handle: BigNumberish], [boolean], 'view'>;
+
+  isEnabled: TypedContractMethod<[], [boolean], 'view'>;
 
   isInitialized: TypedContractMethod<[], [boolean], 'view'>;
 
@@ -545,6 +884,20 @@ export interface MockTaskManager extends BaseContract {
   mockGasExcluded: TypedContractMethod<[], [boolean], 'view'>;
 
   mockStorage: TypedContractMethod<[arg0: BigNumberish], [bigint], 'view'>;
+
+  owner: TypedContractMethod<[], [string], 'view'>;
+
+  pendingDefaultAdmin: TypedContractMethod<[], [[string, bigint] & { newAdmin: string; schedule: bigint }], 'view'>;
+
+  pendingDefaultAdminDelay: TypedContractMethod<
+    [],
+    [[bigint, bigint] & { newDelay: bigint; schedule: bigint }],
+    'view'
+  >;
+
+  plaintextsStorage: TypedContractMethod<[], [string], 'view'>;
+
+  proxiableUUID: TypedContractMethod<[], [string], 'view'>;
 
   publishDecryptResult: TypedContractMethod<
     [ctHash: BigNumberish, result: BigNumberish, signature: BytesLike],
@@ -564,15 +917,23 @@ export interface MockTaskManager extends BaseContract {
 
   removeFromAccessList: TypedContractMethod<[accounts: AddressLike[]], [void], 'nonpayable'>;
 
+  renounceRole: TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+
+  revokeRole: TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+
+  rollbackDefaultAdminDelay: TypedContractMethod<[], [void], 'nonpayable'>;
+
   setACLContract: TypedContractMethod<[_aclAddress: AddressLike], [void], 'nonpayable'>;
 
-  setAggregator: TypedContractMethod<[_aggregatorAddress: AddressLike], [void], 'nonpayable'>;
-
   setDecryptResultSigner: TypedContractMethod<[signer: AddressLike], [void], 'nonpayable'>;
+
+  setDenyList: TypedContractMethod<[accounts: AddressLike[], denied: boolean], [void], 'nonpayable'>;
 
   setLogOps: TypedContractMethod<[_logOps: boolean], [void], 'nonpayable'>;
 
   setMockGasExcluded: TypedContractMethod<[_mockGasExcluded: boolean], [void], 'nonpayable'>;
+
+  setPlaintextsStorage: TypedContractMethod<[_plaintextsStorageAddress: AddressLike], [void], 'nonpayable'>;
 
   setSecurityZoneMax: TypedContractMethod<[securityZone: BigNumberish], [void], 'nonpayable'>;
 
@@ -585,6 +946,12 @@ export interface MockTaskManager extends BaseContract {
   shareCtHash: TypedContractMethod<[ctHash: BigNumberish, receiver: AddressLike], [void], 'nonpayable'>;
 
   sliceString: TypedContractMethod<[str: string, start: BigNumberish, length: BigNumberish], [string], 'view'>;
+
+  supportsInterface: TypedContractMethod<[interfaceId: BytesLike], [boolean], 'view'>;
+
+  upgradeToAndCall: TypedContractMethod<[newImplementation: AddressLike, data: BytesLike], [void], 'payable'>;
+
+  verifierSigner: TypedContractMethod<[], [string], 'view'>;
 
   verifyDecryptResult: TypedContractMethod<
     [ctHash: BigNumberish, result: BigNumberish, signature: BytesLike],
@@ -612,6 +979,10 @@ export interface MockTaskManager extends BaseContract {
 
   getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
+  getFunction(nameOrSignature: 'ACCESS_LIST_MANAGER_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'CONFIG_MANAGER_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'DECRYPT_SIGNER_MANAGER_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'DEFAULT_ADMIN_ROLE'): TypedContractMethod<[], [string], 'view'>;
   getFunction(
     nameOrSignature: 'MOCK_dispatchOperation'
   ): TypedContractMethod<
@@ -620,15 +991,25 @@ export interface MockTaskManager extends BaseContract {
     'nonpayable'
   >;
   getFunction(
+    nameOrSignature: 'MOCK_initialize'
+  ): TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
+  getFunction(
     nameOrSignature: 'MOCK_logAllow'
   ): TypedContractMethod<[operation: string, ctHash: BigNumberish, account: AddressLike], [void], 'view'>;
   getFunction(
     nameOrSignature: 'MOCK_setInEuintKey'
   ): TypedContractMethod<[ctHash: BigNumberish, value: BigNumberish], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'PAUSER_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'SECURITY_ZONE_MANAGER_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'UPGRADER_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'UPGRADE_INTERFACE_VERSION'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'VERIFIER_SIGNER_MANAGER_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: '_aggregators'): TypedContractMethod<[aggregator: AddressLike], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'acceptDefaultAdminTransfer'): TypedContractMethod<[], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'accessList'): TypedContractMethod<[account: AddressLike], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'accessListEnabled'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'acl'): TypedContractMethod<[], [string], 'view'>;
   getFunction(nameOrSignature: 'addToAccessList'): TypedContractMethod<[accounts: AddressLike[]], [void], 'nonpayable'>;
-  getFunction(nameOrSignature: 'aggregator'): TypedContractMethod<[], [string], 'view'>;
   getFunction(
     nameOrSignature: 'allow'
   ): TypedContractMethod<[ctHash: BigNumberish, account: AddressLike], [void], 'nonpayable'>;
@@ -645,8 +1026,12 @@ export interface MockTaskManager extends BaseContract {
     'nonpayable'
   >;
   getFunction(
-    nameOrSignature: 'createDecryptTask'
-  ): TypedContractMethod<[ctHash: BigNumberish, arg1: AddressLike], [void], 'nonpayable'>;
+    nameOrSignature: 'beginDefaultAdminTransfer'
+  ): TypedContractMethod<[newAdmin: AddressLike], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'cancelDefaultAdminTransfer'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'changeDefaultAdminDelay'
+  ): TypedContractMethod<[newDelay: BigNumberish], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'createRandomTask'
   ): TypedContractMethod<
@@ -662,30 +1047,55 @@ export interface MockTaskManager extends BaseContract {
     'nonpayable'
   >;
   getFunction(nameOrSignature: 'decryptResultSigner'): TypedContractMethod<[], [string], 'view'>;
-  getFunction(nameOrSignature: 'exists'): TypedContractMethod<[], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'defaultAdmin'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'defaultAdminDelay'): TypedContractMethod<[], [bigint], 'view'>;
+  getFunction(nameOrSignature: 'defaultAdminDelayIncreaseWait'): TypedContractMethod<[], [bigint], 'view'>;
+  getFunction(nameOrSignature: 'denyList'): TypedContractMethod<[account: AddressLike], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'disable'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'disableAccessList'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'enable'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'enableAccessList'): TypedContractMethod<[], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'getDecryptResult'): TypedContractMethod<[ctHash: BigNumberish], [bigint], 'view'>;
   getFunction(
     nameOrSignature: 'getDecryptResultSafe'
-  ): TypedContractMethod<[ctHash: BigNumberish], [[bigint, boolean] & { result: bigint; decrypted: boolean }], 'view'>;
+  ): TypedContractMethod<[ctHash: BigNumberish], [[bigint, boolean]], 'view'>;
+  getFunction(nameOrSignature: 'getRoleAdmin'): TypedContractMethod<[role: BytesLike], [string], 'view'>;
+  getFunction(nameOrSignature: 'getVersion'): TypedContractMethod<[], [bigint], 'view'>;
   getFunction(
-    nameOrSignature: 'handleDecryptResult'
-  ): TypedContractMethod<[ctHash: BigNumberish, result: BigNumberish, arg2: AddressLike[]], [void], 'nonpayable'>;
+    nameOrSignature: 'grantRole'
+  ): TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
   getFunction(
-    nameOrSignature: 'handleError'
-  ): TypedContractMethod<[ctHash: BigNumberish, operation: string, errorMessage: string], [void], 'nonpayable'>;
+    nameOrSignature: 'hasRole'
+  ): TypedContractMethod<[role: BytesLike, account: AddressLike], [boolean], 'view'>;
   getFunction(nameOrSignature: 'inMockStorage'): TypedContractMethod<[arg0: BigNumberish], [boolean], 'view'>;
-  getFunction(nameOrSignature: 'initialize'): TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'incVersion'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'initialize'
+  ): TypedContractMethod<[initialAdmin: AddressLike, initialDelay: BigNumberish], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'initializeV2'
+  ): TypedContractMethod<[initialAdmin: AddressLike, initialDelay: BigNumberish], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'isAllowed'
   ): TypedContractMethod<[ctHash: BigNumberish, account: AddressLike], [boolean], 'view'>;
   getFunction(
     nameOrSignature: 'isAllowedWithPermission'
   ): TypedContractMethod<[acp: ACPStruct, handle: BigNumberish], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'isEnabled'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'isInitialized'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'isPubliclyAllowed'): TypedContractMethod<[ctHash: BigNumberish], [boolean], 'view'>;
   getFunction(nameOrSignature: 'logOps'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'mockGasExcluded'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'mockStorage'): TypedContractMethod<[arg0: BigNumberish], [bigint], 'view'>;
+  getFunction(nameOrSignature: 'owner'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(
+    nameOrSignature: 'pendingDefaultAdmin'
+  ): TypedContractMethod<[], [[string, bigint] & { newAdmin: string; schedule: bigint }], 'view'>;
+  getFunction(
+    nameOrSignature: 'pendingDefaultAdminDelay'
+  ): TypedContractMethod<[], [[bigint, bigint] & { newDelay: bigint; schedule: bigint }], 'view'>;
+  getFunction(nameOrSignature: 'plaintextsStorage'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'proxiableUUID'): TypedContractMethod<[], [string], 'view'>;
   getFunction(
     nameOrSignature: 'publishDecryptResult'
   ): TypedContractMethod<[ctHash: BigNumberish, result: BigNumberish, signature: BytesLike], [void], 'nonpayable'>;
@@ -703,17 +1113,27 @@ export interface MockTaskManager extends BaseContract {
   getFunction(
     nameOrSignature: 'removeFromAccessList'
   ): TypedContractMethod<[accounts: AddressLike[]], [void], 'nonpayable'>;
-  getFunction(nameOrSignature: 'setACLContract'): TypedContractMethod<[_aclAddress: AddressLike], [void], 'nonpayable'>;
   getFunction(
-    nameOrSignature: 'setAggregator'
-  ): TypedContractMethod<[_aggregatorAddress: AddressLike], [void], 'nonpayable'>;
+    nameOrSignature: 'renounceRole'
+  ): TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'revokeRole'
+  ): TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'rollbackDefaultAdminDelay'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'setACLContract'): TypedContractMethod<[_aclAddress: AddressLike], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'setDecryptResultSigner'
   ): TypedContractMethod<[signer: AddressLike], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'setDenyList'
+  ): TypedContractMethod<[accounts: AddressLike[], denied: boolean], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'setLogOps'): TypedContractMethod<[_logOps: boolean], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'setMockGasExcluded'
   ): TypedContractMethod<[_mockGasExcluded: boolean], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'setPlaintextsStorage'
+  ): TypedContractMethod<[_plaintextsStorageAddress: AddressLike], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'setSecurityZoneMax'
   ): TypedContractMethod<[securityZone: BigNumberish], [void], 'nonpayable'>;
@@ -730,6 +1150,11 @@ export interface MockTaskManager extends BaseContract {
   getFunction(
     nameOrSignature: 'sliceString'
   ): TypedContractMethod<[str: string, start: BigNumberish, length: BigNumberish], [string], 'view'>;
+  getFunction(nameOrSignature: 'supportsInterface'): TypedContractMethod<[interfaceId: BytesLike], [boolean], 'view'>;
+  getFunction(
+    nameOrSignature: 'upgradeToAndCall'
+  ): TypedContractMethod<[newImplementation: AddressLike, data: BytesLike], [void], 'payable'>;
+  getFunction(nameOrSignature: 'verifierSigner'): TypedContractMethod<[], [string], 'view'>;
   getFunction(
     nameOrSignature: 'verifyDecryptResult'
   ): TypedContractMethod<[ctHash: BigNumberish, result: BigNumberish, signature: BytesLike], [boolean], 'view'>;
@@ -762,6 +1187,13 @@ export interface MockTaskManager extends BaseContract {
     key: 'AccessGranted'
   ): TypedContractEvent<AccessGrantedEvent.InputTuple, AccessGrantedEvent.OutputTuple, AccessGrantedEvent.OutputObject>;
   getEvent(
+    key: 'AccessListEnabledSet'
+  ): TypedContractEvent<
+    AccessListEnabledSetEvent.InputTuple,
+    AccessListEnabledSetEvent.OutputTuple,
+    AccessListEnabledSetEvent.OutputObject
+  >;
+  getEvent(
     key: 'AccessRevoked'
   ): TypedContractEvent<AccessRevokedEvent.InputTuple, AccessRevokedEvent.OutputTuple, AccessRevokedEvent.OutputObject>;
   getEvent(
@@ -779,6 +1211,43 @@ export interface MockTaskManager extends BaseContract {
     DecryptionResultEvent.OutputObject
   >;
   getEvent(
+    key: 'DefaultAdminDelayChangeCanceled'
+  ): TypedContractEvent<
+    DefaultAdminDelayChangeCanceledEvent.InputTuple,
+    DefaultAdminDelayChangeCanceledEvent.OutputTuple,
+    DefaultAdminDelayChangeCanceledEvent.OutputObject
+  >;
+  getEvent(
+    key: 'DefaultAdminDelayChangeScheduled'
+  ): TypedContractEvent<
+    DefaultAdminDelayChangeScheduledEvent.InputTuple,
+    DefaultAdminDelayChangeScheduledEvent.OutputTuple,
+    DefaultAdminDelayChangeScheduledEvent.OutputObject
+  >;
+  getEvent(
+    key: 'DefaultAdminTransferCanceled'
+  ): TypedContractEvent<
+    DefaultAdminTransferCanceledEvent.InputTuple,
+    DefaultAdminTransferCanceledEvent.OutputTuple,
+    DefaultAdminTransferCanceledEvent.OutputObject
+  >;
+  getEvent(
+    key: 'DefaultAdminTransferScheduled'
+  ): TypedContractEvent<
+    DefaultAdminTransferScheduledEvent.InputTuple,
+    DefaultAdminTransferScheduledEvent.OutputTuple,
+    DefaultAdminTransferScheduledEvent.OutputObject
+  >;
+  getEvent(
+    key: 'DenyListSet'
+  ): TypedContractEvent<DenyListSetEvent.InputTuple, DenyListSetEvent.OutputTuple, DenyListSetEvent.OutputObject>;
+  getEvent(
+    key: 'EnabledSet'
+  ): TypedContractEvent<EnabledSetEvent.InputTuple, EnabledSetEvent.OutputTuple, EnabledSetEvent.OutputObject>;
+  getEvent(
+    key: 'Initialized'
+  ): TypedContractEvent<InitializedEvent.InputTuple, InitializedEvent.OutputTuple, InitializedEvent.OutputObject>;
+  getEvent(
     key: 'InputVerified'
   ): TypedContractEvent<InputVerifiedEvent.InputTuple, InputVerifiedEvent.OutputTuple, InputVerifiedEvent.OutputObject>;
   getEvent(
@@ -789,12 +1258,32 @@ export interface MockTaskManager extends BaseContract {
     MockGasConsumedEvent.OutputObject
   >;
   getEvent(
+    key: 'PlaintextsStorageChanged'
+  ): TypedContractEvent<
+    PlaintextsStorageChangedEvent.InputTuple,
+    PlaintextsStorageChangedEvent.OutputTuple,
+    PlaintextsStorageChangedEvent.OutputObject
+  >;
+  getEvent(
     key: 'ProtocolNotification'
   ): TypedContractEvent<
     ProtocolNotificationEvent.InputTuple,
     ProtocolNotificationEvent.OutputTuple,
     ProtocolNotificationEvent.OutputObject
   >;
+  getEvent(
+    key: 'RoleAdminChanged'
+  ): TypedContractEvent<
+    RoleAdminChangedEvent.InputTuple,
+    RoleAdminChangedEvent.OutputTuple,
+    RoleAdminChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: 'RoleGranted'
+  ): TypedContractEvent<RoleGrantedEvent.InputTuple, RoleGrantedEvent.OutputTuple, RoleGrantedEvent.OutputObject>;
+  getEvent(
+    key: 'RoleRevoked'
+  ): TypedContractEvent<RoleRevokedEvent.InputTuple, RoleRevokedEvent.OutputTuple, RoleRevokedEvent.OutputObject>;
   getEvent(
     key: 'SecurityZonesChanged'
   ): TypedContractEvent<
@@ -806,11 +1295,21 @@ export interface MockTaskManager extends BaseContract {
     key: 'TaskCreated'
   ): TypedContractEvent<TaskCreatedEvent.InputTuple, TaskCreatedEvent.OutputTuple, TaskCreatedEvent.OutputObject>;
   getEvent(
+    key: 'Upgraded'
+  ): TypedContractEvent<UpgradedEvent.InputTuple, UpgradedEvent.OutputTuple, UpgradedEvent.OutputObject>;
+  getEvent(
     key: 'VerifierSignerChanged'
   ): TypedContractEvent<
     VerifierSignerChangedEvent.InputTuple,
     VerifierSignerChangedEvent.OutputTuple,
     VerifierSignerChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: 'VersionIncremented'
+  ): TypedContractEvent<
+    VersionIncrementedEvent.InputTuple,
+    VersionIncrementedEvent.OutputTuple,
+    VersionIncrementedEvent.OutputObject
   >;
 
   filters: {
@@ -834,6 +1333,17 @@ export interface MockTaskManager extends BaseContract {
       AccessGrantedEvent.InputTuple,
       AccessGrantedEvent.OutputTuple,
       AccessGrantedEvent.OutputObject
+    >;
+
+    'AccessListEnabledSet(bool)': TypedContractEvent<
+      AccessListEnabledSetEvent.InputTuple,
+      AccessListEnabledSetEvent.OutputTuple,
+      AccessListEnabledSetEvent.OutputObject
+    >;
+    AccessListEnabledSet: TypedContractEvent<
+      AccessListEnabledSetEvent.InputTuple,
+      AccessListEnabledSetEvent.OutputTuple,
+      AccessListEnabledSetEvent.OutputObject
     >;
 
     'AccessRevoked(address)': TypedContractEvent<
@@ -869,6 +1379,83 @@ export interface MockTaskManager extends BaseContract {
       DecryptionResultEvent.OutputObject
     >;
 
+    'DefaultAdminDelayChangeCanceled()': TypedContractEvent<
+      DefaultAdminDelayChangeCanceledEvent.InputTuple,
+      DefaultAdminDelayChangeCanceledEvent.OutputTuple,
+      DefaultAdminDelayChangeCanceledEvent.OutputObject
+    >;
+    DefaultAdminDelayChangeCanceled: TypedContractEvent<
+      DefaultAdminDelayChangeCanceledEvent.InputTuple,
+      DefaultAdminDelayChangeCanceledEvent.OutputTuple,
+      DefaultAdminDelayChangeCanceledEvent.OutputObject
+    >;
+
+    'DefaultAdminDelayChangeScheduled(uint48,uint48)': TypedContractEvent<
+      DefaultAdminDelayChangeScheduledEvent.InputTuple,
+      DefaultAdminDelayChangeScheduledEvent.OutputTuple,
+      DefaultAdminDelayChangeScheduledEvent.OutputObject
+    >;
+    DefaultAdminDelayChangeScheduled: TypedContractEvent<
+      DefaultAdminDelayChangeScheduledEvent.InputTuple,
+      DefaultAdminDelayChangeScheduledEvent.OutputTuple,
+      DefaultAdminDelayChangeScheduledEvent.OutputObject
+    >;
+
+    'DefaultAdminTransferCanceled()': TypedContractEvent<
+      DefaultAdminTransferCanceledEvent.InputTuple,
+      DefaultAdminTransferCanceledEvent.OutputTuple,
+      DefaultAdminTransferCanceledEvent.OutputObject
+    >;
+    DefaultAdminTransferCanceled: TypedContractEvent<
+      DefaultAdminTransferCanceledEvent.InputTuple,
+      DefaultAdminTransferCanceledEvent.OutputTuple,
+      DefaultAdminTransferCanceledEvent.OutputObject
+    >;
+
+    'DefaultAdminTransferScheduled(address,uint48)': TypedContractEvent<
+      DefaultAdminTransferScheduledEvent.InputTuple,
+      DefaultAdminTransferScheduledEvent.OutputTuple,
+      DefaultAdminTransferScheduledEvent.OutputObject
+    >;
+    DefaultAdminTransferScheduled: TypedContractEvent<
+      DefaultAdminTransferScheduledEvent.InputTuple,
+      DefaultAdminTransferScheduledEvent.OutputTuple,
+      DefaultAdminTransferScheduledEvent.OutputObject
+    >;
+
+    'DenyListSet(address,bool)': TypedContractEvent<
+      DenyListSetEvent.InputTuple,
+      DenyListSetEvent.OutputTuple,
+      DenyListSetEvent.OutputObject
+    >;
+    DenyListSet: TypedContractEvent<
+      DenyListSetEvent.InputTuple,
+      DenyListSetEvent.OutputTuple,
+      DenyListSetEvent.OutputObject
+    >;
+
+    'EnabledSet(bool)': TypedContractEvent<
+      EnabledSetEvent.InputTuple,
+      EnabledSetEvent.OutputTuple,
+      EnabledSetEvent.OutputObject
+    >;
+    EnabledSet: TypedContractEvent<
+      EnabledSetEvent.InputTuple,
+      EnabledSetEvent.OutputTuple,
+      EnabledSetEvent.OutputObject
+    >;
+
+    'Initialized(uint64)': TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+    Initialized: TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+
     'InputVerified(uint256,bytes32)': TypedContractEvent<
       InputVerifiedEvent.InputTuple,
       InputVerifiedEvent.OutputTuple,
@@ -891,6 +1478,17 @@ export interface MockTaskManager extends BaseContract {
       MockGasConsumedEvent.OutputObject
     >;
 
+    'PlaintextsStorageChanged(address,address)': TypedContractEvent<
+      PlaintextsStorageChangedEvent.InputTuple,
+      PlaintextsStorageChangedEvent.OutputTuple,
+      PlaintextsStorageChangedEvent.OutputObject
+    >;
+    PlaintextsStorageChanged: TypedContractEvent<
+      PlaintextsStorageChangedEvent.InputTuple,
+      PlaintextsStorageChangedEvent.OutputTuple,
+      PlaintextsStorageChangedEvent.OutputObject
+    >;
+
     'ProtocolNotification(uint256,string,string)': TypedContractEvent<
       ProtocolNotificationEvent.InputTuple,
       ProtocolNotificationEvent.OutputTuple,
@@ -900,6 +1498,39 @@ export interface MockTaskManager extends BaseContract {
       ProtocolNotificationEvent.InputTuple,
       ProtocolNotificationEvent.OutputTuple,
       ProtocolNotificationEvent.OutputObject
+    >;
+
+    'RoleAdminChanged(bytes32,bytes32,bytes32)': TypedContractEvent<
+      RoleAdminChangedEvent.InputTuple,
+      RoleAdminChangedEvent.OutputTuple,
+      RoleAdminChangedEvent.OutputObject
+    >;
+    RoleAdminChanged: TypedContractEvent<
+      RoleAdminChangedEvent.InputTuple,
+      RoleAdminChangedEvent.OutputTuple,
+      RoleAdminChangedEvent.OutputObject
+    >;
+
+    'RoleGranted(bytes32,address,address)': TypedContractEvent<
+      RoleGrantedEvent.InputTuple,
+      RoleGrantedEvent.OutputTuple,
+      RoleGrantedEvent.OutputObject
+    >;
+    RoleGranted: TypedContractEvent<
+      RoleGrantedEvent.InputTuple,
+      RoleGrantedEvent.OutputTuple,
+      RoleGrantedEvent.OutputObject
+    >;
+
+    'RoleRevoked(bytes32,address,address)': TypedContractEvent<
+      RoleRevokedEvent.InputTuple,
+      RoleRevokedEvent.OutputTuple,
+      RoleRevokedEvent.OutputObject
+    >;
+    RoleRevoked: TypedContractEvent<
+      RoleRevokedEvent.InputTuple,
+      RoleRevokedEvent.OutputTuple,
+      RoleRevokedEvent.OutputObject
     >;
 
     'SecurityZonesChanged(int32,int32,int32,int32)': TypedContractEvent<
@@ -924,6 +1555,13 @@ export interface MockTaskManager extends BaseContract {
       TaskCreatedEvent.OutputObject
     >;
 
+    'Upgraded(address)': TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<UpgradedEvent.InputTuple, UpgradedEvent.OutputTuple, UpgradedEvent.OutputObject>;
+
     'VerifierSignerChanged(address,address)': TypedContractEvent<
       VerifierSignerChangedEvent.InputTuple,
       VerifierSignerChangedEvent.OutputTuple,
@@ -933,6 +1571,17 @@ export interface MockTaskManager extends BaseContract {
       VerifierSignerChangedEvent.InputTuple,
       VerifierSignerChangedEvent.OutputTuple,
       VerifierSignerChangedEvent.OutputObject
+    >;
+
+    'VersionIncremented(uint8)': TypedContractEvent<
+      VersionIncrementedEvent.InputTuple,
+      VersionIncrementedEvent.OutputTuple,
+      VersionIncrementedEvent.OutputObject
+    >;
+    VersionIncremented: TypedContractEvent<
+      VersionIncrementedEvent.InputTuple,
+      VersionIncrementedEvent.OutputTuple,
+      VersionIncrementedEvent.OutputObject
     >;
   };
 }

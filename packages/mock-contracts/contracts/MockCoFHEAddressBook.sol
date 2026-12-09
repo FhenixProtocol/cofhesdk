@@ -26,10 +26,6 @@ contract MockCoFHEAddressBook is ICoFHEAddressBook {
   /// @notice Returned when setting an id to the zero address.
   error InvalidAddress();
 
-  function exists() public pure returns (bool) {
-    return true;
-  }
-
   /// @notice     Resolves an id to its TaskManager.
   /// @param id   TaskManager id.
   /// @return tm  The TaskManager address; reverts with {TaskManagerNotSet} when unset.

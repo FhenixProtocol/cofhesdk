@@ -4,7 +4,7 @@ pragma solidity ^0.8.13;
 import { CofheTest } from '../contracts/CofheTest.sol';
 import { FHE, Impl, euint8 } from '@fhenixprotocol/cofhe-contracts/FHE.sol';
 import { FunctionId, Utils } from '@fhenixprotocol/cofhe-contracts/ICofhe.sol';
-import { UnsupportedType, DecryptFunctionNotSupported } from '@cofhe/mock-contracts/contracts/MockTaskManager.sol';
+import { ITaskManagerErrors } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol';
 
 /// @notice The mock task manager must reject the types the real TaskManager rejects with `UnsupportedType`,
 ///         instead of returning a handle that only works locally.
@@ -31,7 +31,7 @@ contract MockUnsupportedTypeTest is CofheTest {
   }
 
   function _expectUnsupported(uint256 t) internal {
-    vm.expectRevert(abi.encodeWithSelector(UnsupportedType.selector, t));
+    vm.expectRevert(abi.encodeWithSelector(ITaskManagerErrors.UnsupportedType.selector, t));
   }
 
   function testTrivialEncryptToEuint256Reverts() public {
@@ -86,7 +86,7 @@ contract MockUnsupportedTypeTest is CofheTest {
   }
 
   function testCreateTaskDecryptReverts() public {
-    vm.expectRevert(DecryptFunctionNotSupported.selector);
+    vm.expectRevert(ITaskManagerErrors.DecryptFunctionNotSupported.selector);
     mockTaskManager.createTask(Utils.EUINT8_TFHE, FunctionId.decrypt, new uint256[](0), new uint256[](0));
   }
 

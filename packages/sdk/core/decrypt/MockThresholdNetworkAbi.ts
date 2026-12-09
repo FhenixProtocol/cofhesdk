@@ -15,13 +15,6 @@ export const MockThresholdNetworkAbi = [
   },
   {
     type: 'function',
-    name: 'exists',
-    inputs: [],
-    outputs: [{ name: '', type: 'bool', internalType: 'bool' }],
-    stateMutability: 'pure',
-  },
-  {
-    type: 'function',
     name: 'initialize',
     inputs: [
       { name: '_taskManager', type: 'address', internalType: 'address' },

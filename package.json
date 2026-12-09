@@ -31,7 +31,8 @@
   },
   "pnpm": {
     "overrides": {
-      "typescript": "5.5.4"
+      "typescript": "5.5.4",
+      "@fhenixprotocol/cofhe-contracts": "file:../cofhe-contracts/contracts"
     }
   },
   "packageManager": "pnpm@8.15.6",

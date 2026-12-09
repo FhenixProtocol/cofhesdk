@@ -4,18 +4,12 @@ pragma solidity >=0.8.25 <0.9.0;
 import { Strings } from '@openzeppelin/contracts/utils/Strings.sol';
 import { FHE } from '@fhenixprotocol/cofhe-contracts/FHE.sol';
 import { FunctionId, Utils } from '@fhenixprotocol/cofhe-contracts/ICofhe.sol';
-import { console } from 'hardhat/console.sol';
+import { MockConsole } from './MockConsole.sol';
 
 /// @dev Foundry/hevm cheatcode address: address(uint160(uint256(keccak256('hevm cheat code')))).
 ///      Only reachable when running under forge with cheatcode access granted (vm.allowCheatcodes);
 ///      on Hardhat this address has no code and the shim is never enabled.
 address constant CHEATCODE_ADDRESS = 0x7109709ECfa91a80626fF3989D68f67F5b1DD12D;
-
-address constant ZK_VERIFIER_SIGNER_ADDRESS = 0x6E12D8C87503D4287c294f2Fdef96ACd9DFf6bd2;
-uint256 constant ZK_VERIFIER_SIGNER_PRIVATE_KEY = 49099792800763675079532137679706322989817545357788440619111868498148356080914;
-
-address constant DECRYPT_RESULT_SIGNER_ADDRESS = 0x70997970C51812dc3A010C7d01b50e0d17dc79C8;
-uint256 constant DECRYPT_RESULT_SIGNER_PRIVATE_KEY = 0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d;
 
 /**
  * @dev Mock implementation of the CoFHE coprocessor, used to test FHE ops in isolation.
@@ -25,7 +19,7 @@ uint256 constant DECRYPT_RESULT_SIGNER_PRIVATE_KEY = 0x59c6995e998f97a5a0044966f
  * and for performing the operations on the values.
  *
  * It is intended as a 1:1 drop-in replacement for the real CoFHE coprocessor, with the following differences:
- * - AsyncCallbacks are called synchronously (with a mock 1-10 second delay).
+ * - The result of an operation is computed synchronously, in the transaction that creates the task.
  * - Unencrypted values are available onchain via the `mockStorage` map.
  *
  * NOTE: This is not used in production
@@ -246,12 +240,12 @@ abstract contract MockCoFHE {
 
   function logOperation(string memory operation, string memory inputs, string memory output) internal view {
     if (logOps)
-      console.log(string.concat(LOG_PREFIX, padRight(operation, 16, ' '), LOG_DIVIDER, inputs, '  =>  ', output));
+      MockConsole.log(string.concat(LOG_PREFIX, padRight(operation, 16, ' '), LOG_DIVIDER, inputs, '  =>  ', output));
   }
 
   function logAllow(string memory operation, uint256 ctHash, address account) internal view {
     if (logOps)
-      console.log(
+      MockConsole.log(
         string.concat(
           LOG_PREFIX,
           padRight(operation, 16, ' '),

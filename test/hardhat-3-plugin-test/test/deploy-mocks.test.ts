@@ -160,7 +160,8 @@ describe('Deploy Mocks', async () => {
 
     assert.notEqual(taskManagerCode, undefined);
     assert.notEqual(thresholdNetworkCode, undefined);
-    assert.notEqual(aclFromTaskManager.toLowerCase(), firstAcl.toLowerCase());
+    // The ACL has a fixed address too, so a redeploy puts it back in the same place
+    assert.equal(aclFromTaskManager.toLowerCase(), firstAcl.toLowerCase());
     assert.ok(await hasCode(publicClient, aclFromTaskManager));
     assert.equal(taskManagerFromThreshold.toLowerCase(), MOCKS_TASK_MANAGER_ADDRESS.toLowerCase());
     assert.equal(aclFromThreshold.toLowerCase(), aclFromTaskManager.toLowerCase());
@@ -177,7 +178,7 @@ describe('Deploy Mocks', async () => {
     assert.ok(await hasCode(publicClient, simpleTest.address));
   });
 
-  it('Negative: only the owner can call MockTaskManager admin setters', async () => {
+  it('Negative: only a role holder can call MockTaskManager admin setters', async () => {
     assert.notEqual(
       (attackerClient.account?.address ?? '').toLowerCase(),
       (walletClient.account?.address ?? '').toLowerCase()
@@ -187,14 +188,15 @@ describe('Deploy Mocks', async () => {
       () =>
         attackerClient.writeContract({
           ...cofhe.mocks.MockTaskManager,
-          functionName: 'setAggregator',
+          functionName: 'setVerifierSigner',
           args: [MOCKS_ZK_VERIFIER_SIGNER_ADDRESS],
         }),
-      /OnlyOwnerAllowed|0x7238ea56/i
+      // The real TaskManager's role check: AccessControlUnauthorizedAccount(address, bytes32)
+      /AccessControlUnauthorizedAccount|0xe2517d3f/i
     );
   });
 
-  it('Negative: MockTaskManager rejects zero addresses for setACLContract / setAggregator', async () => {
+  it('Negative: MockTaskManager rejects zero addresses for setACLContract / setPlaintextsStorage', async () => {
     await expectRevert(
       () =>
         walletClient.writeContract({
@@ -209,7 +211,7 @@ describe('Deploy Mocks', async () => {
       () =>
         walletClient.writeContract({
           ...cofhe.mocks.MockTaskManager,
-          functionName: 'setAggregator',
+          functionName: 'setPlaintextsStorage',
           args: [zeroAddress],
         }),
       /InvalidAddress|0xe6c4247b/i

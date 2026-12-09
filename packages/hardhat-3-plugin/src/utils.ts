@@ -24,6 +24,8 @@ export function getMockContractsNpmPaths(): string[] {
 const COFHE_CONTRACTS_NPM_FILES = [
   '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/ACPShareRegistry.sol',
   '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/ACPTimestampRevoker.sol',
+  // The library the real TaskManager delegates to; MockTaskManager is linked against it.
+  '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerLib.sol',
 ];
 
 /**

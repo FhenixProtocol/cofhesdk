@@ -17,12 +17,6 @@ contract MockZkVerifier {
   uint256 salt = 0;
   error InvalidInputs();
 
-  // EXISTENCE
-
-  function exists() public pure returns (bool) {
-    return true;
-  }
-
   // HASHING
 
   function getByteForTrivialAndType(bool isTrivial, uint8 uintType) internal pure returns (uint256) {

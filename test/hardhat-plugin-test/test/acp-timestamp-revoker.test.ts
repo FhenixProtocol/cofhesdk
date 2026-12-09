@@ -3,6 +3,7 @@ import { expect } from 'chai';
 import type { Contract } from 'ethers';
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers';
 import { signedSelfPermission, latestTimestamp, advanceTime } from './helpers/acp';
+import { deployFreshAcl } from './helpers/acl';
 
 /**
  * ACP default validator — timestamp-based revocation.
@@ -26,8 +27,7 @@ describe('ACP default validator (timestamp-based revocation)', () => {
 
   before(async () => {
     [issuer, other] = await hre.ethers.getSigners();
-    acp = await (await hre.ethers.getContractFactory('MockACL')).deploy();
-    await acp.waitForDeployment();
+    acp = await deployFreshAcl();
   });
 
   // fresh validator per test — revocation state must not leak between scenarios

@@ -66,45 +66,83 @@ export type ACPStructOutput = [
 export interface MockACLInterface extends Interface {
   getFunction(
     nameOrSignature:
+      | 'DEFAULT_ADMIN_ROLE'
+      | 'MOCK_initialize'
+      | 'UPGRADER_ROLE'
+      | 'UPGRADE_INTERFACE_VERSION'
+      | 'acceptDefaultAdminTransfer'
       | 'allow'
       | 'allowForDecryption'
       | 'allowGlobal'
       | 'allowTransient'
       | 'allowedOnBehalf'
       | 'allowedTransient'
+      | 'batchAllowTransient'
+      | 'beginDefaultAdminTransfer'
+      | 'cancelDefaultAdminTransfer'
+      | 'changeDefaultAdminDelay'
       | 'checkPermissionValidity'
       | 'cleanTransientStorage'
+      | 'defaultAdmin'
+      | 'defaultAdminDelay'
+      | 'defaultAdminDelayIncreaseWait'
       | 'defaultRevokerContract'
       | 'delegateAccount'
       | 'eip712Domain'
-      | 'exists'
+      | 'getRoleAdmin'
       | 'getTaskManagerAddress'
       | 'getVersion'
       | 'globalAllowed'
+      | 'grantRole'
+      | 'hasRole'
       | 'hashTypedDataV4'
+      | 'initialize'
+      | 'initializeV2'
       | 'isAllowed'
       | 'isAllowedForDecryption'
       | 'isAllowedWithPermission'
+      | 'owner'
+      | 'pendingDefaultAdmin'
+      | 'pendingDefaultAdminDelay'
       | 'persistAllowed'
+      | 'proxiableUUID'
       | 'receiveCtHash'
+      | 'renounceRole'
+      | 'revokeRole'
+      | 'rollbackDefaultAdminDelay'
       | 'setDefaultRevokerContract'
       | 'setShareRegistry'
       | 'setTaskManager'
       | 'shareCtHash'
       | 'shareRegistry'
+      | 'supportsInterface'
+      | 'upgradeToAndCall'
   ): FunctionFragment;
 
   getEvent(
     nameOrSignatureOrTopic:
       | 'AllowedForDecryption'
+      | 'DefaultAdminDelayChangeCanceled'
+      | 'DefaultAdminDelayChangeScheduled'
+      | 'DefaultAdminTransferCanceled'
+      | 'DefaultAdminTransferScheduled'
       | 'DefaultRevokerContractUpdated'
       | 'EIP712DomainChanged'
       | 'Initialized'
       | 'NewDelegation'
+      | 'RoleAdminChanged'
+      | 'RoleGranted'
+      | 'RoleRevoked'
       | 'ShareRegistryUpdated'
       | 'TaskManagerUpdated'
+      | 'Upgraded'
   ): EventFragment;
 
+  encodeFunctionData(functionFragment: 'DEFAULT_ADMIN_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'MOCK_initialize', values: [AddressLike, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'UPGRADER_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'UPGRADE_INTERFACE_VERSION', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'acceptDefaultAdminTransfer', values?: undefined): string;
   encodeFunctionData(functionFragment: 'allow', values: [BigNumberish, AddressLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'allowForDecryption', values: [BigNumberish[], AddressLike]): string;
   encodeFunctionData(functionFragment: 'allowGlobal', values: [BigNumberish, AddressLike]): string;
@@ -114,53 +152,101 @@ export interface MockACLInterface extends Interface {
     values: [AddressLike, BigNumberish, AddressLike, AddressLike]
   ): string;
   encodeFunctionData(functionFragment: 'allowedTransient', values: [BigNumberish, AddressLike]): string;
+  encodeFunctionData(
+    functionFragment: 'batchAllowTransient',
+    values: [BigNumberish[], AddressLike, AddressLike]
+  ): string;
+  encodeFunctionData(functionFragment: 'beginDefaultAdminTransfer', values: [AddressLike]): string;
+  encodeFunctionData(functionFragment: 'cancelDefaultAdminTransfer', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'changeDefaultAdminDelay', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'checkPermissionValidity', values: [ACPStruct]): string;
   encodeFunctionData(functionFragment: 'cleanTransientStorage', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'defaultAdmin', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'defaultAdminDelay', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'defaultAdminDelayIncreaseWait', values?: undefined): string;
   encodeFunctionData(functionFragment: 'defaultRevokerContract', values?: undefined): string;
   encodeFunctionData(functionFragment: 'delegateAccount', values: [AddressLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'eip712Domain', values?: undefined): string;
-  encodeFunctionData(functionFragment: 'exists', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'getRoleAdmin', values: [BytesLike]): string;
   encodeFunctionData(functionFragment: 'getTaskManagerAddress', values?: undefined): string;
   encodeFunctionData(functionFragment: 'getVersion', values?: undefined): string;
   encodeFunctionData(functionFragment: 'globalAllowed', values: [BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'grantRole', values: [BytesLike, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'hasRole', values: [BytesLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'hashTypedDataV4', values: [BytesLike]): string;
+  encodeFunctionData(functionFragment: 'initialize', values: [AddressLike, BigNumberish, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'initializeV2', values: [AddressLike, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'isAllowed', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'isAllowedForDecryption', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'isAllowedWithPermission', values: [ACPStruct, BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'owner', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'pendingDefaultAdmin', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'pendingDefaultAdminDelay', values?: undefined): string;
   encodeFunctionData(functionFragment: 'persistAllowed', values: [BigNumberish, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'proxiableUUID', values?: undefined): string;
   encodeFunctionData(functionFragment: 'receiveCtHash', values: [BigNumberish, AddressLike, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'renounceRole', values: [BytesLike, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'revokeRole', values: [BytesLike, AddressLike]): string;
+  encodeFunctionData(functionFragment: 'rollbackDefaultAdminDelay', values?: undefined): string;
   encodeFunctionData(functionFragment: 'setDefaultRevokerContract', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'setShareRegistry', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'setTaskManager', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'shareCtHash', values: [BigNumberish, AddressLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'shareRegistry', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'supportsInterface', values: [BytesLike]): string;
+  encodeFunctionData(functionFragment: 'upgradeToAndCall', values: [AddressLike, BytesLike]): string;
 
+  decodeFunctionResult(functionFragment: 'DEFAULT_ADMIN_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'MOCK_initialize', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'UPGRADER_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'UPGRADE_INTERFACE_VERSION', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'acceptDefaultAdminTransfer', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allow', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowForDecryption', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowGlobal', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowTransient', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowedOnBehalf', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'allowedTransient', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'batchAllowTransient', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'beginDefaultAdminTransfer', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'cancelDefaultAdminTransfer', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'changeDefaultAdminDelay', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'checkPermissionValidity', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'cleanTransientStorage', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'defaultAdmin', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'defaultAdminDelay', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'defaultAdminDelayIncreaseWait', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'defaultRevokerContract', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'delegateAccount', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'eip712Domain', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'exists', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'getRoleAdmin', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getTaskManagerAddress', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getVersion', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'globalAllowed', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'grantRole', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'hasRole', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'hashTypedDataV4', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'initialize', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'initializeV2', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowed', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowedForDecryption', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowedWithPermission', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'owner', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'pendingDefaultAdmin', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'pendingDefaultAdminDelay', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'persistAllowed', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'proxiableUUID', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'receiveCtHash', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'renounceRole', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'revokeRole', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'rollbackDefaultAdminDelay', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setDefaultRevokerContract', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setShareRegistry', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setTaskManager', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'shareCtHash', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'shareRegistry', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'supportsInterface', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'upgradeToAndCall', data: BytesLike): Result;
 }
 
 export namespace AllowedForDecryptionEvent {
@@ -168,6 +254,52 @@ export namespace AllowedForDecryptionEvent {
   export type OutputTuple = [handlesList: bigint[]];
   export interface OutputObject {
     handlesList: bigint[];
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace DefaultAdminDelayChangeCanceledEvent {
+  export type InputTuple = [];
+  export type OutputTuple = [];
+  export interface OutputObject {}
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace DefaultAdminDelayChangeScheduledEvent {
+  export type InputTuple = [newDelay: BigNumberish, effectSchedule: BigNumberish];
+  export type OutputTuple = [newDelay: bigint, effectSchedule: bigint];
+  export interface OutputObject {
+    newDelay: bigint;
+    effectSchedule: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace DefaultAdminTransferCanceledEvent {
+  export type InputTuple = [];
+  export type OutputTuple = [];
+  export interface OutputObject {}
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace DefaultAdminTransferScheduledEvent {
+  export type InputTuple = [newAdmin: AddressLike, acceptSchedule: BigNumberish];
+  export type OutputTuple = [newAdmin: string, acceptSchedule: bigint];
+  export interface OutputObject {
+    newAdmin: string;
+    acceptSchedule: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -224,6 +356,48 @@ export namespace NewDelegationEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace RoleAdminChangedEvent {
+  export type InputTuple = [role: BytesLike, previousAdminRole: BytesLike, newAdminRole: BytesLike];
+  export type OutputTuple = [role: string, previousAdminRole: string, newAdminRole: string];
+  export interface OutputObject {
+    role: string;
+    previousAdminRole: string;
+    newAdminRole: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace RoleGrantedEvent {
+  export type InputTuple = [role: BytesLike, account: AddressLike, sender: AddressLike];
+  export type OutputTuple = [role: string, account: string, sender: string];
+  export interface OutputObject {
+    role: string;
+    account: string;
+    sender: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace RoleRevokedEvent {
+  export type InputTuple = [role: BytesLike, account: AddressLike, sender: AddressLike];
+  export type OutputTuple = [role: string, account: string, sender: string];
+  export interface OutputObject {
+    role: string;
+    account: string;
+    sender: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace ShareRegistryUpdatedEvent {
   export type InputTuple = [oldAddress: AddressLike, newAddress: AddressLike];
   export type OutputTuple = [oldAddress: string, newAddress: string];
@@ -243,6 +417,18 @@ export namespace TaskManagerUpdatedEvent {
   export interface OutputObject {
     oldAddress: string;
     newAddress: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -283,6 +469,20 @@ export interface MockACL extends BaseContract {
   listeners(eventName?: string): Promise<Array<Listener>>;
   removeAllListeners<TCEvent extends TypedContractEvent>(event?: TCEvent): Promise<this>;
 
+  DEFAULT_ADMIN_ROLE: TypedContractMethod<[], [string], 'view'>;
+
+  MOCK_initialize: TypedContractMethod<
+    [initialAdmin: AddressLike, initialTaskManager: AddressLike],
+    [void],
+    'nonpayable'
+  >;
+
+  UPGRADER_ROLE: TypedContractMethod<[], [string], 'view'>;
+
+  UPGRADE_INTERFACE_VERSION: TypedContractMethod<[], [string], 'view'>;
+
+  acceptDefaultAdminTransfer: TypedContractMethod<[], [void], 'nonpayable'>;
+
   allow: TypedContractMethod<
     [handle: BigNumberish, account: AddressLike, requester: AddressLike],
     [void],
@@ -307,9 +507,27 @@ export interface MockACL extends BaseContract {
 
   allowedTransient: TypedContractMethod<[handle: BigNumberish, account: AddressLike], [boolean], 'view'>;
 
+  batchAllowTransient: TypedContractMethod<
+    [handles: BigNumberish[], account: AddressLike, requester: AddressLike],
+    [void],
+    'nonpayable'
+  >;
+
+  beginDefaultAdminTransfer: TypedContractMethod<[newAdmin: AddressLike], [void], 'nonpayable'>;
+
+  cancelDefaultAdminTransfer: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  changeDefaultAdminDelay: TypedContractMethod<[newDelay: BigNumberish], [void], 'nonpayable'>;
+
   checkPermissionValidity: TypedContractMethod<[acp: ACPStruct], [boolean], 'view'>;
 
   cleanTransientStorage: TypedContractMethod<[], [void], 'nonpayable'>;
+
+  defaultAdmin: TypedContractMethod<[], [string], 'view'>;
+
+  defaultAdminDelay: TypedContractMethod<[], [bigint], 'view'>;
+
+  defaultAdminDelayIncreaseWait: TypedContractMethod<[], [bigint], 'view'>;
 
   defaultRevokerContract: TypedContractMethod<[], [string], 'view'>;
 
@@ -331,7 +549,7 @@ export interface MockACL extends BaseContract {
     'view'
   >;
 
-  exists: TypedContractMethod<[], [boolean], 'view'>;
+  getRoleAdmin: TypedContractMethod<[role: BytesLike], [string], 'view'>;
 
   getTaskManagerAddress: TypedContractMethod<[], [string], 'view'>;
 
@@ -339,7 +557,19 @@ export interface MockACL extends BaseContract {
 
   globalAllowed: TypedContractMethod<[handle: BigNumberish], [boolean], 'view'>;
 
+  grantRole: TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+
+  hasRole: TypedContractMethod<[role: BytesLike, account: AddressLike], [boolean], 'view'>;
+
   hashTypedDataV4: TypedContractMethod<[structHash: BytesLike], [string], 'view'>;
+
+  initialize: TypedContractMethod<
+    [initialAdmin: AddressLike, initialDelay: BigNumberish, initialTaskManager: AddressLike],
+    [void],
+    'nonpayable'
+  >;
+
+  initializeV2: TypedContractMethod<[initialAdmin: AddressLike, initialDelay: BigNumberish], [void], 'nonpayable'>;
 
   isAllowed: TypedContractMethod<[handle: BigNumberish, account: AddressLike], [boolean], 'view'>;
 
@@ -347,13 +577,31 @@ export interface MockACL extends BaseContract {
 
   isAllowedWithPermission: TypedContractMethod<[acp: ACPStruct, handle: BigNumberish], [boolean], 'view'>;
 
+  owner: TypedContractMethod<[], [string], 'view'>;
+
+  pendingDefaultAdmin: TypedContractMethod<[], [[string, bigint] & { newAdmin: string; schedule: bigint }], 'view'>;
+
+  pendingDefaultAdminDelay: TypedContractMethod<
+    [],
+    [[bigint, bigint] & { newDelay: bigint; schedule: bigint }],
+    'view'
+  >;
+
   persistAllowed: TypedContractMethod<[handle: BigNumberish, account: AddressLike], [boolean], 'view'>;
+
+  proxiableUUID: TypedContractMethod<[], [string], 'view'>;
 
   receiveCtHash: TypedContractMethod<
     [handle: BigNumberish, expectedSharer: AddressLike, receiver: AddressLike],
     [void],
     'nonpayable'
   >;
+
+  renounceRole: TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+
+  revokeRole: TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+
+  rollbackDefaultAdminDelay: TypedContractMethod<[], [void], 'nonpayable'>;
 
   setDefaultRevokerContract: TypedContractMethod<[newAddress: AddressLike], [void], 'nonpayable'>;
 
@@ -369,8 +617,19 @@ export interface MockACL extends BaseContract {
 
   shareRegistry: TypedContractMethod<[], [string], 'view'>;
 
+  supportsInterface: TypedContractMethod<[interfaceId: BytesLike], [boolean], 'view'>;
+
+  upgradeToAndCall: TypedContractMethod<[newImplementation: AddressLike, data: BytesLike], [void], 'payable'>;
+
   getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
+  getFunction(nameOrSignature: 'DEFAULT_ADMIN_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(
+    nameOrSignature: 'MOCK_initialize'
+  ): TypedContractMethod<[initialAdmin: AddressLike, initialTaskManager: AddressLike], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'UPGRADER_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'UPGRADE_INTERFACE_VERSION'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'acceptDefaultAdminTransfer'): TypedContractMethod<[], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'allow'
   ): TypedContractMethod<[handle: BigNumberish, account: AddressLike, requester: AddressLike], [void], 'nonpayable'>;
@@ -393,8 +652,21 @@ export interface MockACL extends BaseContract {
   getFunction(
     nameOrSignature: 'allowedTransient'
   ): TypedContractMethod<[handle: BigNumberish, account: AddressLike], [boolean], 'view'>;
+  getFunction(
+    nameOrSignature: 'batchAllowTransient'
+  ): TypedContractMethod<[handles: BigNumberish[], account: AddressLike, requester: AddressLike], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'beginDefaultAdminTransfer'
+  ): TypedContractMethod<[newAdmin: AddressLike], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'cancelDefaultAdminTransfer'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'changeDefaultAdminDelay'
+  ): TypedContractMethod<[newDelay: BigNumberish], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'checkPermissionValidity'): TypedContractMethod<[acp: ACPStruct], [boolean], 'view'>;
   getFunction(nameOrSignature: 'cleanTransientStorage'): TypedContractMethod<[], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'defaultAdmin'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'defaultAdminDelay'): TypedContractMethod<[], [bigint], 'view'>;
+  getFunction(nameOrSignature: 'defaultAdminDelayIncreaseWait'): TypedContractMethod<[], [bigint], 'view'>;
   getFunction(nameOrSignature: 'defaultRevokerContract'): TypedContractMethod<[], [string], 'view'>;
   getFunction(
     nameOrSignature: 'delegateAccount'
@@ -414,11 +686,27 @@ export interface MockACL extends BaseContract {
     ],
     'view'
   >;
-  getFunction(nameOrSignature: 'exists'): TypedContractMethod<[], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'getRoleAdmin'): TypedContractMethod<[role: BytesLike], [string], 'view'>;
   getFunction(nameOrSignature: 'getTaskManagerAddress'): TypedContractMethod<[], [string], 'view'>;
   getFunction(nameOrSignature: 'getVersion'): TypedContractMethod<[], [string], 'view'>;
   getFunction(nameOrSignature: 'globalAllowed'): TypedContractMethod<[handle: BigNumberish], [boolean], 'view'>;
+  getFunction(
+    nameOrSignature: 'grantRole'
+  ): TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'hasRole'
+  ): TypedContractMethod<[role: BytesLike, account: AddressLike], [boolean], 'view'>;
   getFunction(nameOrSignature: 'hashTypedDataV4'): TypedContractMethod<[structHash: BytesLike], [string], 'view'>;
+  getFunction(
+    nameOrSignature: 'initialize'
+  ): TypedContractMethod<
+    [initialAdmin: AddressLike, initialDelay: BigNumberish, initialTaskManager: AddressLike],
+    [void],
+    'nonpayable'
+  >;
+  getFunction(
+    nameOrSignature: 'initializeV2'
+  ): TypedContractMethod<[initialAdmin: AddressLike, initialDelay: BigNumberish], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'isAllowed'
   ): TypedContractMethod<[handle: BigNumberish, account: AddressLike], [boolean], 'view'>;
@@ -428,9 +716,17 @@ export interface MockACL extends BaseContract {
   getFunction(
     nameOrSignature: 'isAllowedWithPermission'
   ): TypedContractMethod<[acp: ACPStruct, handle: BigNumberish], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'owner'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(
+    nameOrSignature: 'pendingDefaultAdmin'
+  ): TypedContractMethod<[], [[string, bigint] & { newAdmin: string; schedule: bigint }], 'view'>;
+  getFunction(
+    nameOrSignature: 'pendingDefaultAdminDelay'
+  ): TypedContractMethod<[], [[bigint, bigint] & { newDelay: bigint; schedule: bigint }], 'view'>;
   getFunction(
     nameOrSignature: 'persistAllowed'
   ): TypedContractMethod<[handle: BigNumberish, account: AddressLike], [boolean], 'view'>;
+  getFunction(nameOrSignature: 'proxiableUUID'): TypedContractMethod<[], [string], 'view'>;
   getFunction(
     nameOrSignature: 'receiveCtHash'
   ): TypedContractMethod<
@@ -438,6 +734,13 @@ export interface MockACL extends BaseContract {
     [void],
     'nonpayable'
   >;
+  getFunction(
+    nameOrSignature: 'renounceRole'
+  ): TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+  getFunction(
+    nameOrSignature: 'revokeRole'
+  ): TypedContractMethod<[role: BytesLike, account: AddressLike], [void], 'nonpayable'>;
+  getFunction(nameOrSignature: 'rollbackDefaultAdminDelay'): TypedContractMethod<[], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'setDefaultRevokerContract'
   ): TypedContractMethod<[newAddress: AddressLike], [void], 'nonpayable'>;
@@ -449,6 +752,10 @@ export interface MockACL extends BaseContract {
     nameOrSignature: 'shareCtHash'
   ): TypedContractMethod<[handle: BigNumberish, sharer: AddressLike, receiver: AddressLike], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'shareRegistry'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(nameOrSignature: 'supportsInterface'): TypedContractMethod<[interfaceId: BytesLike], [boolean], 'view'>;
+  getFunction(
+    nameOrSignature: 'upgradeToAndCall'
+  ): TypedContractMethod<[newImplementation: AddressLike, data: BytesLike], [void], 'payable'>;
 
   getEvent(
     key: 'AllowedForDecryption'
@@ -456,6 +763,34 @@ export interface MockACL extends BaseContract {
     AllowedForDecryptionEvent.InputTuple,
     AllowedForDecryptionEvent.OutputTuple,
     AllowedForDecryptionEvent.OutputObject
+  >;
+  getEvent(
+    key: 'DefaultAdminDelayChangeCanceled'
+  ): TypedContractEvent<
+    DefaultAdminDelayChangeCanceledEvent.InputTuple,
+    DefaultAdminDelayChangeCanceledEvent.OutputTuple,
+    DefaultAdminDelayChangeCanceledEvent.OutputObject
+  >;
+  getEvent(
+    key: 'DefaultAdminDelayChangeScheduled'
+  ): TypedContractEvent<
+    DefaultAdminDelayChangeScheduledEvent.InputTuple,
+    DefaultAdminDelayChangeScheduledEvent.OutputTuple,
+    DefaultAdminDelayChangeScheduledEvent.OutputObject
+  >;
+  getEvent(
+    key: 'DefaultAdminTransferCanceled'
+  ): TypedContractEvent<
+    DefaultAdminTransferCanceledEvent.InputTuple,
+    DefaultAdminTransferCanceledEvent.OutputTuple,
+    DefaultAdminTransferCanceledEvent.OutputObject
+  >;
+  getEvent(
+    key: 'DefaultAdminTransferScheduled'
+  ): TypedContractEvent<
+    DefaultAdminTransferScheduledEvent.InputTuple,
+    DefaultAdminTransferScheduledEvent.OutputTuple,
+    DefaultAdminTransferScheduledEvent.OutputObject
   >;
   getEvent(
     key: 'DefaultRevokerContractUpdated'
@@ -478,6 +813,19 @@ export interface MockACL extends BaseContract {
     key: 'NewDelegation'
   ): TypedContractEvent<NewDelegationEvent.InputTuple, NewDelegationEvent.OutputTuple, NewDelegationEvent.OutputObject>;
   getEvent(
+    key: 'RoleAdminChanged'
+  ): TypedContractEvent<
+    RoleAdminChangedEvent.InputTuple,
+    RoleAdminChangedEvent.OutputTuple,
+    RoleAdminChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: 'RoleGranted'
+  ): TypedContractEvent<RoleGrantedEvent.InputTuple, RoleGrantedEvent.OutputTuple, RoleGrantedEvent.OutputObject>;
+  getEvent(
+    key: 'RoleRevoked'
+  ): TypedContractEvent<RoleRevokedEvent.InputTuple, RoleRevokedEvent.OutputTuple, RoleRevokedEvent.OutputObject>;
+  getEvent(
     key: 'ShareRegistryUpdated'
   ): TypedContractEvent<
     ShareRegistryUpdatedEvent.InputTuple,
@@ -491,6 +839,9 @@ export interface MockACL extends BaseContract {
     TaskManagerUpdatedEvent.OutputTuple,
     TaskManagerUpdatedEvent.OutputObject
   >;
+  getEvent(
+    key: 'Upgraded'
+  ): TypedContractEvent<UpgradedEvent.InputTuple, UpgradedEvent.OutputTuple, UpgradedEvent.OutputObject>;
 
   filters: {
     'AllowedForDecryption(uint256[])': TypedContractEvent<
@@ -502,6 +853,50 @@ export interface MockACL extends BaseContract {
       AllowedForDecryptionEvent.InputTuple,
       AllowedForDecryptionEvent.OutputTuple,
       AllowedForDecryptionEvent.OutputObject
+    >;
+
+    'DefaultAdminDelayChangeCanceled()': TypedContractEvent<
+      DefaultAdminDelayChangeCanceledEvent.InputTuple,
+      DefaultAdminDelayChangeCanceledEvent.OutputTuple,
+      DefaultAdminDelayChangeCanceledEvent.OutputObject
+    >;
+    DefaultAdminDelayChangeCanceled: TypedContractEvent<
+      DefaultAdminDelayChangeCanceledEvent.InputTuple,
+      DefaultAdminDelayChangeCanceledEvent.OutputTuple,
+      DefaultAdminDelayChangeCanceledEvent.OutputObject
+    >;
+
+    'DefaultAdminDelayChangeScheduled(uint48,uint48)': TypedContractEvent<
+      DefaultAdminDelayChangeScheduledEvent.InputTuple,
+      DefaultAdminDelayChangeScheduledEvent.OutputTuple,
+      DefaultAdminDelayChangeScheduledEvent.OutputObject
+    >;
+    DefaultAdminDelayChangeScheduled: TypedContractEvent<
+      DefaultAdminDelayChangeScheduledEvent.InputTuple,
+      DefaultAdminDelayChangeScheduledEvent.OutputTuple,
+      DefaultAdminDelayChangeScheduledEvent.OutputObject
+    >;
+
+    'DefaultAdminTransferCanceled()': TypedContractEvent<
+      DefaultAdminTransferCanceledEvent.InputTuple,
+      DefaultAdminTransferCanceledEvent.OutputTuple,
+      DefaultAdminTransferCanceledEvent.OutputObject
+    >;
+    DefaultAdminTransferCanceled: TypedContractEvent<
+      DefaultAdminTransferCanceledEvent.InputTuple,
+      DefaultAdminTransferCanceledEvent.OutputTuple,
+      DefaultAdminTransferCanceledEvent.OutputObject
+    >;
+
+    'DefaultAdminTransferScheduled(address,uint48)': TypedContractEvent<
+      DefaultAdminTransferScheduledEvent.InputTuple,
+      DefaultAdminTransferScheduledEvent.OutputTuple,
+      DefaultAdminTransferScheduledEvent.OutputObject
+    >;
+    DefaultAdminTransferScheduled: TypedContractEvent<
+      DefaultAdminTransferScheduledEvent.InputTuple,
+      DefaultAdminTransferScheduledEvent.OutputTuple,
+      DefaultAdminTransferScheduledEvent.OutputObject
     >;
 
     'DefaultRevokerContractUpdated(address,address)': TypedContractEvent<
@@ -548,6 +943,39 @@ export interface MockACL extends BaseContract {
       NewDelegationEvent.OutputObject
     >;
 
+    'RoleAdminChanged(bytes32,bytes32,bytes32)': TypedContractEvent<
+      RoleAdminChangedEvent.InputTuple,
+      RoleAdminChangedEvent.OutputTuple,
+      RoleAdminChangedEvent.OutputObject
+    >;
+    RoleAdminChanged: TypedContractEvent<
+      RoleAdminChangedEvent.InputTuple,
+      RoleAdminChangedEvent.OutputTuple,
+      RoleAdminChangedEvent.OutputObject
+    >;
+
+    'RoleGranted(bytes32,address,address)': TypedContractEvent<
+      RoleGrantedEvent.InputTuple,
+      RoleGrantedEvent.OutputTuple,
+      RoleGrantedEvent.OutputObject
+    >;
+    RoleGranted: TypedContractEvent<
+      RoleGrantedEvent.InputTuple,
+      RoleGrantedEvent.OutputTuple,
+      RoleGrantedEvent.OutputObject
+    >;
+
+    'RoleRevoked(bytes32,address,address)': TypedContractEvent<
+      RoleRevokedEvent.InputTuple,
+      RoleRevokedEvent.OutputTuple,
+      RoleRevokedEvent.OutputObject
+    >;
+    RoleRevoked: TypedContractEvent<
+      RoleRevokedEvent.InputTuple,
+      RoleRevokedEvent.OutputTuple,
+      RoleRevokedEvent.OutputObject
+    >;
+
     'ShareRegistryUpdated(address,address)': TypedContractEvent<
       ShareRegistryUpdatedEvent.InputTuple,
       ShareRegistryUpdatedEvent.OutputTuple,
@@ -569,5 +997,12 @@ export interface MockACL extends BaseContract {
       TaskManagerUpdatedEvent.OutputTuple,
       TaskManagerUpdatedEvent.OutputObject
     >;
+
+    'Upgraded(address)': TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<UpgradedEvent.InputTuple, UpgradedEvent.OutputTuple, UpgradedEvent.OutputObject>;
   };
 }

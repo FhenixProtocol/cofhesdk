@@ -6,6 +6,7 @@ settings:
 
 overrides:
   typescript: 5.5.4
+  '@fhenixprotocol/cofhe-contracts': file:../cofhe-contracts/contracts
 
 importers:
 
@@ -164,8 +165,8 @@ importers:
         specifier: workspace:*
         version: link:../mock-contracts
       '@fhenixprotocol/cofhe-contracts':
-        specifier: 1.0.4
-        version: 1.0.4
+        specifier: file:/Users/roguerotkosky/Development/Fhenix/cofhe-contracts/contracts
+        version: file:../cofhe-contracts/contracts
       '@openzeppelin/contracts':
         specifier: 5.4.0
         version: 5.4.0
@@ -189,8 +190,8 @@ importers:
         specifier: workspace:*
         version: link:../sdk
       '@fhenixprotocol/cofhe-contracts':
-        specifier: '>=1.0.4'
-        version: 1.0.4
+        specifier: file:/Users/roguerotkosky/Development/Fhenix/cofhe-contracts/contracts
+        version: file:../cofhe-contracts/contracts
       chalk:
         specifier: 4.1.2
         version: 4.1.2
@@ -223,8 +224,8 @@ importers:
         specifier: workspace:*
         version: link:../sdk
       '@fhenixprotocol/cofhe-contracts':
-        specifier: '>=1.0.4'
-        version: 1.0.4
+        specifier: file:/Users/roguerotkosky/Development/Fhenix/cofhe-contracts/contracts
+        version: file:../cofhe-contracts/contracts
       '@openzeppelin/contracts':
         specifier: ^5.0.0
         version: 5.4.0
@@ -302,8 +303,8 @@ importers:
   packages/mock-contracts:
     dependencies:
       '@fhenixprotocol/cofhe-contracts':
-        specifier: 1.0.4
-        version: 1.0.4
+        specifier: file:/Users/roguerotkosky/Development/Fhenix/cofhe-contracts/contracts
+        version: file:../cofhe-contracts/contracts
       '@openzeppelin/contracts':
         specifier: 5.4.0
         version: 5.4.0
@@ -329,9 +330,6 @@ importers:
       forge-std:
         specifier: github:foundry-rs/forge-std#0051db19c2edc30e6b7147c6d029dc71aa621874
         version: github.com/foundry-rs/forge-std/0051db19c2edc30e6b7147c6d029dc71aa621874
-      hardhat:
-        specifier: 2.26.3
-        version: 2.26.3(ts-node@10.9.2)(typescript@5.5.4)
       tsup:
         specifier: 8.5.0
         version: 8.5.0(postcss@8.5.6)(tsx@4.21.0)(typescript@5.5.4)
@@ -700,8 +698,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tsconfig
       '@fhenixprotocol/cofhe-contracts':
-        specifier: 1.0.4
-        version: 1.0.4
+        specifier: file:/Users/roguerotkosky/Development/Fhenix/cofhe-contracts/contracts
+        version: file:../cofhe-contracts/contracts
       '@nomicfoundation/hardhat-node-test-runner':
         specifier: 3.0.12
         version: 3.0.12(hardhat@3.1.12)
@@ -733,8 +731,8 @@ importers:
         specifier: workspace:*
         version: link:../setup
       '@fhenixprotocol/cofhe-contracts':
-        specifier: 1.0.4
-        version: 1.0.4
+        specifier: file:/Users/roguerotkosky/Development/Fhenix/cofhe-contracts/contracts
+        version: file:../cofhe-contracts/contracts
       '@nomicfoundation/hardhat-ethers':
         specifier: 3.1.0
         version: 3.1.0(ethers@6.15.0)(hardhat@2.26.3)
@@ -808,8 +806,8 @@ importers:
   test/setup:
     dependencies:
       '@fhenixprotocol/cofhe-contracts':
-        specifier: 1.0.4
-        version: 1.0.4
+        specifier: file:/Users/roguerotkosky/Development/Fhenix/cofhe-contracts/contracts
+        version: file:../cofhe-contracts/contracts
       '@openzeppelin/contracts':
         specifier: 5.4.0
         version: 5.4.0
@@ -2643,13 +2641,6 @@ packages:
     resolution: {integrity: sha512-vBZP4NlzfOlerQTnba4aqZoMhE/a9HY7HRqoOPaETQcSQuWEIyZMHGfVu6w9wGtGK5fED5qRs2DteVCjOH60sA==}
     engines: {node: '>=14'}
     dev: true
-
-  /@fhenixprotocol/cofhe-contracts@1.0.4:
-    resolution: {integrity: sha512-tV/VVMEmEPmDBV+bYJRkRShDyNUAf1YS55foBInxmb7pBwjyYUkon6OJYqX3jP48j3iMM7ee4Vy41MiQ5ixNSQ==}
-    requiresBuild: true
-    dependencies:
-      '@openzeppelin/contracts': 5.4.0
-      '@openzeppelin/contracts-upgradeable': 5.4.0(@openzeppelin/contracts@5.4.0)
 
   /@fhenixprotocol/cofhe-errors@1.0.2:
     resolution: {integrity: sha512-4dw4TU4ki+W+EV7JEEocpgZbdVOmvq4i9b14ltmiOMKhlMZtpqd2FoSGvS1eMe1LDRw+Dq/skIGzmx1/EPRCoQ==}
@@ -21383,6 +21374,14 @@ packages:
   /zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
     dev: false
+
+  file:../cofhe-contracts/contracts:
+    resolution: {directory: ../cofhe-contracts/contracts, type: directory}
+    name: '@fhenixprotocol/cofhe-contracts'
+    requiresBuild: true
+    dependencies:
+      '@openzeppelin/contracts': 5.4.0
+      '@openzeppelin/contracts-upgradeable': 5.4.0(@openzeppelin/contracts@5.4.0)
 
   github.com/foundry-rs/forge-std/0051db19c2edc30e6b7147c6d029dc71aa621874:
     resolution: {tarball: https://codeload.github.com/foundry-rs/forge-std/tar.gz/0051db19c2edc30e6b7147c6d029dc71aa621874}

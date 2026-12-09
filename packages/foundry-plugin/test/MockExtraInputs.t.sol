@@ -4,7 +4,7 @@ pragma solidity ^0.8.13;
 import { CofheTest } from '../contracts/CofheTest.sol';
 import { FHE, euint8 } from '@fhenixprotocol/cofhe-contracts/FHE.sol';
 import { FunctionId, Utils } from '@fhenixprotocol/cofhe-contracts/ICofhe.sol';
-import { InvalidOperationInputs } from '@cofhe/mock-contracts/contracts/MockTaskManager.sol';
+import { ITaskManagerErrors } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol';
 
 /// @notice The mock task manager must reject plaintext extra inputs for every operation other than
 ///         trivialEncrypt and cast with `InvalidOperationInputs`, as the real TaskManager does.
@@ -28,14 +28,14 @@ contract MockExtraInputsTest is CofheTest {
     uint256[] memory inputs = new uint256[](2);
     inputs[0] = _encryptedOne();
     inputs[1] = _encryptedOne();
-    vm.expectRevert(abi.encodeWithSelector(InvalidOperationInputs.selector, 'add'));
+    vm.expectRevert(abi.encodeWithSelector(ITaskManagerErrors.InvalidOperationInputs.selector, 'add'));
     mockTaskManager.createTask(Utils.EUINT8_TFHE, FunctionId.add, inputs, _oneExtraInput());
   }
 
   function testUnaryOperationWithExtraInputReverts() public {
     uint256[] memory inputs = new uint256[](1);
     inputs[0] = _encryptedOne();
-    vm.expectRevert(abi.encodeWithSelector(InvalidOperationInputs.selector, 'not'));
+    vm.expectRevert(abi.encodeWithSelector(ITaskManagerErrors.InvalidOperationInputs.selector, 'not'));
     mockTaskManager.createTask(Utils.EUINT8_TFHE, FunctionId.not, inputs, _oneExtraInput());
   }
 

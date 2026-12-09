@@ -1,13 +1,6 @@
 export const MockZkVerifierAbi = [
   {
     type: 'function',
-    name: 'exists',
-    inputs: [],
-    outputs: [{ name: '', type: 'bool', internalType: 'bool' }],
-    stateMutability: 'pure',
-  },
-  {
-    type: 'function',
     name: 'insertCtHash',
     inputs: [
       { name: 'ctHash', type: 'uint256', internalType: 'uint256' },

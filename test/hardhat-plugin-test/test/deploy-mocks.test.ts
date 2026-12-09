@@ -8,18 +8,22 @@ import {
   MOCKS_THRESHOLD_NETWORK_ADDRESS,
 } from '@cofhe/sdk';
 
+/** True when there is contract code at the mock's address. */
+const hasCode = async (contract: { getAddress(): Promise<string> }) =>
+  (await hre.ethers.provider.getCode(await contract.getAddress())) !== '0x';
+
 describe('Deploy Mocks Task', () => {
   it('should deploy mock contracts', async () => {
     // TASK MANAGER
 
     const taskManagerFromCofhesdk = await hre.cofhe.mocks.getMockTaskManager();
-    expect(await taskManagerFromCofhesdk.exists()).to.be.true;
+    expect(await hasCode(taskManagerFromCofhesdk)).to.be.true;
     expect(await taskManagerFromCofhesdk.getAddress()).to.be.equal(MOCKS_TASK_MANAGER_ADDRESS);
 
     // ADDRESS BOOK
 
     const addressBookFromCofhesdk = await hre.cofhe.mocks.getMockCoFHEAddressBook();
-    expect(await addressBookFromCofhesdk.exists()).to.be.true;
+    expect(await hasCode(addressBookFromCofhesdk)).to.be.true;
     expect(await addressBookFromCofhesdk.getAddress()).to.be.equal(COFHE_ADDRESS_BOOK_ADDRESS);
     expect(await addressBookFromCofhesdk.getTm(TASK_MANAGER_ID)).to.be.equal(MOCKS_TASK_MANAGER_ADDRESS);
 
@@ -31,7 +35,7 @@ describe('Deploy Mocks Task', () => {
     expect(name).to.equal('ACL');
     expect(version).to.equal('2');
 
-    expect(await aclFromCofhesdk.exists()).to.be.true;
+    expect(await hasCode(aclFromCofhesdk)).to.be.true;
     expect(await aclFromCofhesdk.getAddress()).to.be.equal(await taskManagerFromCofhesdk.acl());
     expect(await aclFromCofhesdk.getTaskManagerAddress()).to.be.equal(MOCKS_TASK_MANAGER_ADDRESS);
 
@@ -42,13 +46,13 @@ describe('Deploy Mocks Task', () => {
     // ZK VERIFIER
 
     const zkVerifierFromCofhesdk = await hre.cofhe.mocks.getMockZkVerifier();
-    expect(await zkVerifierFromCofhesdk.exists()).to.be.true;
+    expect(await hasCode(zkVerifierFromCofhesdk)).to.be.true;
     expect(await zkVerifierFromCofhesdk.getAddress()).to.be.equal(MOCKS_ZK_VERIFIER_ADDRESS);
 
     // THRESHOLD NETWORK
 
     const thresholdNetworkFromCofhesdk = await hre.cofhe.mocks.getMockThresholdNetwork();
-    expect(await thresholdNetworkFromCofhesdk.exists()).to.be.true;
+    expect(await hasCode(thresholdNetworkFromCofhesdk)).to.be.true;
     expect(await thresholdNetworkFromCofhesdk.getAddress()).to.be.equal(MOCKS_THRESHOLD_NETWORK_ADDRESS);
 
     const simpleTestFactory = await hre.ethers.getContractFactory('SharedSimpleTest');

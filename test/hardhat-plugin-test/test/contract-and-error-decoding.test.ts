@@ -18,7 +18,7 @@ describe('Contract and Error Decoding (hardhat is aware of mock contracts)', () 
     expect(exists).to.equal(true);
   });
 
-  it('artifact exists for variable-address mock (MockACL)', async () => {
+  it('artifact exists for the ACL mock (MockACL)', async () => {
     const exists = await hre.artifacts.artifactExists('MockACL');
     expect(exists).to.equal(true);
   });
@@ -67,7 +67,7 @@ describe('Contract and Error Decoding (hardhat is aware of mock contracts)', () 
     }
   });
 
-  it('writeContract error message contains decoded error "OnlyOwnerAllowed"', async () => {
+  it('writeContract error message contains decoded error "AccessControlUnauthorizedAccount"', async () => {
     const taskManager = await hre.cofhe.mocks.getMockTaskManager();
     const [, nonOwner] = await hre.ethers.getSigners();
 
@@ -75,7 +75,8 @@ describe('Contract and Error Decoding (hardhat is aware of mock contracts)', () 
       await taskManager.connect(nonOwner).setVerifierSigner(nonOwner.address);
       expect.fail('Expected the call to revert');
     } catch (err: any) {
-      expect(err.message).to.include('OnlyOwnerAllowed');
+      // MockTaskManager inherits the real TaskManager's role checks
+      expect(err.message).to.include('AccessControlUnauthorizedAccount');
       expect(err.message).to.include(await nonOwner.getAddress());
     }
   });

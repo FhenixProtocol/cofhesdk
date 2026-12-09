@@ -3,11 +3,71 @@ import { type MockArtifact } from './types';
 
 export const MockACLArtifact = {
   contractName: 'MockACL',
-  isFixed: false,
+  isFixed: true,
+  fixedAddress: '0x0000000000000000000000000000000000005003',
   abi: [
     {
-      type: 'constructor',
+      type: 'function',
+      name: 'DEFAULT_ADMIN_ROLE',
       inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'MOCK_initialize',
+      inputs: [
+        {
+          name: 'initialAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'initialTaskManager',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'UPGRADER_ROLE',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'UPGRADE_INTERFACE_VERSION',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'string',
+          internalType: 'string',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'acceptDefaultAdminTransfer',
+      inputs: [],
+      outputs: [],
       stateMutability: 'nonpayable',
     },
     {
@@ -152,6 +212,62 @@ export const MockACLArtifact = {
     },
     {
       type: 'function',
+      name: 'batchAllowTransient',
+      inputs: [
+        {
+          name: 'handles',
+          type: 'uint256[]',
+          internalType: 'uint256[]',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'requester',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'beginDefaultAdminTransfer',
+      inputs: [
+        {
+          name: 'newAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'cancelDefaultAdminTransfer',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'changeDefaultAdminDelay',
+      inputs: [
+        {
+          name: 'newDelay',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
       name: 'checkPermissionValidity',
       inputs: [
         {
@@ -235,6 +351,45 @@ export const MockACLArtifact = {
     },
     {
       type: 'function',
+      name: 'defaultAdmin',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'defaultAdminDelay',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'defaultAdminDelayIncreaseWait',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
       name: 'defaultRevokerContract',
       inputs: [],
       outputs: [
@@ -309,16 +464,22 @@ export const MockACLArtifact = {
     },
     {
       type: 'function',
-      name: 'exists',
-      inputs: [],
+      name: 'getRoleAdmin',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
       outputs: [
         {
           name: '',
-          type: 'bool',
-          internalType: 'bool',
+          type: 'bytes32',
+          internalType: 'bytes32',
         },
       ],
-      stateMutability: 'pure',
+      stateMutability: 'view',
     },
     {
       type: 'function',
@@ -367,6 +528,48 @@ export const MockACLArtifact = {
     },
     {
       type: 'function',
+      name: 'grantRole',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'hasRole',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [
+        {
+          name: '',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
       name: 'hashTypedDataV4',
       inputs: [
         {
@@ -383,6 +586,47 @@ export const MockACLArtifact = {
         },
       ],
       stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'initialize',
+      inputs: [
+        {
+          name: 'initialAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'initialDelay',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+        {
+          name: 'initialTaskManager',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'initializeV2',
+      inputs: [
+        {
+          name: 'initialAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'initialDelay',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
     },
     {
       type: 'function',
@@ -510,6 +754,55 @@ export const MockACLArtifact = {
     },
     {
       type: 'function',
+      name: 'owner',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'pendingDefaultAdmin',
+      inputs: [],
+      outputs: [
+        {
+          name: 'newAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'schedule',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'pendingDefaultAdminDelay',
+      inputs: [],
+      outputs: [
+        {
+          name: 'newDelay',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+        {
+          name: 'schedule',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
       name: 'persistAllowed',
       inputs: [
         {
@@ -534,6 +827,19 @@ export const MockACLArtifact = {
     },
     {
       type: 'function',
+      name: 'proxiableUUID',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
       name: 'receiveCtHash',
       inputs: [
         {
@@ -552,6 +858,49 @@ export const MockACLArtifact = {
           internalType: 'address',
         },
       ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'renounceRole',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'revokeRole',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'rollbackDefaultAdminDelay',
+      inputs: [],
       outputs: [],
       stateMutability: 'nonpayable',
     },
@@ -631,6 +980,43 @@ export const MockACLArtifact = {
       stateMutability: 'view',
     },
     {
+      type: 'function',
+      name: 'supportsInterface',
+      inputs: [
+        {
+          name: 'interfaceId',
+          type: 'bytes4',
+          internalType: 'bytes4',
+        },
+      ],
+      outputs: [
+        {
+          name: '',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'upgradeToAndCall',
+      inputs: [
+        {
+          name: 'newImplementation',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'data',
+          type: 'bytes',
+          internalType: 'bytes',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'payable',
+    },
+    {
       type: 'event',
       name: 'AllowedForDecryption',
       inputs: [
@@ -639,6 +1025,56 @@ export const MockACLArtifact = {
           type: 'uint256[]',
           indexed: false,
           internalType: 'uint256[]',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'DefaultAdminDelayChangeCanceled',
+      inputs: [],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'DefaultAdminDelayChangeScheduled',
+      inputs: [
+        {
+          name: 'newDelay',
+          type: 'uint48',
+          indexed: false,
+          internalType: 'uint48',
+        },
+        {
+          name: 'effectSchedule',
+          type: 'uint48',
+          indexed: false,
+          internalType: 'uint48',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'DefaultAdminTransferCanceled',
+      inputs: [],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'DefaultAdminTransferScheduled',
+      inputs: [
+        {
+          name: 'newAdmin',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'acceptSchedule',
+          type: 'uint48',
+          indexed: false,
+          internalType: 'uint48',
         },
       ],
       anonymous: false,
@@ -708,6 +1144,81 @@ export const MockACLArtifact = {
     },
     {
       type: 'event',
+      name: 'RoleAdminChanged',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+        {
+          name: 'previousAdminRole',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+        {
+          name: 'newAdminRole',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'RoleGranted',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'sender',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'RoleRevoked',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'sender',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
       name: 'ShareRegistryUpdated',
       inputs: [
         {
@@ -745,6 +1256,78 @@ export const MockACLArtifact = {
       anonymous: false,
     },
     {
+      type: 'event',
+      name: 'Upgraded',
+      inputs: [
+        {
+          name: 'implementation',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'error',
+      name: 'AccessControlBadConfirmation',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'AccessControlEnforcedDefaultAdminDelay',
+      inputs: [
+        {
+          name: 'schedule',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'AccessControlEnforcedDefaultAdminRules',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'AccessControlInvalidDefaultAdmin',
+      inputs: [
+        {
+          name: 'defaultAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'AccessControlUnauthorizedAccount',
+      inputs: [
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'neededRole',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'AddressEmptyCode',
+      inputs: [
+        {
+          name: 'target',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
       type: 'error',
       name: 'AlreadyDelegated',
       inputs: [],
@@ -759,6 +1342,27 @@ export const MockACLArtifact = {
           internalType: 'address',
         },
       ],
+    },
+    {
+      type: 'error',
+      name: 'ERC1967InvalidImplementation',
+      inputs: [
+        {
+          name: 'implementation',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'ERC1967NonPayable',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'FailedCall',
+      inputs: [],
     },
     {
       type: 'error',
@@ -777,6 +1381,22 @@ export const MockACLArtifact = {
     },
     {
       type: 'error',
+      name: 'NotLegacyOwner',
+      inputs: [
+        {
+          name: 'caller',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'legacyOwner',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
       name: 'NotShared',
       inputs: [
         {
@@ -786,6 +1406,17 @@ export const MockACLArtifact = {
         },
         {
           name: 'receiver',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'OnlyAdminAllowed',
+      inputs: [
+        {
+          name: 'caller',
           type: 'address',
           internalType: 'address',
         },
@@ -813,6 +1444,22 @@ export const MockACLArtifact = {
     },
     {
       type: 'error',
+      name: 'SafeCastOverflowedUintDowncast',
+      inputs: [
+        {
+          name: 'bits',
+          type: 'uint8',
+          internalType: 'uint8',
+        },
+        {
+          name: 'value',
+          type: 'uint256',
+          internalType: 'uint256',
+        },
+      ],
+    },
+    {
+      type: 'error',
       name: 'SenderCannotBeDelegateeAddress',
       inputs: [],
     },
@@ -824,6 +1471,22 @@ export const MockACLArtifact = {
           name: 'sender',
           type: 'address',
           internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'UUPSUnauthorizedCallContext',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'UUPSUnsupportedProxiableUUID',
+      inputs: [
+        {
+          name: 'slot',
+          type: 'bytes32',
+          internalType: 'bytes32',
         },
       ],
     },

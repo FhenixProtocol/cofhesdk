@@ -53,7 +53,6 @@
     "@types/node": "20.19.15",
     "ethers": "6.15.0",
     "forge-std": "github:foundry-rs/forge-std#0051db19c2edc30e6b7147c6d029dc71aa621874",
-    "hardhat": "2.26.3",
     "tsx": "4.21.0",
     "tsup": "8.5.0",
     "typechain": "8.3.2"

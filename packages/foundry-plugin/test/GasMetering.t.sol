@@ -27,12 +27,6 @@ contract GasConsumer {
     counter = FHE.select(gt, b, counter);
     FHE.allowThis(counter);
   }
-
-  function requestDecrypt() public {
-    // createDecryptTask is a public task-manager entry point (not routed through the FHE
-    // library in this version); called directly to exercise its mock-gas tracking.
-    MockTaskManager(address(Common.tm())).createDecryptTask(uint256(euint32.unwrap(counter)), address(this));
-  }
 }
 
 contract GasMeteringTest is CofheTest {
@@ -52,11 +46,11 @@ contract GasMeteringTest is CofheTest {
     consumer.mixedOps(salt + 2);
   }
 
-  /// @dev Measures one addToCounter + one mixedOps + one decrypt on a warmed consumer.
+  /// @dev Measures one addToCounter + one mixedOps on a warmed consumer.
   function _measureFlows(
     GasConsumer consumer,
     uint32 salt
-  ) internal returns (uint256 gasAdd, uint256 gasMixed, uint256 gasDecrypt) {
+  ) internal returns (uint256 gasAdd, uint256 gasMixed) {
     uint256 g0 = gasleft();
     consumer.addToCounter(salt + 3);
     gasAdd = g0 - gasleft();
@@ -64,10 +58,6 @@ contract GasMeteringTest is CofheTest {
     g0 = gasleft();
     consumer.mixedOps(salt + 4);
     gasMixed = g0 - gasleft();
-
-    g0 = gasleft();
-    consumer.requestDecrypt();
-    gasDecrypt = g0 - gasleft();
   }
 
   function _sumMockGasEvents(Vm.Log[] memory logs) internal view returns (uint256 total, uint256 count) {
@@ -85,23 +75,19 @@ contract GasMeteringTest is CofheTest {
   ///      without reverting, so only an assertion like this catches it.
   function test_exclusionReducesReportedGas() public {
     GasConsumer a = _newWarmConsumer(true, 10);
-    (uint256 exAdd, uint256 exMixed, uint256 exDecrypt) = _measureFlows(a, 10);
+    (uint256 exAdd, uint256 exMixed) = _measureFlows(a, 10);
     GasConsumer b = _newWarmConsumer(false, 20);
-    (uint256 mAdd, uint256 mMixed, uint256 mDecrypt) = _measureFlows(b, 20);
+    (uint256 mAdd, uint256 mMixed) = _measureFlows(b, 20);
 
     emit log_named_uint('excluded  addToCounter', exAdd);
     emit log_named_uint('metered   addToCounter', mAdd);
     emit log_named_uint('excluded  mixedOps    ', exMixed);
     emit log_named_uint('metered   mixedOps    ', mMixed);
-    emit log_named_uint('excluded  decrypt     ', exDecrypt);
-    emit log_named_uint('metered   decrypt     ', mDecrypt);
 
     assertLt(exAdd, mAdd, 'exclusion should reduce addToCounter gas');
     assertGt(mAdd - exAdd, 50_000, 'addToCounter exclusion delta too small');
     assertLt(exMixed, mMixed, 'exclusion should reduce mixedOps gas');
     assertGt(mMixed - exMixed, 100_000, 'mixedOps exclusion delta too small');
-    assertLt(exDecrypt, mDecrypt, 'exclusion should reduce decrypt gas');
-    assertGt(mDecrypt - exDecrypt, 30_000, 'decrypt exclusion delta too small');
   }
 
   /// @dev Cross-checks the two mechanisms against each other: the forge-excluded gas and
@@ -110,14 +96,14 @@ contract GasMeteringTest is CofheTest {
   ///      outside a bracket, miscalibrated event cost), the two diverge and this fails.
   function _crossCheck(uint32 saltA, uint32 saltB) internal {
     GasConsumer a = _newWarmConsumer(true, saltA);
-    (uint256 exAdd, uint256 exMixed, uint256 exDecrypt) = _measureFlows(a, saltA);
-    uint256 excludedTotal = exAdd + exMixed + exDecrypt;
+    (uint256 exAdd, uint256 exMixed) = _measureFlows(a, saltA);
+    uint256 excludedTotal = exAdd + exMixed;
 
     GasConsumer b = _newWarmConsumer(false, saltB);
     vm.recordLogs();
-    (uint256 mAdd, uint256 mMixed, uint256 mDecrypt) = _measureFlows(b, saltB);
+    (uint256 mAdd, uint256 mMixed) = _measureFlows(b, saltB);
     (uint256 mockGas, uint256 eventCount) = _sumMockGasEvents(vm.getRecordedLogs());
-    uint256 adjustedTotal = mAdd + mMixed + mDecrypt - mockGas;
+    uint256 adjustedTotal = mAdd + mMixed - mockGas;
 
     emit log_named_uint('excluded total ', excludedTotal);
     emit log_named_uint('adjusted total ', adjustedTotal);
@@ -234,19 +220,5 @@ contract GasMeteringRevertTest is CofheTest {
     emit log_named_uint('post-revert addToCounter', gasAdd);
     // Same op measures ~100k when metering is healthy; near-zero means the paused state leaked
     assertGt(gasAdd, 50000, 'gas metering stayed paused after mock revert');
-  }
-
-  /// @dev Same leak-check for createDecryptTask's tracked block: the plaintext read that can
-  ///      revert (InputNotInMockStorage) happens before metering is paused.
-  function test_meteringResumesAfterDecryptRevert() public {
-    mockTaskManager.setMockGasExcluded(true);
-    consumer.addToCounter(1); // warm up
-
-    vm.expectRevert();
-    mockTaskManager.createDecryptTask(_fabricatedTrivialHash('c'), address(this));
-
-    uint256 g0 = gasleft();
-    consumer.addToCounter(5);
-    assertGt(g0 - gasleft(), 50000, 'gas metering stayed paused after decrypt revert');
   }
 }

@@ -32,6 +32,8 @@ export function createFoundryArtifactReader() {
         abi: artifact.abi,
         bytecode: artifact.bytecode.object as string,
         deployedBytecode: artifact.deployedBytecode.object as string,
+        // Same shape as Hardhat's: MockTaskManager is linked against TaskManagerLib at deploy.
+        deployedLinkReferences: artifact.deployedBytecode.linkReferences ?? {},
       };
     },
   };

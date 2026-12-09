@@ -67,7 +67,6 @@ export interface MockThresholdNetworkInterface extends Interface {
       | 'decodeLowLevelReversion'
       | 'decryptForTxWithACP'
       | 'decryptForTxWithoutACP'
-      | 'exists'
       | 'initialize'
       | 'mockAcl'
       | 'mockQueryDecrypt'
@@ -80,7 +79,6 @@ export interface MockThresholdNetworkInterface extends Interface {
   encodeFunctionData(functionFragment: 'decodeLowLevelReversion', values: [BytesLike]): string;
   encodeFunctionData(functionFragment: 'decryptForTxWithACP', values: [BigNumberish, ACPStruct]): string;
   encodeFunctionData(functionFragment: 'decryptForTxWithoutACP', values: [BigNumberish]): string;
-  encodeFunctionData(functionFragment: 'exists', values?: undefined): string;
   encodeFunctionData(functionFragment: 'initialize', values: [AddressLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'mockAcl', values?: undefined): string;
   encodeFunctionData(functionFragment: 'mockQueryDecrypt', values: [BigNumberish, BigNumberish, AddressLike]): string;
@@ -92,7 +90,6 @@ export interface MockThresholdNetworkInterface extends Interface {
   decodeFunctionResult(functionFragment: 'decodeLowLevelReversion', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'decryptForTxWithACP', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'decryptForTxWithoutACP', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'exists', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'initialize', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'mockAcl', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'mockQueryDecrypt', data: BytesLike): Result;
@@ -161,8 +158,6 @@ export interface MockThresholdNetwork extends BaseContract {
     'view'
   >;
 
-  exists: TypedContractMethod<[], [boolean], 'view'>;
-
   initialize: TypedContractMethod<[_taskManager: AddressLike, _acl: AddressLike], [void], 'nonpayable'>;
 
   mockAcl: TypedContractMethod<[], [string], 'view'>;
@@ -210,7 +205,6 @@ export interface MockThresholdNetwork extends BaseContract {
     ],
     'view'
   >;
-  getFunction(nameOrSignature: 'exists'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(
     nameOrSignature: 'initialize'
   ): TypedContractMethod<[_taskManager: AddressLike, _acl: AddressLike], [void], 'nonpayable'>;

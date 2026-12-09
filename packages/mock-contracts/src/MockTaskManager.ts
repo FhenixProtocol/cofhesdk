@@ -7,9 +7,56 @@ export const MockTaskManagerArtifact = {
   fixedAddress: '0x0000000000000000000000000000000000005000',
   abi: [
     {
-      type: 'constructor',
+      type: 'function',
+      name: 'ACCESS_LIST_MANAGER_ROLE',
       inputs: [],
-      stateMutability: 'nonpayable',
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'CONFIG_MANAGER_ROLE',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'DECRYPT_SIGNER_MANAGER_ROLE',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'DEFAULT_ADMIN_ROLE',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
     },
     {
       type: 'function',
@@ -34,6 +81,19 @@ export const MockTaskManagerArtifact = {
           name: 'arity',
           type: 'uint8',
           internalType: 'uint8',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'MOCK_initialize',
+      inputs: [
+        {
+          name: 'initialOwner',
+          type: 'address',
+          internalType: 'address',
         },
       ],
       outputs: [],
@@ -82,6 +142,97 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'PAUSER_ROLE',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'SECURITY_ZONE_MANAGER_ROLE',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'UPGRADER_ROLE',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'UPGRADE_INTERFACE_VERSION',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'string',
+          internalType: 'string',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'VERIFIER_SIGNER_MANAGER_ROLE',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: '_aggregators',
+      inputs: [
+        {
+          name: 'aggregator',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [
+        {
+          name: 'isActiveAggregator',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'acceptDefaultAdminTransfer',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
       name: 'accessList',
       inputs: [
         {
@@ -101,13 +252,26 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'accessListEnabled',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
       name: 'acl',
       inputs: [],
       outputs: [
         {
           name: '',
           type: 'address',
-          internalType: 'contract MockACL',
+          internalType: 'contract ACL',
         },
       ],
       stateMutability: 'view',
@@ -124,19 +288,6 @@ export const MockTaskManagerArtifact = {
       ],
       outputs: [],
       stateMutability: 'nonpayable',
-    },
-    {
-      type: 'function',
-      name: 'aggregator',
-      inputs: [],
-      outputs: [
-        {
-          name: '',
-          type: 'address',
-          internalType: 'address',
-        },
-      ],
-      stateMutability: 'view',
     },
     {
       type: 'function',
@@ -248,17 +399,32 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
-      name: 'createDecryptTask',
+      name: 'beginDefaultAdminTransfer',
       inputs: [
         {
-          name: 'ctHash',
-          type: 'uint256',
-          internalType: 'uint256',
-        },
-        {
-          name: '',
+          name: 'newAdmin',
           type: 'address',
           internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'cancelDefaultAdminTransfer',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'changeDefaultAdminDelay',
+      inputs: [
+        {
+          name: 'newDelay',
+          type: 'uint48',
+          internalType: 'uint48',
         },
       ],
       outputs: [],
@@ -286,7 +452,7 @@ export const MockTaskManagerArtifact = {
       ],
       outputs: [
         {
-          name: '',
+          name: 'ctHash',
           type: 'uint256',
           internalType: 'uint256',
         },
@@ -320,7 +486,7 @@ export const MockTaskManagerArtifact = {
       ],
       outputs: [
         {
-          name: '',
+          name: 'ctHash',
           type: 'uint256',
           internalType: 'uint256',
         },
@@ -342,16 +508,89 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
-      name: 'exists',
+      name: 'defaultAdmin',
       inputs: [],
       outputs: [
         {
           name: '',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'defaultAdminDelay',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'defaultAdminDelayIncreaseWait',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'denyList',
+      inputs: [
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [
+        {
+          name: 'isDenied',
           type: 'bool',
           internalType: 'bool',
         },
       ],
-      stateMutability: 'pure',
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'disable',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'disableAccessList',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'enable',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'enableAccessList',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
     },
     {
       type: 'function',
@@ -384,12 +623,12 @@ export const MockTaskManagerArtifact = {
       ],
       outputs: [
         {
-          name: 'result',
+          name: '',
           type: 'uint256',
           internalType: 'uint256',
         },
         {
-          name: 'decrypted',
+          name: '',
           type: 'bool',
           internalType: 'bool',
         },
@@ -398,22 +637,49 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
-      name: 'handleDecryptResult',
+      name: 'getRoleAdmin',
       inputs: [
         {
-          name: 'ctHash',
-          type: 'uint256',
-          internalType: 'uint256',
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
         },
-        {
-          name: 'result',
-          type: 'uint256',
-          internalType: 'uint256',
-        },
+      ],
+      outputs: [
         {
           name: '',
-          type: 'address[]',
-          internalType: 'address[]',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'getVersion',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'uint8',
+          internalType: 'uint8',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'grantRole',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
         },
       ],
       outputs: [],
@@ -421,26 +687,27 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
-      name: 'handleError',
+      name: 'hasRole',
       inputs: [
         {
-          name: 'ctHash',
-          type: 'uint256',
-          internalType: 'uint256',
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
         },
         {
-          name: 'operation',
-          type: 'string',
-          internalType: 'string',
-        },
-        {
-          name: 'errorMessage',
-          type: 'string',
-          internalType: 'string',
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
         },
       ],
-      outputs: [],
-      stateMutability: 'nonpayable',
+      outputs: [
+        {
+          name: '',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
     },
     {
       type: 'function',
@@ -463,12 +730,42 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'incVersion',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
       name: 'initialize',
       inputs: [
         {
-          name: 'initialOwner',
+          name: 'initialAdmin',
           type: 'address',
           internalType: 'address',
+        },
+        {
+          name: 'initialDelay',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'initializeV2',
+      inputs: [
+        {
+          name: 'initialAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'initialDelay',
+          type: 'uint48',
+          internalType: 'uint48',
         },
       ],
       outputs: [],
@@ -581,6 +878,19 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'isEnabled',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
       name: 'isInitialized',
       inputs: [],
       outputs: [
@@ -652,6 +962,81 @@ export const MockTaskManagerArtifact = {
           name: '',
           type: 'uint256',
           internalType: 'uint256',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'owner',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'pendingDefaultAdmin',
+      inputs: [],
+      outputs: [
+        {
+          name: 'newAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'schedule',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'pendingDefaultAdminDelay',
+      inputs: [],
+      outputs: [
+        {
+          name: 'newDelay',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+        {
+          name: 'schedule',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'plaintextsStorage',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'address',
+          internalType: 'contract PlaintextsStorage',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'proxiableUUID',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'bytes32',
+          internalType: 'bytes32',
         },
       ],
       stateMutability: 'view',
@@ -754,10 +1139,15 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
-      name: 'setACLContract',
+      name: 'renounceRole',
       inputs: [
         {
-          name: '_aclAddress',
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
           type: 'address',
           internalType: 'address',
         },
@@ -767,10 +1157,35 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
-      name: 'setAggregator',
+      name: 'revokeRole',
       inputs: [
         {
-          name: '_aggregatorAddress',
+          name: 'role',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'rollbackDefaultAdminDelay',
+      inputs: [],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'setACLContract',
+      inputs: [
+        {
+          name: '_aclAddress',
           type: 'address',
           internalType: 'address',
         },
@@ -786,6 +1201,24 @@ export const MockTaskManagerArtifact = {
           name: 'signer',
           type: 'address',
           internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'setDenyList',
+      inputs: [
+        {
+          name: 'accounts',
+          type: 'address[]',
+          internalType: 'address[]',
+        },
+        {
+          name: 'denied',
+          type: 'bool',
+          internalType: 'bool',
         },
       ],
       outputs: [],
@@ -812,6 +1245,19 @@ export const MockTaskManagerArtifact = {
           name: '_mockGasExcluded',
           type: 'bool',
           internalType: 'bool',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
+      name: 'setPlaintextsStorage',
+      inputs: [
+        {
+          name: '_plaintextsStorageAddress',
+          type: 'address',
+          internalType: 'address',
         },
       ],
       outputs: [],
@@ -920,6 +1366,56 @@ export const MockTaskManagerArtifact = {
         },
       ],
       stateMutability: 'pure',
+    },
+    {
+      type: 'function',
+      name: 'supportsInterface',
+      inputs: [
+        {
+          name: 'interfaceId',
+          type: 'bytes4',
+          internalType: 'bytes4',
+        },
+      ],
+      outputs: [
+        {
+          name: '',
+          type: 'bool',
+          internalType: 'bool',
+        },
+      ],
+      stateMutability: 'view',
+    },
+    {
+      type: 'function',
+      name: 'upgradeToAndCall',
+      inputs: [
+        {
+          name: 'newImplementation',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'data',
+          type: 'bytes',
+          internalType: 'bytes',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'payable',
+    },
+    {
+      type: 'function',
+      name: 'verifierSigner',
+      inputs: [],
+      outputs: [
+        {
+          name: '',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      stateMutability: 'view',
     },
     {
       type: 'function',
@@ -1071,6 +1567,19 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'event',
+      name: 'AccessListEnabledSet',
+      inputs: [
+        {
+          name: 'enabled',
+          type: 'bool',
+          indexed: false,
+          internalType: 'bool',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
       name: 'AccessRevoked',
       inputs: [
         {
@@ -1128,6 +1637,101 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'event',
+      name: 'DefaultAdminDelayChangeCanceled',
+      inputs: [],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'DefaultAdminDelayChangeScheduled',
+      inputs: [
+        {
+          name: 'newDelay',
+          type: 'uint48',
+          indexed: false,
+          internalType: 'uint48',
+        },
+        {
+          name: 'effectSchedule',
+          type: 'uint48',
+          indexed: false,
+          internalType: 'uint48',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'DefaultAdminTransferCanceled',
+      inputs: [],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'DefaultAdminTransferScheduled',
+      inputs: [
+        {
+          name: 'newAdmin',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'acceptSchedule',
+          type: 'uint48',
+          indexed: false,
+          internalType: 'uint48',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'DenyListSet',
+      inputs: [
+        {
+          name: 'account',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'denied',
+          type: 'bool',
+          indexed: false,
+          internalType: 'bool',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'EnabledSet',
+      inputs: [
+        {
+          name: 'enabled',
+          type: 'bool',
+          indexed: false,
+          internalType: 'bool',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'Initialized',
+      inputs: [
+        {
+          name: 'version',
+          type: 'uint64',
+          indexed: false,
+          internalType: 'uint64',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
       name: 'InputVerified',
       inputs: [
         {
@@ -1160,6 +1764,25 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'event',
+      name: 'PlaintextsStorageChanged',
+      inputs: [
+        {
+          name: 'oldStorage',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'newStorage',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
       name: 'ProtocolNotification',
       inputs: [
         {
@@ -1179,6 +1802,81 @@ export const MockTaskManagerArtifact = {
           type: 'string',
           indexed: false,
           internalType: 'string',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'RoleAdminChanged',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+        {
+          name: 'previousAdminRole',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+        {
+          name: 'newAdminRole',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'RoleGranted',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'sender',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'RoleRevoked',
+      inputs: [
+        {
+          name: 'role',
+          type: 'bytes32',
+          indexed: true,
+          internalType: 'bytes32',
+        },
+        {
+          name: 'account',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+        {
+          name: 'sender',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
         },
       ],
       anonymous: false,
@@ -1253,6 +1951,19 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'event',
+      name: 'Upgraded',
+      inputs: [
+        {
+          name: 'implementation',
+          type: 'address',
+          indexed: true,
+          internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
       name: 'VerifierSignerChanged',
       inputs: [
         {
@@ -1266,6 +1977,19 @@ export const MockTaskManagerArtifact = {
           type: 'address',
           indexed: true,
           internalType: 'address',
+        },
+      ],
+      anonymous: false,
+    },
+    {
+      type: 'event',
+      name: 'VersionIncremented',
+      inputs: [
+        {
+          name: 'newVersion',
+          type: 'uint8',
+          indexed: false,
+          internalType: 'uint8',
         },
       ],
       anonymous: false,
@@ -1285,6 +2009,70 @@ export const MockTaskManagerArtifact = {
           internalType: 'address',
         },
       ],
+    },
+    {
+      type: 'error',
+      name: 'AccessControlBadConfirmation',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'AccessControlEnforcedDefaultAdminDelay',
+      inputs: [
+        {
+          name: 'schedule',
+          type: 'uint48',
+          internalType: 'uint48',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'AccessControlEnforcedDefaultAdminRules',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'AccessControlInvalidDefaultAdmin',
+      inputs: [
+        {
+          name: 'defaultAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'AccessControlUnauthorizedAccount',
+      inputs: [
+        {
+          name: 'account',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'neededRole',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'AddressEmptyCode',
+      inputs: [
+        {
+          name: 'target',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'CofheIsUnavailable',
+      inputs: [],
     },
     {
       type: 'error',
@@ -1331,6 +2119,27 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'error',
+      name: 'ERC1967InvalidImplementation',
+      inputs: [
+        {
+          name: 'implementation',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'ERC1967NonPayable',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'FailedCall',
+      inputs: [],
+    },
+    {
+      type: 'error',
       name: 'InputNotInMockStorage',
       inputs: [
         {
@@ -1343,6 +2152,11 @@ export const MockTaskManagerArtifact = {
     {
       type: 'error',
       name: 'InvalidAddress',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'InvalidInitialization',
       inputs: [],
     },
     {
@@ -1502,7 +2316,39 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'error',
-      name: 'OnlyAggregatorAllowed',
+      name: 'NotInitializing',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'NotLegacyOwner',
+      inputs: [
+        {
+          name: 'caller',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'legacyOwner',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'NotOnAccessList',
+      inputs: [
+        {
+          name: 'caller',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'OnDenyList',
       inputs: [
         {
           name: 'caller',
@@ -1531,6 +2377,43 @@ export const MockTaskManagerArtifact = {
       type: 'error',
       name: 'RandomFunctionNotSupported',
       inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'ReturnTypeMismatch',
+      inputs: [
+        {
+          name: 'operation',
+          type: 'string',
+          internalType: 'string',
+        },
+        {
+          name: 'returnType',
+          type: 'uint8',
+          internalType: 'uint8',
+        },
+        {
+          name: 'expected',
+          type: 'uint256',
+          internalType: 'uint256',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'SafeCastOverflowedUintDowncast',
+      inputs: [
+        {
+          name: 'bits',
+          type: 'uint8',
+          internalType: 'uint8',
+        },
+        {
+          name: 'value',
+          type: 'uint256',
+          internalType: 'uint256',
+        },
+      ],
     },
     {
       type: 'error',
@@ -1566,6 +2449,33 @@ export const MockTaskManagerArtifact = {
           name: 'maxAllowed',
           type: 'uint256',
           internalType: 'uint256',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'UUPSUnauthorizedCallContext',
+      inputs: [],
+    },
+    {
+      type: 'error',
+      name: 'UUPSUnsupportedProxiableUUID',
+      inputs: [
+        {
+          name: 'slot',
+          type: 'bytes32',
+          internalType: 'bytes32',
+        },
+      ],
+    },
+    {
+      type: 'error',
+      name: 'UnsupportedFunction',
+      inputs: [
+        {
+          name: 'funcId',
+          type: 'uint8',
+          internalType: 'uint8',
         },
       ],
     },

@@ -5,11 +5,11 @@ import { Vm } from 'forge-std/Vm.sol';
 import { CofheTest } from '../contracts/CofheTest.sol';
 import { CofheClient } from '../contracts/CofheClient.sol';
 import '@fhenixprotocol/cofhe-contracts/FHE.sol';
-import { TMCommon } from '@cofhe/mock-contracts/contracts/MockTaskManager.sol';
+import { TMCommon } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol';
 import {
   ZK_VERIFIER_SIGNER_ADDRESS,
   DECRYPT_RESULT_SIGNER_ADDRESS
-} from '@cofhe/mock-contracts/contracts/MockCoFHE.sol';
+} from '@cofhe/mock-contracts/contracts/MockAddresses.sol';
 
 contract EventsValueStore {
   function store(externalEuint32[] memory hashes, bytes memory signature) public returns (euint32) {
