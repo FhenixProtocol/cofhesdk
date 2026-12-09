@@ -787,7 +787,7 @@ export const TestABI = [
     outputs: [],
     stateMutability: 'nonpayable',
   },
-  // Valid: a struct with a plain field between two encrypted ones is one member of the run.
+  // Valid: a struct with a plain field between two encrypted ones counts as one encrypted input.
   {
     type: 'function',
     name: 'fnMixedStructThenExtra',
@@ -809,7 +809,7 @@ export const TestABI = [
     outputs: [],
     stateMutability: 'nonpayable',
   },
-  // Invalid: two runs, each with its own signature.
+  // Invalid: two encrypted inputs, each with its own signature.
   {
     type: 'function',
     name: 'fnTwoRunsTwoProofs',
@@ -822,7 +822,7 @@ export const TestABI = [
     outputs: [],
     stateMutability: 'nonpayable',
   },
-  // Invalid: the run is followed by something other than `bytes`.
+  // Invalid: the parameter after the encrypted input is not `bytes`.
   {
     type: 'function',
     name: 'fnRunFollowedByNonBytes',
@@ -833,7 +833,7 @@ export const TestABI = [
     outputs: [],
     stateMutability: 'nonpayable',
   },
-  // Invalid: the signature comes before the run.
+  // Invalid: the signature comes before the encrypted input.
   {
     type: 'function',
     name: 'fnProofBeforeExternals',

@@ -73,29 +73,29 @@ await walletClient.writeContract(request); // { address, abi, functionName, args
 
 ### Which functions `encryptCall` handles
 
-`encryptCall` relies on one convention for where a function takes its encrypted inputs and their signature. A function follows it when:
+`encryptCall` expects a function to take its encrypted inputs and their signature in a fixed layout:
 
-1. Its encrypted inputs form a single uninterrupted run of parameters.
-2. Each parameter in the run is an `external*` value, an array of them, or a struct that contains at least one at any depth. Such a struct may also hold plain fields.
-3. The run is followed directly by one `bytes` parameter, the signature.
+1. All encrypted inputs sit next to each other, with no other parameter between them.
+2. An encrypted input is an `external*` value, an array of them, or a struct with at least one inside it, however deeply nested. The struct may have plain fields too.
+3. The signature is one `bytes` parameter that comes right after the last encrypted input.
 4. That one signature covers every encrypted input of the call.
-5. Any parameters may come before the run.
-6. Any parameters may come after the signature.
+5. Other parameters may come before the encrypted inputs.
+6. Other parameters may come after the signature.
 
 ```solidity
-// Follows the convention.
+// Handled.
 function add(uint256 id, externalEuint32 a, externalEuint32 b, bytes memory signature, bool flag) external;
 
-// Does not: the run is interrupted, and there are two signatures.
+// Not handled: `sigA` sits between the encrypted inputs, and there are two signatures.
 function addEach(externalEuint32 a, bytes memory sigA, externalEuint32 b, bytes memory sigB) external;
 ```
 
-Two things the SDK cannot see in an ABI:
+The SDK cannot check two things from an ABI:
 
-- **Which parameters are encrypted, without `internalType`.** An encrypted parameter is recognised by its `internalType` and by nothing else. In an ABI without these fields, an `externalEuint32` is an ordinary `bytes32`.
-- **Whether the `bytes` after the run is the signature.** A signature is a plain `bytes`, so the first `bytes` after the run is taken as the signature. For `f(externalEuint32 a, bytes data, bytes signature)` the SDK would place the signature in `data`. Keep the signature directly after the encrypted inputs.
+- **Which parameters are encrypted, if `internalType` is missing.** The SDK recognises an encrypted parameter only by its `internalType`. Without that field, an `externalEuint32` looks like any `bytes32`.
+- **Whether the `bytes` after the encrypted inputs is really the signature.** The SDK takes the first `bytes` after the encrypted inputs as the signature. For `f(externalEuint32 a, bytes data, bytes signature)` it would put the signature in `data`. Keep the signature right after the encrypted inputs.
 
-For a function that does not follow the convention, use `encryptInputs` and place the results yourself.
+If a function has a different layout, use `encryptInputs` and place the results yourself.
 
 ### When you need more control: `encryptInputs`
 
