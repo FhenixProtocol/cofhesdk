@@ -353,6 +353,22 @@ function getInputFunction(abi: readonly unknown[], functionName: string, args: r
   return candidates[0];
 }
 
+/**
+ * The names of a function's parameters that are encrypted inputs, in order. A parameter without a
+ * name is given by its position, as `#2`. Empty for a function with no encrypted inputs.
+ * `args` picks the overload, as it does for `extractEncryptableValues`.
+ */
+export function encryptedParameterNames(
+  abi: readonly unknown[],
+  functionName: string,
+  args: readonly unknown[]
+): string[] {
+  const inputs = getInputFunction(abi, functionName, args)?.inputs ?? [];
+  return inputs.flatMap((input, index) =>
+    paramHasExternalInput(input) ? [input.name ? input.name : `#${index}`] : []
+  );
+}
+
 function paramHasExternalInput(param: AbiParameter): boolean {
   const [internalTypeHead] = extractArrayParameterType(param.internalType);
   if (internalTypeHead != null && internalTypeIsExternalInput(internalTypeHead)) return true;

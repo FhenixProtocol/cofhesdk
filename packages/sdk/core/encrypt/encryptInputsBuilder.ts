@@ -1,5 +1,6 @@
 import type { Abi } from 'abitype';
 import {
+  encryptedParameterNames,
   extractEncryptableValues,
   insertEncryptedValues,
   type CofheInputArgs,
@@ -122,9 +123,22 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
     call: EncryptCall<TAbi, TFunctionName>
   ): EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>> {
     const inputs = extractEncryptableValues(call.abi as Abi, call.functionName, call.args as never);
-    // Nothing to encrypt almost always means an ABI without `internalType`. Sending the call as it is
-    // would put plain values where the contract expects encrypted ones, so stop here.
     if (inputs.length === 0) {
+      const args = Array.isArray(call.args) ? call.args : [];
+      const encryptedParameters = encryptedParameterNames(call.abi, call.functionName, args);
+      // The function takes encrypted inputs, and every one of them was passed empty: an empty array
+      // of values, or an empty array of structs. There is nothing to sign, so there is no call to make.
+      if (encryptedParameters.length > 0) {
+        const named = encryptedParameters.map((name) => `\`${name}\``).join(', ');
+        throw new CofheError({
+          code: CofheErrorCode.InvalidArgument,
+          message: `encryptCall: nothing to encrypt for "${call.functionName}": ${named} ${encryptedParameters.length === 1 ? 'is' : 'are'} empty`,
+          hint: 'Pass at least one value to encrypt. If there is nothing to send, skip the call.',
+          context: { functionName: call.functionName, emptyParameters: encryptedParameters },
+        });
+      }
+      // No encrypted parameter in the ABI almost always means an ABI without `internalType`. Sending
+      // the call as it is would put plain values where the contract expects encrypted ones, so stop here.
       throw new CofheError({
         code: CofheErrorCode.InvalidArgument,
         message: `encryptCall: the function "${call.functionName}" has no encrypted parameters in this ABI`,

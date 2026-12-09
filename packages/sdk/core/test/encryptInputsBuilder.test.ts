@@ -598,6 +598,65 @@ describe('EncryptInputsBuilder', () => {
       ).toThrow(expect.objectContaining({ code: CofheErrorCode.InvalidArgument }));
     });
 
+    it('refuses a call whose encrypted array is empty, and names the array, not the ABI', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      // function fnArrayContainsEncryptedInput(externalEuint32[] inEuint32Array, bytes inputProof)
+      const call = () =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnArrayContainsEncryptedInput',
+          args: [[]],
+        });
+      expect(call).toThrow(
+        expect.objectContaining({
+          code: CofheErrorCode.InvalidArgument,
+          shortMessage:
+            'encryptCall: nothing to encrypt for "fnArrayContainsEncryptedInput": `inEuint32Array` is empty',
+          context: { functionName: 'fnArrayContainsEncryptedInput', emptyParameters: ['inEuint32Array'] },
+        })
+      );
+      expect(call).not.toThrow(/no encrypted parameters in this ABI/);
+    });
+
+    it('refuses a call whose array of structs with encrypted fields is empty', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      // function fnStructArrayContainsEncryptedInput(ContainsEncryptedInput[] orders, bytes inputProof)
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnStructArrayContainsEncryptedInput',
+          args: [[]],
+        })
+      ).toThrow(expect.objectContaining({ context: expect.objectContaining({ emptyParameters: ['orders'] }) }));
+    });
+
+    it('accepts an empty encrypted array when another encrypted input has a value', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      // function fnMixedFormsSideBySide(externalEuint32 a, ContainsEncryptedInput s, externalEuint32[] xs, bytes inputProof)
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnMixedFormsSideBySide',
+          args: [1n, { value: 2n, encryptedInput: 3n }, []],
+        })
+      ).not.toThrow();
+    });
+
+    it('still blames the ABI for a function with no encrypted parameters', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnNoEncryptedInputs',
+          args: [5],
+        })
+      ).toThrow(/has no encrypted parameters in this ABI/);
+    });
+
     it('rejects a plain value of the wrong type at compile time', () => {
       const { inputs: _inputs, ...params } = createDefaultParams();
       EncryptInputsBuilder.forCall(params, {
