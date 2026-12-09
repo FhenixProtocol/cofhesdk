@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { CofheErrorCode } from '../../core/error';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Abi, AbiParameter, ExtractAbiFunction, ExtractAbiFunctionNames } from 'abitype';
 import {
@@ -45,6 +47,18 @@ type AnyCallerArgs<abi extends Abi> = {
 type CompilerMessages<abi extends Abi> = {
   readonly [name in ExtractAbiFunctionNames<abi>]: EncryptCallProblem<abi, name>;
 };
+
+const GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encryptcall-cannot-handle-a-function';
+
+/** The compiler's message for a layout that is not the expected one: why, then what to do instead. */
+type EncryptInputsInstead<
+  name extends string,
+  why extends string,
+> = `encryptCall cannot handle "${name}": ${why}. Use client.encryptInputs and place the results in the args yourself. Guide: ${typeof GUIDE}`;
+
+/** The compiler's message for a function with no encrypted inputs. */
+type PlainWriteInstead<name extends string> =
+  `encryptCall cannot handle "${name}": it has no encrypted inputs. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output. Guide: ${typeof GUIDE}`;
 
 /** What the runtime says about every function of an ABI. */
 function runtimeVerdicts(abi: Abi): Record<string, number | SignatureLayoutProblem> {
@@ -147,13 +161,34 @@ describe('BrokenLayoutDetectable: rejected, with the reason', () => {
 
   it('the compiler says why at `functionName`', () => {
     expectTypeOf<CompilerMessages<typeof BrokenLayoutDetectableABI>>().toEqualTypeOf<{
-      readonly fnNonContiguousExternals: 'encryptCall cannot handle "fnNonContiguousExternals": another parameter sits between two of its encrypted inputs';
-      readonly fnTwoRunsTwoProofs: 'encryptCall cannot handle "fnTwoRunsTwoProofs": another parameter sits between two of its encrypted inputs';
-      readonly fnMissingProofSlot: 'encryptCall cannot handle "fnMissingProofSlot": no parameter follows its encrypted inputs to take the signature';
-      readonly fnRunFollowedByNonBytes: 'encryptCall cannot handle "fnRunFollowedByNonBytes": the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature';
-      readonly fnProofBeforeExternals: 'encryptCall cannot handle "fnProofBeforeExternals": no parameter follows its encrypted inputs to take the signature';
-      readonly fnBytes32AfterEncryptedInput: 'encryptCall cannot handle "fnBytes32AfterEncryptedInput": the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature';
-      readonly fnSignatureInsideStruct: 'encryptCall cannot handle "fnSignatureInsideStruct": no parameter follows its encrypted inputs to take the signature';
+      readonly fnNonContiguousExternals: EncryptInputsInstead<
+        'fnNonContiguousExternals',
+        'another parameter sits between two of its encrypted inputs'
+      >;
+      readonly fnTwoRunsTwoProofs: EncryptInputsInstead<
+        'fnTwoRunsTwoProofs',
+        'another parameter sits between two of its encrypted inputs'
+      >;
+      readonly fnMissingProofSlot: EncryptInputsInstead<
+        'fnMissingProofSlot',
+        'no parameter follows its encrypted inputs to take the signature'
+      >;
+      readonly fnRunFollowedByNonBytes: EncryptInputsInstead<
+        'fnRunFollowedByNonBytes',
+        'the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature'
+      >;
+      readonly fnProofBeforeExternals: EncryptInputsInstead<
+        'fnProofBeforeExternals',
+        'no parameter follows its encrypted inputs to take the signature'
+      >;
+      readonly fnBytes32AfterEncryptedInput: EncryptInputsInstead<
+        'fnBytes32AfterEncryptedInput',
+        'the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature'
+      >;
+      readonly fnSignatureInsideStruct: EncryptInputsInstead<
+        'fnSignatureInsideStruct',
+        'no parameter follows its encrypted inputs to take the signature'
+      >;
     }>();
   });
 
@@ -161,15 +196,41 @@ describe('BrokenLayoutDetectable: rejected, with the reason', () => {
     expectTypeOf<AnyCallerArgs<typeof BrokenLayoutDetectableABI>>().toBeNever();
   });
 
-  it.each(functionNames(BrokenLayoutDetectableABI))('%s throws when its args are extracted or inserted', (name) => {
-    // No args have the right type, so any args serve.
-    const anyArgs: never[] = [];
-    expect(() => extractEncryptableValues<Abi, string>(BrokenLayoutDetectableABI, name, anyArgs)).toThrow(
-      /encrypted \(external\*\) inputs/
+  it.each(functionNames(BrokenLayoutDetectableABI))(
+    '%s throws when its args are extracted or inserted, and the error says to use encryptInputs',
+    (name) => {
+      // No args have the right type, so any args serve.
+      const anyArgs: never[] = [];
+      const refusal = expect.objectContaining({
+        code: CofheErrorCode.InvalidArgument,
+        shortMessage: expect.stringContaining(`encryptCall cannot handle "${name}": `),
+        hint: 'Use client.encryptInputs and place the results in the args yourself.',
+        context: expect.objectContaining({
+          functionName: name,
+          reason: runtimeVerdicts(BrokenLayoutDetectableABI)[name],
+        }),
+      });
+      expect(() => extractEncryptableValues<Abi, string>(BrokenLayoutDetectableABI, name, anyArgs)).toThrow(refusal);
+      expect(() => insertEncryptedValues<Abi, string>(BrokenLayoutDetectableABI, name, anyArgs, [SIGNATURE])).toThrow(
+        refusal
+      );
+    }
+  );
+
+  it('the guide the compiler names has that section', () => {
+    const [file, anchor] = GUIDE.split('#');
+    const guide = readFileSync(
+      new URL(`../../${file.replace('node_modules/@cofhe/sdk/', '')}`, import.meta.url),
+      'utf8'
     );
-    expect(() => insertEncryptedValues<Abi, string>(BrokenLayoutDetectableABI, name, anyArgs, [SIGNATURE])).toThrow(
-      /encrypted \(external\*\) inputs/
+    const anchors = [...guide.matchAll(/^#{1,6}\s+(.+)$/gm)].map((match) =>
+      match[1]
+        .toLowerCase()
+        .replace(/[^\w\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '-')
     );
+    expect(anchors).toContain(anchor);
   });
 });
 
@@ -224,10 +285,10 @@ describe('NoEncryptedInputs: nothing to encrypt', () => {
 
   it('the compiler says so at `functionName`', () => {
     expectTypeOf<CompilerMessages<typeof NoEncryptedInputsABI>>().toEqualTypeOf<{
-      readonly fnNoEncryptedInputs: 'encryptCall cannot handle "fnNoEncryptedInputs": it has no encrypted inputs';
-      readonly fnPlainStructArray: 'encryptCall cannot handle "fnPlainStructArray": it has no encrypted inputs';
-      readonly fnEncryptedTypeNotAnInput: 'encryptCall cannot handle "fnEncryptedTypeNotAnInput": it has no encrypted inputs';
-      readonly fnOverloaded: 'encryptCall cannot handle "fnOverloaded": it has no encrypted inputs';
+      readonly fnNoEncryptedInputs: PlainWriteInstead<'fnNoEncryptedInputs'>;
+      readonly fnPlainStructArray: PlainWriteInstead<'fnPlainStructArray'>;
+      readonly fnEncryptedTypeNotAnInput: PlainWriteInstead<'fnEncryptedTypeNotAnInput'>;
+      readonly fnOverloaded: PlainWriteInstead<'fnOverloaded'>;
     }>();
   });
 

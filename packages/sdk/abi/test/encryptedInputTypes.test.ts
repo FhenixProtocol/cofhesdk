@@ -310,7 +310,7 @@ describe('signature slot follows the encrypted run, not the parameter list', () 
       typeof extractEncryptableValues<typeof TestABI, 'fnNonContiguousExternals'>
     >[2];
     expect(() => extractEncryptableValues(TestABI, 'fnNonContiguousExternals', badArgs)).toThrow(
-      /non-adjacent positions/
+      /another parameter sits between two of its encrypted inputs/
     );
   });
 
@@ -320,7 +320,7 @@ describe('signature slot follows the encrypted run, not the parameter list', () 
       typeof extractEncryptableValues<typeof TestABI, 'fnMissingProofSlot'>
     >[2];
     expect(() => extractEncryptableValues(TestABI, 'fnMissingProofSlot', badArgs)).toThrow(
-      /must be a plain 'bytes' parameter/
+      /no parameter follows its encrypted inputs to take the signature/
     );
   });
 });

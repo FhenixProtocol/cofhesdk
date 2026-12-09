@@ -95,7 +95,13 @@ The SDK cannot check two things from an ABI:
 - **Which parameters are encrypted, if `internalType` is missing.** The SDK recognises an encrypted parameter only by its `internalType`. Without that field, an `externalEuint32` looks like any `bytes32`.
 - **Whether the `bytes` after the encrypted inputs is really the signature.** The SDK takes the first `bytes` after the encrypted inputs as the signature. For `f(externalEuint32 a, bytes data, bytes signature)` it would put the signature in `data`. Keep the signature right after the encrypted inputs.
 
-If a function has a different layout, use `encryptInputs` and place the results yourself.
+`encryptCall` refuses any other function: the compiler reports it at `functionName`, and the same check runs when the call is made. Both say why, and what to do instead:
+
+| The function                         | Do this instead                                                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| has encrypted inputs, another layout | Use [`encryptInputs`](#when-you-need-more-control-encryptinputs) and place the results yourself |
+| has no encrypted inputs              | Call the contract directly                                                                      |
+| has an ABI without `internalType`    | Pass the JSON ABI from the compiler's output                                                    |
 
 ### When you need more control: `encryptInputs`
 

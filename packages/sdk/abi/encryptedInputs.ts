@@ -20,6 +20,7 @@ import {
   type Primitive,
 } from '../core/types.js';
 import type { Abi, AbiFunction, AbiParameter, ExtractAbiFunction } from 'abitype';
+import { CofheError, CofheErrorCode } from '../core/error.js';
 import type { CofheAbiParametersToPrimitiveTypes } from './fhenixMap';
 import {
   extractArrayParameterType,
@@ -152,14 +153,37 @@ export type EncryptCallProblem<
       : never
     : never;
 
-/** A `SignatureLayoutProblem` as a sentence about one function. */
-// prettier-ignore
-type LayoutProblemInWords<functionName extends string, problem extends SignatureLayoutProblem> =
-    problem extends 'no-encrypted-inputs'                 ? `encryptCall cannot handle "${functionName}": it has no encrypted inputs`
-  : problem extends 'encrypted-inputs-not-adjacent'       ? `encryptCall cannot handle "${functionName}": another parameter sits between two of its encrypted inputs`
-  : problem extends 'no-signature-after-encrypted-inputs' ? `encryptCall cannot handle "${functionName}": no parameter follows its encrypted inputs to take the signature`
-  : problem extends 'not-bytes-after-encrypted-inputs'    ? `encryptCall cannot handle "${functionName}": the parameter after its encrypted inputs is not \`bytes\`, so it cannot take the signature`
-  : never;
+/** What is wrong with the function, for each `SignatureLayoutProblem`. Ends a sentence that names the function. */
+const LAYOUT_PROBLEM_IN_WORDS = {
+  'no-encrypted-inputs': 'it has no encrypted inputs',
+  'encrypted-inputs-not-adjacent': 'another parameter sits between two of its encrypted inputs',
+  'no-signature-after-encrypted-inputs': 'no parameter follows its encrypted inputs to take the signature',
+  'not-bytes-after-encrypted-inputs':
+    'the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature',
+} as const satisfies Record<SignatureLayoutProblem, string>;
+
+const USE_ENCRYPT_INPUTS = 'Use client.encryptInputs and place the results in the args yourself.';
+
+/** What to do instead, for each `SignatureLayoutProblem`. */
+const WHAT_TO_DO_INSTEAD = {
+  'no-encrypted-inputs':
+    "Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output.",
+  'encrypted-inputs-not-adjacent': USE_ENCRYPT_INPUTS,
+  'no-signature-after-encrypted-inputs': USE_ENCRYPT_INPUTS,
+  'not-bytes-after-encrypted-inputs': USE_ENCRYPT_INPUTS,
+} as const satisfies Record<SignatureLayoutProblem, string>;
+
+/** The section of the guide shipped with the package that covers these refusals. */
+const LAYOUT_GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encryptcall-cannot-handle-a-function';
+
+/**
+ * A `SignatureLayoutProblem` as the compiler shows it: what is wrong with the function, what to do
+ * instead, and where the guide is. Built from the same words as the error thrown at runtime.
+ */
+type LayoutProblemInWords<
+  functionName extends string,
+  problem extends SignatureLayoutProblem,
+> = `encryptCall cannot handle "${functionName}": ${(typeof LAYOUT_PROBLEM_IN_WORDS)[problem]}. ${(typeof WHAT_TO_DO_INSTEAD)[problem]} Guide: ${typeof LAYOUT_GUIDE}`;
 
 // Step 1. Say what kind each parameter is.
 
@@ -594,27 +618,19 @@ export function locateSignatureSlot(inputs: readonly AbiParameter[]): number | S
 function findSignatureSlotIndex(inputs: readonly AbiParameter[], functionName: string): number {
   const slot = locateSignatureSlot(inputs);
   if (typeof slot === 'number') return slot;
+  // Not an error here: the caller decides what a function without encrypted inputs means.
+  if (slot === 'no-encrypted-inputs') return -1;
 
-  const positions = inputs.flatMap((input, index) => (paramHasExternalInput(input) ? [index] : []));
-  switch (slot) {
-    case 'no-encrypted-inputs':
-      return -1;
-    case 'encrypted-inputs-not-adjacent':
-      throw new Error(
-        `Function ${functionName} has encrypted (external*) inputs at non-adjacent positions ` +
-          `(${positions.join(', ')}). They share one batch signature, so they must be contiguous ` +
-          `with the 'bytes' signature parameter immediately after them`
-      );
-    case 'no-signature-after-encrypted-inputs':
-    case 'not-bytes-after-encrypted-inputs': {
-      const position = (positions[positions.length - 1] ?? -1) + 1;
-      throw new Error(
-        `Function ${functionName} has encrypted (external*) inputs, so the parameter immediately after ` +
-          `them must be a plain 'bytes' parameter to receive the shared batch signature - found ` +
-          `'${inputs[position]?.type ?? 'nothing'}' at position ${position} instead`
-      );
-    }
-  }
+  throw new CofheError({
+    code: CofheErrorCode.InvalidArgument,
+    message: `encryptCall cannot handle "${functionName}": ${LAYOUT_PROBLEM_IN_WORDS[slot]}`,
+    hint: WHAT_TO_DO_INSTEAD[slot],
+    context: {
+      functionName,
+      reason: slot,
+      parameters: inputs.map((input) => input.internalType ?? input.type),
+    },
+  });
 }
 
 /**
