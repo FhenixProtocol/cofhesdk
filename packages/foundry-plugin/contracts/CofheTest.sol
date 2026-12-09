@@ -65,9 +65,9 @@ abstract contract CofheTest is Test {
     mockTaskManager.setMockGasExcluded(true);
     vm.label(address(mockTaskManager), 'MockTaskManager');
 
-    // 2. ACL (non-fixed deploy so constructor runs and EIP712 domain is set)
+    // 2. ACL: the real one, with this test as its admin
     mockAcl = new MockACL();
-    mockAcl.setTaskManager(address(mockTaskManager));
+    mockAcl.initialize(address(this), address(mockTaskManager));
     vm.label(address(mockAcl), 'MockACL');
 
     // ACP (ACP V3): default revoker (verification inherited by the ACL)

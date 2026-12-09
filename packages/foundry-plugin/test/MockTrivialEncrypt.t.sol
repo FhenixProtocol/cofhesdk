@@ -3,7 +3,7 @@ pragma solidity ^0.8.13;
 
 import { CofheTest } from '../contracts/CofheTest.sol';
 import { FHE, euint8, euint16, euint32, euint64, euint128 } from '@fhenixprotocol/cofhe-contracts/FHE.sol';
-import { InvalidInputForFunction, InvalidSecurityZone } from '@cofhe/mock-contracts/contracts/MockTaskManager.sol';
+import { ITaskManagerErrors } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol';
 
 /// @notice FHE.asEuintN(uint256) must reject values that do not fit the type, like the real TaskManager does,
 ///         instead of silently truncating them.
@@ -37,7 +37,7 @@ contract MockTrivialEncryptTest is CofheTest {
   }
 
   function _expectOutOfRange(uint8 utype) internal {
-    vm.expectRevert(abi.encodeWithSelector(InvalidInputForFunction.selector, 'trivialEncrypt', utype));
+    vm.expectRevert(abi.encodeWithSelector(ITaskManagerErrors.InvalidInputForFunction.selector, 'trivialEncrypt', utype));
   }
 
   function testMaxValuesStillEncrypt() public {
@@ -75,7 +75,7 @@ contract MockTrivialEncryptTest is CofheTest {
 
   function testInvalidSecurityZoneReverts() public {
     // deployMocks() sets the zone range to [0, 1]
-    vm.expectRevert(abi.encodeWithSelector(InvalidSecurityZone.selector, int32(2), int32(0), int32(1)));
+    vm.expectRevert(abi.encodeWithSelector(ITaskManagerErrors.InvalidSecurityZone.selector, int32(2), int32(0), int32(1)));
     this.asEuint8InZone(1, 2);
   }
 }

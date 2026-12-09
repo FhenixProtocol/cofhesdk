@@ -4,7 +4,7 @@ pragma solidity ^0.8.13;
 import { CofheTest } from '../contracts/CofheTest.sol';
 import { FHE, Impl, ebool, euint8, euint32, euint64 } from '@fhenixprotocol/cofhe-contracts/FHE.sol';
 import { Utils } from '@fhenixprotocol/cofhe-contracts/ICofhe.sol';
-import { InvalidSecurityZone } from '@cofhe/mock-contracts/contracts/MockTaskManager.sol';
+import { ITaskManagerErrors } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol';
 
 /// @notice FHE.random* must return a handle the caller can use, like the real TaskManager does.
 contract MockRandomTest is CofheTest {
@@ -48,7 +48,7 @@ contract MockRandomTest is CofheTest {
 
   function testRandomRejectsInvalidSecurityZone() public {
     // deployMocks() sets the zone range to [0, 1]
-    vm.expectRevert(abi.encodeWithSelector(InvalidSecurityZone.selector, int32(2), int32(0), int32(1)));
+    vm.expectRevert(abi.encodeWithSelector(ITaskManagerErrors.InvalidSecurityZone.selector, int32(2), int32(0), int32(1)));
     this.randomEuint8InZone(2);
   }
 
