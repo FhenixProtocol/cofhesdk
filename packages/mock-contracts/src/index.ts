@@ -1,5 +1,6 @@
 export * from './types';
 export * from './MockCoFHEAddressBook';
+export * from './TaskManagerLib';
 export * from './MockTaskManager';
 export * from './MockACL';
 export * from './ACPTimestampRevoker';
