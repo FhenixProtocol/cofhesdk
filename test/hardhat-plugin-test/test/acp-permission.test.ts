@@ -2,6 +2,7 @@ import hre from 'hardhat';
 import { expect } from 'chai';
 import { keccak256, toUtf8Bytes, type Contract } from 'ethers';
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers';
+import { deployFreshAcl } from './helpers/acl';
 
 /**
  * ACP (ACP V3) Permission struct — sign & verify round-trip.
@@ -91,8 +92,7 @@ describe('ACP Permission (V3 struct)', () => {
 
   before(async () => {
     [issuer, recipient, stranger] = await hre.ethers.getSigners();
-    acp = await (await hre.ethers.getContractFactory('MockACL')).deploy();
-    await acp.waitForDeployment();
+    acp = await deployFreshAcl();
     validator = await (await hre.ethers.getContractFactory('StubValidator')).deploy();
     await validator.waitForDeployment();
     const block = await hre.ethers.provider.getBlock('latest');

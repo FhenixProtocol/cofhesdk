@@ -58,7 +58,7 @@ describe('Error Decoding', async () => {
     );
   });
 
-  it('writeContract error message contains decoded error "OnlyOwnerAllowed"', async () => {
+  it('writeContract error message contains decoded error "AccessControlUnauthorizedAccount"', async () => {
     let err: any = null;
     try {
       await nonOwnerWalletClient.writeContract({
@@ -72,8 +72,9 @@ describe('Error Decoding', async () => {
 
     assert.ok(err !== null, 'Expected the call to revert');
     assert.ok(
-      err.message.includes('OnlyOwnerAllowed'),
-      `Expected "OnlyOwnerAllowed" in message, but got:\n${err.message}`
+      // MockTaskManager inherits the real TaskManager's role checks
+      err.message.includes('AccessControlUnauthorizedAccount'),
+      `Expected "AccessControlUnauthorizedAccount" in message, but got:\n${err.message}`
     );
   });
 });

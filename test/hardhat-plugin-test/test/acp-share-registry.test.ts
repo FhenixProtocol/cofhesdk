@@ -12,6 +12,7 @@ import {
   type ACP,
 } from './helpers/acp';
 import { deployShareRegistry } from './helpers/shareRegistry';
+import { deployFreshAcl } from './helpers/acl';
 
 /**
  * ACPShareRegistry — the on-chain hand-off for sharing ACPs.
@@ -56,8 +57,7 @@ describe('ACPShareRegistry', () => {
 
   beforeEach(async () => {
     [bob, alice, carol] = await hre.ethers.getSigners();
-    acl = await (await hre.ethers.getContractFactory('MockACL')).deploy();
-    await acl.waitForDeployment();
+    acl = await deployFreshAcl();
     registry = await deployShareRegistry();
     await registry.waitForDeployment();
     revoker = await (await hre.ethers.getContractFactory('ACPTimestampRevoker')).deploy();

@@ -7,7 +7,8 @@ import { MockThresholdNetwork } from '../contracts/MockThresholdNetwork.sol';
 
 contract ReinitializerCaller {
   function reinitializeTaskManager(MockTaskManager target, address newOwner) external returns (bool) {
-    (bool success, ) = address(target).call(abi.encodeCall(target.initialize, (newOwner)));
+    // By signature: MockTaskManager also inherits the real `initialize(address, uint48)`.
+    (bool success, ) = address(target).call(abi.encodeWithSignature('initialize(address)', newOwner));
     return success;
   }
 
@@ -20,8 +21,8 @@ contract ReinitializerCaller {
     return success;
   }
 
-  function setAggregator(MockTaskManager target, address aggregator) external {
-    target.setAggregator(aggregator);
+  function setVerifierSigner(MockTaskManager target, address signer) external {
+    target.setVerifierSigner(signer);
   }
 }
 
@@ -44,8 +45,8 @@ contract MockInitializationTest {
     bool success = owner.reinitializeTaskManager(target, address(owner));
     require(success, 'owner could not reinitialize MockTaskManager');
 
-    owner.setAggregator(target, address(0xBEEF));
-    require(target.aggregator() == address(0xBEEF), 'owner lost privileges after reinitialization');
+    owner.setVerifierSigner(target, address(0xBEEF));
+    require(target.verifierSigner() == address(0xBEEF), 'owner lost privileges after reinitialization');
   }
 
   function testNonOwnerCannotReinitializeThresholdNetwork() public {
