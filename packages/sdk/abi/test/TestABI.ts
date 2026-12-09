@@ -864,4 +864,141 @@ export const TestABI = [
     outputs: [],
     stateMutability: 'nonpayable',
   },
+  // Valid: a value, a struct and an array next to each other. All three are encrypted inputs.
+  {
+    type: 'function',
+    name: 'fnMixedFormsSideBySide',
+    inputs: [
+      { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+      {
+        name: 'containsEncryptedInput',
+        type: 'tuple',
+        internalType: 'struct ABITest.ContainsEncryptedInput',
+        components: [
+          { name: 'value', type: 'uint256', internalType: 'uint256' },
+          { name: 'encryptedInput', type: 'bytes32', internalType: 'externalEuint32' },
+        ],
+      },
+      { name: 'inEuint32Array', type: 'bytes32[]', internalType: 'externalEuint32[]' },
+      { name: 'inputProof', type: 'bytes', internalType: 'bytes' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Valid: two levels deep. A struct inside a struct, and an array of encrypted values inside a struct.
+  {
+    type: 'function',
+    name: 'fnNestedStructContainsEncryptedInput',
+    inputs: [
+      {
+        name: 'nested',
+        type: 'tuple',
+        internalType: 'struct ABITest.NestedEncrypted',
+        components: [
+          { name: 'id', type: 'uint256', internalType: 'uint256' },
+          {
+            name: 'inner',
+            type: 'tuple',
+            internalType: 'struct ABITest.ContainsEncryptedInput',
+            components: [
+              { name: 'value', type: 'uint256', internalType: 'uint256' },
+              { name: 'encryptedInput', type: 'bytes32', internalType: 'externalEuint32' },
+            ],
+          },
+          { name: 'more', type: 'bytes32[]', internalType: 'externalEuint32[]' },
+        ],
+      },
+      { name: 'inputProof', type: 'bytes', internalType: 'bytes' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Valid: the earlier `bytes` is not the signature.
+  {
+    type: 'function',
+    name: 'fnBytesBeforeEncryptedInput',
+    inputs: [
+      { name: 'data', type: 'bytes', internalType: 'bytes' },
+      { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+      { name: 'inputProof', type: 'bytes', internalType: 'bytes' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Valid: a struct with nothing encrypted inside is a plain parameter.
+  {
+    type: 'function',
+    name: 'fnPlainStructBeforeEncryptedInput',
+    inputs: [
+      {
+        name: 'plain',
+        type: 'tuple',
+        internalType: 'struct ABITest.Plain',
+        components: [
+          { name: 'id', type: 'uint256', internalType: 'uint256' },
+          { name: 'owner', type: 'address', internalType: 'address' },
+        ],
+      },
+      { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+      { name: 'inputProof', type: 'bytes', internalType: 'bytes' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Valid: overloaded with a plain function of the same name, next.
+  {
+    type: 'function',
+    name: 'fnOverloaded',
+    inputs: [
+      { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+      { name: 'inputProof', type: 'bytes', internalType: 'bytes' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // No encrypted inputs: the plain overload.
+  {
+    type: 'function',
+    name: 'fnOverloaded',
+    inputs: [{ name: 'value', type: 'uint256', internalType: 'uint256' }],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // No encrypted inputs: `euint32` is a value the contract already holds, not an input from a client.
+  {
+    type: 'function',
+    name: 'fnEncryptedTypeNotAnInput',
+    inputs: [{ name: 'value', type: 'bytes32', internalType: 'euint32' }],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Invalid: `bytes32` is not `bytes`.
+  {
+    type: 'function',
+    name: 'fnBytes32AfterEncryptedInput',
+    inputs: [
+      { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+      { name: 'salt', type: 'bytes32', internalType: 'bytes32' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  // Invalid: the signature is inside the struct, so nothing comes after the encrypted input.
+  {
+    type: 'function',
+    name: 'fnSignatureInsideStruct',
+    inputs: [
+      {
+        name: 'bundle',
+        type: 'tuple',
+        internalType: 'struct ABITest.SignatureInside',
+        components: [
+          { name: 'a', type: 'bytes32', internalType: 'externalEuint32' },
+          { name: 'signature', type: 'bytes', internalType: 'bytes' },
+        ],
+      },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
 ] as const;

@@ -47,6 +47,19 @@ contract ABITest {
     externalEbool b;
   }
 
+  // Two levels deep: a struct inside a struct, and an array of encrypted values inside a struct.
+  struct NestedEncrypted {
+    uint256 id;
+    ContainsEncryptedInput inner;
+    externalEuint32[] more;
+  }
+
+  // The signature travels inside the struct instead of after it.
+  struct SignatureInside {
+    externalEuint32 a;
+    bytes signature;
+  }
+
   // INPUTS
   //
   // Encrypted inputs are `external*` ciphertext handles (plain bytes32-based value types).
@@ -124,15 +137,40 @@ contract ABITest {
     bool flag
   ) public {}
 
+  // A value, a struct and an array next to each other. All three are encrypted inputs.
+  function fnMixedFormsSideBySide(
+    externalEuint32 a,
+    ContainsEncryptedInput memory containsEncryptedInput,
+    externalEuint32[] memory inEuint32Array,
+    bytes memory inputProof
+  ) public {}
+
+  function fnNestedStructContainsEncryptedInput(NestedEncrypted memory nested, bytes memory inputProof) public {}
+
+  // The earlier `bytes` is not the signature.
+  function fnBytesBeforeEncryptedInput(bytes memory data, externalEuint32 a, bytes memory inputProof) public {}
+
+  // A struct with nothing encrypted inside is a plain parameter.
+  function fnPlainStructBeforeEncryptedInput(Plain memory plain, externalEuint32 a, bytes memory inputProof) public {}
+
+  // Overloaded with a plain function of the same name, below.
+  function fnOverloaded(externalEuint32 a, bytes memory inputProof) public {}
+
   // NO ENCRYPTED INPUTS
 
   function fnNoEncryptedInputs(uint8 value) public {}
 
   function fnPlainStructArray(Plain[] memory rows) public {}
 
+  // `euint32` is an encrypted value the contract already holds, not an input from a client.
+  function fnEncryptedTypeNotAnInput(euint32 value) public {}
+
+  // Overloaded with a function of the same name that takes an encrypted input, above.
+  function fnOverloaded(uint256 value) public {}
+
   // DO NOT HAVE THE EXPECTED LAYOUT, AND A CHECK CAN TELL
 
-  // Point 1: a plain parameter sits between the encrypted inputs.
+  // A plain parameter sits between the encrypted inputs.
   function fnNonContiguousExternals(
     externalEuint32 a,
     address to,
@@ -140,7 +178,7 @@ contract ABITest {
     bytes memory signature
   ) public {}
 
-  // Points 1 and 4: two encrypted inputs, each with its own signature.
+  // Two encrypted inputs, each with its own signature.
   function fnTwoRunsTwoProofs(
     externalEuint32 a,
     bytes memory proofA,
@@ -148,18 +186,24 @@ contract ABITest {
     bytes memory proofB
   ) public {}
 
-  // Point 3: no signature.
+  // No signature.
   function fnMissingProofSlot(externalEuint32 amount) public {}
 
-  // Point 3: the parameter after the encrypted input is not `bytes`.
+  // The parameter after the encrypted input is not `bytes`.
   function fnRunFollowedByNonBytes(externalEuint32 a, uint256 value) public {}
 
-  // Point 3: the signature comes before the encrypted input.
+  // The signature comes before the encrypted input.
   function fnProofBeforeExternals(bytes memory inputProof, externalEuint32 a) public {}
+
+  // `bytes32` is not `bytes`.
+  function fnBytes32AfterEncryptedInput(externalEuint32 a, bytes32 salt) public {}
+
+  // The signature is inside the struct, so nothing comes after the encrypted input.
+  function fnSignatureInsideStruct(SignatureInside memory bundle) public {}
 
   // DO NOT HAVE THE EXPECTED LAYOUT, AND NO CHECK CAN TELL
 
-  // Point 3: `data` sits where the signature belongs, and both are
+  // `data` sits where the signature belongs, and both are
   // plain `bytes` in the ABI.
   function fnTwoBytesAfterRun(externalEuint32 a, bytes memory data, bytes memory inputProof) public {}
 
