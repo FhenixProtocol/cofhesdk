@@ -7,7 +7,11 @@ import {
   MOCKS_TASK_MANAGER_ADDRESS,
   MOCKS_ZK_VERIFIER_ADDRESS,
   MOCKS_THRESHOLD_NETWORK_ADDRESS,
+  MOCKS_ZK_VERIFIER_SIGNER_ADDRESS,
+  MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY,
+  MOCKS_DECRYPT_RESULT_SIGNER_PRIVATE_KEY,
 } from '@cofhe/sdk';
+import { Wallet } from 'ethers';
 
 // The SDK resolves the Task Manager through the same book + id FHE.sol is compiled against.
 // Fail the build if the two drift apart.
@@ -31,12 +35,61 @@ function assertSdkMatchesFheSol(): void {
 
 assertSdkMatchesFheSol();
 
-// Mock-only fixed addresses, next to the ones @cofhe/sdk defines (0x5000 - 0x5002).
-// The ACL is the real one: compiled without the optimizer it is over the 24KB limit of a normal
-// deployment, so its code is set at an address, like the task manager's.
-const MOCKS_ACL_ADDRESS = '0x0000000000000000000000000000000000005003';
-// The library the real TaskManager delegates to. MockTaskManager is linked against this address.
-const MOCKS_TASK_MANAGER_LIB_ADDRESS = '0x0000000000000000000000000000000000005004';
+// contracts/MockAddresses.sol is the one place the mock stack's fixed addresses and signers are
+// written down. Everything here reads them from it, and the build fails if @cofhe/sdk disagrees.
+function readMockConstants(): Record<string, string> {
+  const source = fs.readFileSync('contracts/MockAddresses.sol', 'utf8');
+  const constants: Record<string, string> = {};
+  for (const [, name, value] of source.matchAll(/(?:address|uint256) constant (\w+) = (0x[0-9a-fA-F]+|\d+);/g)) {
+    constants[name] = value;
+  }
+  return constants;
+}
+
+const mockConstants = readMockConstants();
+
+/** The value of a constant in MockAddresses.sol. With `sdkValue`, the two must be the same number. */
+function mockConstant(name: string, sdkValue?: string): string {
+  const value = mockConstants[name];
+  if (value == null) throw new Error(`${name} is not declared in contracts/MockAddresses.sol`);
+  if (sdkValue != null && BigInt(sdkValue) !== BigInt(value)) {
+    throw new Error(`@cofhe/sdk has ${name}=${sdkValue}, contracts/MockAddresses.sol has ${value}`);
+  }
+  return value;
+}
+
+const mockAddress = mockConstant;
+
+// The SDK signs with these keys, so the mocks must be configured with the same ones, and each
+// signer address must be the address of its key.
+function assertSignersMatchSdk(): void {
+  const signers = [
+    {
+      addressName: 'ZK_VERIFIER_SIGNER_ADDRESS',
+      keyName: 'ZK_VERIFIER_SIGNER_PRIVATE_KEY',
+      sdkKey: MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY,
+      sdkAddress: MOCKS_ZK_VERIFIER_SIGNER_ADDRESS as string | undefined,
+    },
+    {
+      addressName: 'DECRYPT_RESULT_SIGNER_ADDRESS',
+      keyName: 'DECRYPT_RESULT_SIGNER_PRIVATE_KEY',
+      sdkKey: MOCKS_DECRYPT_RESULT_SIGNER_PRIVATE_KEY,
+      sdkAddress: undefined, // the SDK keeps only the key of this one
+    },
+  ];
+  for (const { addressName, keyName, sdkKey, sdkAddress } of signers) {
+    mockConstant(keyName, sdkKey);
+    const address = mockConstant(addressName, sdkAddress);
+    const derived = new Wallet(sdkKey).address;
+    if (derived.toLowerCase() !== address.toLowerCase()) {
+      throw new Error(
+        `${addressName} is ${address} in contracts/MockAddresses.sol, but ${keyName} is the key of ${derived}`
+      );
+    }
+  }
+}
+
+assertSignersMatchSdk();
 
 const contracts: Array<{ name: string; fixedAddress?: string }> = [
   {
@@ -45,23 +98,23 @@ const contracts: Array<{ name: string; fixedAddress?: string }> = [
   },
   {
     name: 'MockTaskManager',
-    fixedAddress: MOCKS_TASK_MANAGER_ADDRESS,
+    fixedAddress: mockAddress('MOCKS_TASK_MANAGER_ADDRESS', MOCKS_TASK_MANAGER_ADDRESS),
   },
   {
     name: 'MockZkVerifier',
-    fixedAddress: MOCKS_ZK_VERIFIER_ADDRESS,
+    fixedAddress: mockAddress('MOCKS_ZK_VERIFIER_ADDRESS', MOCKS_ZK_VERIFIER_ADDRESS),
   },
   {
     name: 'MockThresholdNetwork',
-    fixedAddress: MOCKS_THRESHOLD_NETWORK_ADDRESS,
+    fixedAddress: mockAddress('MOCKS_THRESHOLD_NETWORK_ADDRESS', MOCKS_THRESHOLD_NETWORK_ADDRESS),
   },
   {
     name: 'TaskManagerLib',
-    fixedAddress: MOCKS_TASK_MANAGER_LIB_ADDRESS,
+    fixedAddress: mockAddress('MOCKS_TASK_MANAGER_LIB_ADDRESS'),
   },
   {
     name: 'MockACL',
-    fixedAddress: MOCKS_ACL_ADDRESS,
+    fixedAddress: mockAddress('MOCKS_ACL_ADDRESS'),
   },
   {
     name: 'ACPTimestampRevoker',

@@ -21,6 +21,24 @@ export const MockACLArtifact = {
     },
     {
       type: 'function',
+      name: 'MOCK_initialize',
+      inputs: [
+        {
+          name: 'initialAdmin',
+          type: 'address',
+          internalType: 'address',
+        },
+        {
+          name: 'initialTaskManager',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
       name: 'UPGRADER_ROLE',
       inputs: [],
       outputs: [
@@ -581,24 +599,6 @@ export const MockACLArtifact = {
         },
       ],
       stateMutability: 'view',
-    },
-    {
-      type: 'function',
-      name: 'initialize',
-      inputs: [
-        {
-          name: 'initialAdmin',
-          type: 'address',
-          internalType: 'address',
-        },
-        {
-          name: 'initialTaskManager',
-          type: 'address',
-          internalType: 'address',
-        },
-      ],
-      outputs: [],
-      stateMutability: 'nonpayable',
     },
     {
       type: 'function',

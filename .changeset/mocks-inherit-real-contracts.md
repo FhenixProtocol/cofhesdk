@@ -19,4 +19,4 @@ Changes `deployMocks` the same way. `cofhe.mocks.MockACL.address` is now the sam
 
 **@cofhe/foundry-plugin**
 
-**Breaking:** Changes `CofheTest.deployMocks()` to initialize the real ACL with the test contract as its admin. Access list calls on `mockTaskManager` now need `vm.prank(TM_ADMIN)`, like its other admin calls.
+Changes `CofheTest.deployMocks()` to initialize the real ACL with the test contract as its admin. Access list calls on `mockTaskManager` now need `vm.prank(TM_ADMIN)`, like its other admin calls.

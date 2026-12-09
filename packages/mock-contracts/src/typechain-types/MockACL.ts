@@ -67,6 +67,7 @@ export interface MockACLInterface extends Interface {
   getFunction(
     nameOrSignature:
       | 'DEFAULT_ADMIN_ROLE'
+      | 'MOCK_initialize'
       | 'UPGRADER_ROLE'
       | 'UPGRADE_INTERFACE_VERSION'
       | 'acceptDefaultAdminTransfer'
@@ -96,8 +97,7 @@ export interface MockACLInterface extends Interface {
       | 'grantRole'
       | 'hasRole'
       | 'hashTypedDataV4'
-      | 'initialize(address,address)'
-      | 'initialize(address,uint48,address)'
+      | 'initialize'
       | 'initializeV2'
       | 'isAllowed'
       | 'isAllowedForDecryption'
@@ -140,6 +140,7 @@ export interface MockACLInterface extends Interface {
   ): EventFragment;
 
   encodeFunctionData(functionFragment: 'DEFAULT_ADMIN_ROLE', values?: undefined): string;
+  encodeFunctionData(functionFragment: 'MOCK_initialize', values: [AddressLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'UPGRADER_ROLE', values?: undefined): string;
   encodeFunctionData(functionFragment: 'UPGRADE_INTERFACE_VERSION', values?: undefined): string;
   encodeFunctionData(functionFragment: 'acceptDefaultAdminTransfer', values?: undefined): string;
@@ -175,11 +176,7 @@ export interface MockACLInterface extends Interface {
   encodeFunctionData(functionFragment: 'grantRole', values: [BytesLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'hasRole', values: [BytesLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'hashTypedDataV4', values: [BytesLike]): string;
-  encodeFunctionData(functionFragment: 'initialize(address,address)', values: [AddressLike, AddressLike]): string;
-  encodeFunctionData(
-    functionFragment: 'initialize(address,uint48,address)',
-    values: [AddressLike, BigNumberish, AddressLike]
-  ): string;
+  encodeFunctionData(functionFragment: 'initialize', values: [AddressLike, BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'initializeV2', values: [AddressLike, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'isAllowed', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'isAllowedForDecryption', values: [BigNumberish]): string;
@@ -202,6 +199,7 @@ export interface MockACLInterface extends Interface {
   encodeFunctionData(functionFragment: 'upgradeToAndCall', values: [AddressLike, BytesLike]): string;
 
   decodeFunctionResult(functionFragment: 'DEFAULT_ADMIN_ROLE', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'MOCK_initialize', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'UPGRADER_ROLE', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'UPGRADE_INTERFACE_VERSION', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'acceptDefaultAdminTransfer', data: BytesLike): Result;
@@ -231,8 +229,7 @@ export interface MockACLInterface extends Interface {
   decodeFunctionResult(functionFragment: 'grantRole', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'hasRole', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'hashTypedDataV4', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'initialize(address,address)', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'initialize(address,uint48,address)', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'initialize', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'initializeV2', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowed', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowedForDecryption', data: BytesLike): Result;
@@ -477,6 +474,12 @@ export interface MockACL extends BaseContract {
 
   DEFAULT_ADMIN_ROLE: TypedContractMethod<[], [string], 'view'>;
 
+  MOCK_initialize: TypedContractMethod<
+    [initialAdmin: AddressLike, initialTaskManager: AddressLike],
+    [void],
+    'nonpayable'
+  >;
+
   UPGRADER_ROLE: TypedContractMethod<[], [string], 'view'>;
 
   UPGRADE_INTERFACE_VERSION: TypedContractMethod<[], [string], 'view'>;
@@ -565,13 +568,7 @@ export interface MockACL extends BaseContract {
 
   hashTypedDataV4: TypedContractMethod<[structHash: BytesLike], [string], 'view'>;
 
-  'initialize(address,address)': TypedContractMethod<
-    [initialAdmin: AddressLike, initialTaskManager: AddressLike],
-    [void],
-    'nonpayable'
-  >;
-
-  'initialize(address,uint48,address)': TypedContractMethod<
+  initialize: TypedContractMethod<
     [initialAdmin: AddressLike, initialDelay: BigNumberish, initialTaskManager: AddressLike],
     [void],
     'nonpayable'
@@ -632,6 +629,9 @@ export interface MockACL extends BaseContract {
   getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
   getFunction(nameOrSignature: 'DEFAULT_ADMIN_ROLE'): TypedContractMethod<[], [string], 'view'>;
+  getFunction(
+    nameOrSignature: 'MOCK_initialize'
+  ): TypedContractMethod<[initialAdmin: AddressLike, initialTaskManager: AddressLike], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'UPGRADER_ROLE'): TypedContractMethod<[], [string], 'view'>;
   getFunction(nameOrSignature: 'UPGRADE_INTERFACE_VERSION'): TypedContractMethod<[], [string], 'view'>;
   getFunction(nameOrSignature: 'acceptDefaultAdminTransfer'): TypedContractMethod<[], [void], 'nonpayable'>;
@@ -704,10 +704,7 @@ export interface MockACL extends BaseContract {
   ): TypedContractMethod<[role: BytesLike, account: AddressLike], [boolean], 'view'>;
   getFunction(nameOrSignature: 'hashTypedDataV4'): TypedContractMethod<[structHash: BytesLike], [string], 'view'>;
   getFunction(
-    nameOrSignature: 'initialize(address,address)'
-  ): TypedContractMethod<[initialAdmin: AddressLike, initialTaskManager: AddressLike], [void], 'nonpayable'>;
-  getFunction(
-    nameOrSignature: 'initialize(address,uint48,address)'
+    nameOrSignature: 'initialize'
   ): TypedContractMethod<
     [initialAdmin: AddressLike, initialDelay: BigNumberish, initialTaskManager: AddressLike],
     [void],

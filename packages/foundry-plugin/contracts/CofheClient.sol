@@ -12,9 +12,11 @@ import { MockThresholdNetwork } from '@cofhe/mock-contracts/contracts/MockThresh
 import { MockThresholdNetworkSigner } from './MockThresholdNetworkSigner.sol';
 import { ACP, ACPUtils, SCOPE_GLOBAL } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/Permissioned.sol';
 import {
+  MOCKS_ZK_VERIFIER_ADDRESS,
+  MOCKS_THRESHOLD_NETWORK_ADDRESS,
   ZK_VERIFIER_SIGNER_ADDRESS,
   DECRYPT_RESULT_SIGNER_ADDRESS
-} from '@cofhe/mock-contracts/contracts/MockCoFHE.sol';
+} from '@cofhe/mock-contracts/contracts/MockAddresses.sol';
 
 /// @notice Portable representation of the issuer's half of a shared acp, safe to transmit as cleartext.
 struct SharedACPExport {
@@ -34,9 +36,6 @@ struct SharedACPExport {
 /// @dev    Must be deployed via `CofheTestUtils.createCofheClient()` after `deployMocks()`.
 ///         Call `connect(pkey)` before using any other function.
 contract CofheClient is Test {
-  // Keep in sync with `packages/sdk/core/consts.ts`
-  address constant ZK_VERIFIER_ADDRESS = 0x0000000000000000000000000000000000005001;
-  address constant THRESHOLD_NETWORK_ADDRESS = 0x0000000000000000000000000000000000005002;
 
   MockTaskManager public mockTaskManager;
   MockACL public mockAcl;
@@ -52,9 +51,9 @@ contract CofheClient is Test {
   constructor() {
     mockTaskManager = MockTaskManager(address(Common.tm()));
     mockAcl = MockACL(address(mockTaskManager.acl()));
-    mockZkVerifier = MockZkVerifier(ZK_VERIFIER_ADDRESS);
+    mockZkVerifier = MockZkVerifier(MOCKS_ZK_VERIFIER_ADDRESS);
     mockZkVerifierSigner = MockZkVerifierSigner(ZK_VERIFIER_SIGNER_ADDRESS);
-    mockThresholdNetwork = MockThresholdNetwork(THRESHOLD_NETWORK_ADDRESS);
+    mockThresholdNetwork = MockThresholdNetwork(MOCKS_THRESHOLD_NETWORK_ADDRESS);
     mockThresholdNetworkSigner = MockThresholdNetworkSigner(DECRYPT_RESULT_SIGNER_ADDRESS);
   }
 

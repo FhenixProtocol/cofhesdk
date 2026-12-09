@@ -17,7 +17,7 @@ import { MockERC1967Proxy } from './MockERC1967Proxy.sol';
  * to the handle (`MockCoFHE`), and it logs the `FHE.allow*` calls.
  *
  * It is placed at a fixed address with its code set directly, not behind a proxy, so it has its
- * own `initialize(address)`.
+ * own `MOCK_initialize`.
  */
 contract MockTaskManager is TaskManager, MockCoFHE {
   error OnlySelf();
@@ -37,7 +37,7 @@ contract MockTaskManager is TaskManager, MockCoFHE {
    *         PlaintextsStorage is deployed for decrypt results.
    * @param initialOwner Admin of the mock and holder of every role.
    */
-  function initialize(address initialOwner) public {
+  function MOCK_initialize(address initialOwner) public {
     address previousOwner = defaultAdmin();
     if (previousOwner != address(0)) {
       if (msg.sender != previousOwner) revert OnlyOwnerAllowed(msg.sender);

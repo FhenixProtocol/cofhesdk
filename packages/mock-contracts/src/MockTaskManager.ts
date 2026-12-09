@@ -88,6 +88,19 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
+      name: 'MOCK_initialize',
+      inputs: [
+        {
+          name: 'initialOwner',
+          type: 'address',
+          internalType: 'address',
+        },
+      ],
+      outputs: [],
+      stateMutability: 'nonpayable',
+    },
+    {
+      type: 'function',
       name: 'MOCK_logAllow',
       inputs: [
         {
@@ -732,19 +745,6 @@ export const MockTaskManagerArtifact = {
       type: 'function',
       name: 'incVersion',
       inputs: [],
-      outputs: [],
-      stateMutability: 'nonpayable',
-    },
-    {
-      type: 'function',
-      name: 'initialize',
-      inputs: [
-        {
-          name: 'initialOwner',
-          type: 'address',
-          internalType: 'address',
-        },
-      ],
       outputs: [],
       stateMutability: 'nonpayable',
     },

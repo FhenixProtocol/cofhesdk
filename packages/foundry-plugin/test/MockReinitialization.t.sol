@@ -10,7 +10,8 @@ contract MockReinitializationTest is CofheTest {
 
     deployMocks();
 
-    assertNotEq(address(mockAcl), firstAcl, 'second deployment did not replace the ACL');
+    // The ACL has a fixed address, like the task manager, so a second deployment puts it back in the same place
+    assertEq(address(mockAcl), firstAcl, 'second deployment moved the ACL');
     assertEq(address(mockTaskManager.acl()), address(mockAcl), 'TaskManager did not use the new ACL');
     assertEq(address(mockThresholdNetwork.mockAcl()), address(mockAcl), 'threshold network did not use the new ACL');
     assertEq(

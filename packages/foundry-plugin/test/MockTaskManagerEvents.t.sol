@@ -9,7 +9,7 @@ import { TMCommon } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/co
 import {
   ZK_VERIFIER_SIGNER_ADDRESS,
   DECRYPT_RESULT_SIGNER_ADDRESS
-} from '@cofhe/mock-contracts/contracts/MockCoFHE.sol';
+} from '@cofhe/mock-contracts/contracts/MockAddresses.sol';
 
 contract EventsValueStore {
   function store(externalEuint32[] memory hashes, bytes memory signature) public returns (euint32) {

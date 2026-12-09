@@ -3,6 +3,7 @@ pragma solidity ^0.8.13;
 
 import '@fhenixprotocol/cofhe-contracts/FHE.sol';
 
+/// @notice The contract `TestABI.ts` (next to this file) is the ABI of. Kept as its source; nothing compiles it.
 contract ABITest {
   euint32 public eNumber;
   uint256 public numberHash;

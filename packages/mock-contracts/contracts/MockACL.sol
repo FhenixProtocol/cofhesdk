@@ -24,7 +24,7 @@ contract MockACL is ACL {
    * @param initialAdmin       Holder of DEFAULT_ADMIN_ROLE (sets the revoker, share registry and task manager).
    * @param initialTaskManager The task manager allowed to drive this ACL.
    */
-  function initialize(address initialAdmin, address initialTaskManager) public {
+  function MOCK_initialize(address initialAdmin, address initialTaskManager) public {
     address previousAdmin = defaultAdmin();
     if (previousAdmin != address(0)) {
       if (msg.sender != previousAdmin) revert OnlyAdminAllowed(msg.sender);

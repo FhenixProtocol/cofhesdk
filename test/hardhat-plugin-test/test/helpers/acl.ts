@@ -15,6 +15,6 @@ export async function deployFreshAcl(): Promise<Contract> {
   const address = hre.ethers.Wallet.createRandom().address;
   await hre.network.provider.send('hardhat_setCode', [address, artifact.deployedBytecode]);
   const acl = await hre.ethers.getContractAt(artifact.abi, address);
-  await (await acl['initialize(address,address)'](admin.address, MockTaskManagerArtifact.fixedAddress)).wait();
+  await (await acl.MOCK_initialize(admin.address, MockTaskManagerArtifact.fixedAddress)).wait();
   return acl as unknown as Contract;
 }

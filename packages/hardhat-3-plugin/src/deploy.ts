@@ -99,7 +99,7 @@ export async function deployMocks(ctx: DeployContext, options: DeployMocksArgs =
   await ctx.walletClient.writeContract({
     address: MOCKS_TASK_MANAGER_ADDRESS,
     abi: MockTaskManagerArtifact.abi,
-    functionName: 'initialize',
+    functionName: 'MOCK_initialize',
     args: [account],
     account,
     chain: null,
@@ -137,7 +137,7 @@ export async function deployMocks(ctx: DeployContext, options: DeployMocksArgs =
   await ctx.walletClient.writeContract({
     address: aclAddress,
     abi: MockACLArtifact.abi,
-    functionName: 'initialize',
+    functionName: 'MOCK_initialize',
     args: [account, MOCKS_TASK_MANAGER_ADDRESS],
     account,
     chain: null,

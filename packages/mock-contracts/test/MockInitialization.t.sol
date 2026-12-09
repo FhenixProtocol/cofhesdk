@@ -7,8 +7,7 @@ import { MockThresholdNetwork } from '../contracts/MockThresholdNetwork.sol';
 
 contract ReinitializerCaller {
   function reinitializeTaskManager(MockTaskManager target, address newOwner) external returns (bool) {
-    // By signature: MockTaskManager also inherits the real `initialize(address, uint48)`.
-    (bool success, ) = address(target).call(abi.encodeWithSignature('initialize(address)', newOwner));
+    (bool success, ) = address(target).call(abi.encodeCall(target.MOCK_initialize, (newOwner)));
     return success;
   }
 
@@ -29,7 +28,7 @@ contract ReinitializerCaller {
 contract MockInitializationTest {
   function testNonOwnerCannotReinitializeTaskManager() public {
     MockTaskManager target = new MockTaskManager();
-    target.initialize(address(this));
+    target.MOCK_initialize(address(this));
 
     ReinitializerCaller caller = new ReinitializerCaller();
     bool success = caller.reinitializeTaskManager(target, address(caller));
@@ -40,7 +39,7 @@ contract MockInitializationTest {
   function testOwnerCanReinitializeTaskManager() public {
     MockTaskManager target = new MockTaskManager();
     ReinitializerCaller owner = new ReinitializerCaller();
-    target.initialize(address(owner));
+    target.MOCK_initialize(address(owner));
 
     bool success = owner.reinitializeTaskManager(target, address(owner));
     require(success, 'owner could not reinitialize MockTaskManager');

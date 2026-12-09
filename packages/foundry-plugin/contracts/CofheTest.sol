@@ -15,9 +15,13 @@ import { MockThresholdNetwork } from '@cofhe/mock-contracts/contracts/MockThresh
 import { MockThresholdNetworkSigner } from './MockThresholdNetworkSigner.sol';
 import { CofheClient } from './CofheClient.sol';
 import {
+  MOCKS_TASK_MANAGER_ADDRESS,
+  MOCKS_ZK_VERIFIER_ADDRESS,
+  MOCKS_THRESHOLD_NETWORK_ADDRESS,
+  MOCKS_ACL_ADDRESS,
   ZK_VERIFIER_SIGNER_ADDRESS,
   DECRYPT_RESULT_SIGNER_ADDRESS
-} from '@cofhe/mock-contracts/contracts/MockCoFHE.sol';
+} from '@cofhe/mock-contracts/contracts/MockAddresses.sol';
 
 /// @notice Base contract for Foundry tests that use the CoFHE mock environment.
 /// @dev    Inherit this contract and call `deployMocks()` in your `setUp()` function.
@@ -33,10 +37,6 @@ abstract contract CofheTest is Test {
   MockThresholdNetwork public mockThresholdNetwork;
   MockThresholdNetworkSigner public mockThresholdNetworkSigner;
 
-  // Keep in sync with `packages/sdk/core/consts.ts`
-  address constant MOCKS_TASK_MANAGER_ADDRESS = 0x0000000000000000000000000000000000005000;
-  address constant ZK_VERIFIER_ADDRESS = 0x0000000000000000000000000000000000005001;
-  address constant THRESHOLD_NETWORK_ADDRESS = 0x0000000000000000000000000000000000005002;
 
   address public constant TM_ADMIN = address(128);
 
@@ -56,7 +56,7 @@ abstract contract CofheTest is Test {
     mockTaskManager = MockTaskManager(MOCKS_TASK_MANAGER_ADDRESS);
     mockAddressBook.setTm(TASK_MANAGER_ID, MOCKS_TASK_MANAGER_ADDRESS);
     vm.prank(TM_ADMIN);
-    mockTaskManager.initialize(TM_ADMIN);
+    mockTaskManager.MOCK_initialize(TM_ADMIN);
     mockTaskManager.setLogOps(false);
     // Exclude mock-only plaintext replication from gas metering so reported gas is closer
     // to the real task manager. Requires cheatcode access, which etched contracts don't
@@ -65,9 +65,10 @@ abstract contract CofheTest is Test {
     mockTaskManager.setMockGasExcluded(true);
     vm.label(address(mockTaskManager), 'MockTaskManager');
 
-    // 2. ACL: the real one, with this test as its admin
-    mockAcl = new MockACL();
-    mockAcl.initialize(address(this), address(mockTaskManager));
+    // 2. ACL: the real one, at its fixed address as under Hardhat, with this test as its admin
+    deployCodeTo('MockACL.sol:MockACL', MOCKS_ACL_ADDRESS);
+    mockAcl = MockACL(MOCKS_ACL_ADDRESS);
+    mockAcl.MOCK_initialize(address(this), address(mockTaskManager));
     vm.label(address(mockAcl), 'MockACL');
 
     // ACP (ACP V3): default revoker (verification inherited by the ACL)
@@ -102,8 +103,8 @@ abstract contract CofheTest is Test {
     vm.deal(ZK_VERIFIER_SIGNER_ADDRESS, 10 ether);
 
     // 5. ZK Verifier
-    deployCodeTo('MockZkVerifier.sol:MockZkVerifier', ZK_VERIFIER_ADDRESS);
-    mockZkVerifier = MockZkVerifier(ZK_VERIFIER_ADDRESS);
+    deployCodeTo('MockZkVerifier.sol:MockZkVerifier', MOCKS_ZK_VERIFIER_ADDRESS);
+    mockZkVerifier = MockZkVerifier(MOCKS_ZK_VERIFIER_ADDRESS);
     vm.label(address(mockZkVerifier), 'MockZkVerifier');
 
     // 6. ZK Verifier Signer
@@ -112,8 +113,8 @@ abstract contract CofheTest is Test {
     vm.label(address(mockZkVerifierSigner), 'MockZkVerifierSigner');
 
     // 7. Threshold Network
-    deployCodeTo('MockThresholdNetwork.sol:MockThresholdNetwork', THRESHOLD_NETWORK_ADDRESS);
-    mockThresholdNetwork = MockThresholdNetwork(THRESHOLD_NETWORK_ADDRESS);
+    deployCodeTo('MockThresholdNetwork.sol:MockThresholdNetwork', MOCKS_THRESHOLD_NETWORK_ADDRESS);
+    mockThresholdNetwork = MockThresholdNetwork(MOCKS_THRESHOLD_NETWORK_ADDRESS);
     mockThresholdNetwork.initialize(address(mockTaskManager), address(mockAcl));
     vm.label(address(mockThresholdNetwork), 'MockThresholdNetwork');
 

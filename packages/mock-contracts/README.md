@@ -23,22 +23,22 @@ A mock smart contract library for testing CoFHE (Confidential Computing Framewor
 
 `MockTaskManager` and `MockACL` inherit the production contracts published in `@fhenixprotocol/cofhe-contracts` (`internal/host-chain/contracts/TaskManager.sol` and `ACL.sol`). They do not re-implement them.
 
-| Part                                                                  | Source                                                                                     |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Input validation, return type checks, security zones                  | real `TaskManager` and `TaskManagerLib`                                                    |
-| Handle derivation, `TaskCreated` and `InputVerified` events           | real                                                                                       |
-| Roles, the kill switch (`enable` / `disable`), access list, deny list | real                                                                                       |
-| Decrypt result verification and storage                               | real (`PlaintextsStorage`, deployed by the mock when it is initialized)                    |
-| ACL permissions, ACP checks, sharing                                  | real `ACL`                                                                                 |
-| Computing the result of an FHE operation                              | mock: done on-chain right after the task is created, kept next to the handle               |
-| Logging of FHE operations and `FHE.allow*` calls                      | mock                                                                                       |
-| Initialization without a proxy                                        | mock: `initialize(address)` on the task manager, `initialize(address, address)` on the ACL |
+| Part                                                                  | Source                                                                       |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Input validation, return type checks, security zones                  | real `TaskManager` and `TaskManagerLib`                                      |
+| Handle derivation, `TaskCreated` and `InputVerified` events           | real                                                                         |
+| Roles, the kill switch (`enable` / `disable`), access list, deny list | real                                                                         |
+| Decrypt result verification and storage                               | real (`PlaintextsStorage`, deployed by the mock when it is initialized)      |
+| ACL permissions, ACP checks, sharing                                  | real `ACL`                                                                   |
+| Computing the result of an FHE operation                              | mock: done on-chain right after the task is created, kept next to the handle |
+| Logging of FHE operations and `FHE.allow*` calls                      | mock                                                                         |
+| Initialization without a proxy                                        | mock: `MOCK_initialize` on the task manager and on the ACL                   |
 
 A test that passes against the mocks therefore went through the checks the deployed contracts make. For example, `createTask` with a `returnType` that is not the type the operation yields reverts with `ReturnTypeMismatch`, as it does on a live network.
 
 ### Admin calls and roles
 
-The real contracts gate admin calls by role, not by an owner. The account passed to `MockTaskManager.initialize(address)` gets `DEFAULT_ADMIN_ROLE` and every operational role (`PAUSER_ROLE`, `SECURITY_ZONE_MANAGER_ROLE`, `ACCESS_LIST_MANAGER_ROLE`, `VERIFIER_SIGNER_MANAGER_ROLE`, `DECRYPT_SIGNER_MANAGER_ROLE`, `CONFIG_MANAGER_ROLE`, `UPGRADER_ROLE`). The Hardhat plugins use the first signer; the Foundry plugin uses `TM_ADMIN`.
+The real contracts gate admin calls by role, not by an owner. The account passed to `MockTaskManager.MOCK_initialize(admin)` gets `DEFAULT_ADMIN_ROLE` and every operational role (`PAUSER_ROLE`, `SECURITY_ZONE_MANAGER_ROLE`, `ACCESS_LIST_MANAGER_ROLE`, `VERIFIER_SIGNER_MANAGER_ROLE`, `DECRYPT_SIGNER_MANAGER_ROLE`, `CONFIG_MANAGER_ROLE`, `UPGRADER_ROLE`). The Hardhat plugins use the first signer; the Foundry plugin uses `TM_ADMIN`.
 
 - An admin call from any other account reverts with OpenZeppelin's `AccessControlUnauthorizedAccount(account, role)`.
 - `addToAccessList` / `removeFromAccessList` (and `FHE.addToAccessList` / `FHE.removeFromAccessList` from a contract) need `ACCESS_LIST_MANAGER_ROLE`. Grant it to the contract under test with `grantRole` from the admin.
@@ -50,9 +50,11 @@ The plugins do this for you. A custom deployment has to follow the same steps:
 
 1. Place `TaskManagerLib` (the library the real `TaskManager` delegates to) at `TaskManagerLibArtifact.fixedAddress`.
 2. Link `MockTaskManager`'s bytecode against that address and place it at `MockTaskManagerArtifact.fixedAddress`. Its compiled bytecode has a placeholder for the library and is not usable before it is filled in.
-3. Call `initialize(address)` on it. `MockTaskManager` also inherits the real `initialize(address, uint48)`, so with ethers name the signature: `taskManager['initialize(address)'](admin)`.
-4. Place `MockACL` at `MockACLArtifact.fixedAddress` and call `initialize(admin, taskManager)`. Compiled without the optimizer the ACL is over the 24KB limit of a normal deployment, which is why its code is set at an address (`hardhat_setCode`, `anvil_setCode`, `vm.etch`).
+3. Call `MOCK_initialize(admin)` on it. The inherited `initialize(address, uint48)` is the production one, for a proxy; the mock does not use it directly.
+4. Place `MockACL` at `MockACLArtifact.fixedAddress` and call `MOCK_initialize(admin, taskManager)`. Compiled without the optimizer the ACL is over the 24KB limit of a normal deployment, which is why its code is set at an address (`hardhat_setCode`, `anvil_setCode`, `vm.etch`).
 5. Point the task manager at the ACL (`setACLContract`), set the security zones and the two signers, then deploy the ACP revoker and share registry and wire them into the ACL.
+
+The fixed addresses are declared once, in `contracts/MockAddresses.sol`; the artifacts (`MockTaskManagerArtifact.fixedAddress` and so on) are generated from it.
 
 Solidity code that needs the task manager's errors or the handle helpers imports them from `@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol` (`ITaskManagerErrors`, `TMCommon`).
 

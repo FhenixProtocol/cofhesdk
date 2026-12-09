@@ -169,8 +169,8 @@ const deployMockTaskManager = async (hre: HardhatRuntimeEnvironment) => {
     TaskManagerLib: TaskManagerLibArtifact.fixedAddress,
   });
 
-  // Initialize MockTaskManager (by signature: it also inherits the real `initialize(address, uint48)`)
-  const initTx = await taskManager['initialize(address)'](signer.address);
+  // Initialize MockTaskManager
+  const initTx = await taskManager.MOCK_initialize(signer.address);
   await initTx.wait();
 
   const securityZonesTx = await taskManager.setSecurityZones(0, 1);
@@ -189,7 +189,7 @@ const deployMockACL = async (hre: HardhatRuntimeEnvironment): Promise<Contract> 
   // MockACL is the real ACL; initializing it sets its admin, its task manager and the EIP712 domain
   const [admin] = await hre.ethers.getSigners();
   const acl = await deployMockContractFromArtifact(hre, MockACLArtifact);
-  await (await acl['initialize(address,address)'](admin.address, MockTaskManagerArtifact.fixedAddress)).wait();
+  await (await acl.MOCK_initialize(admin.address, MockTaskManagerArtifact.fixedAddress)).wait();
 
   // Check if ACL exists
   const exists = await acl.exists();

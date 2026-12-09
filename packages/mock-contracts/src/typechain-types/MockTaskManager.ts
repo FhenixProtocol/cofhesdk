@@ -83,6 +83,7 @@ export interface MockTaskManagerInterface extends Interface {
       | 'DECRYPT_SIGNER_MANAGER_ROLE'
       | 'DEFAULT_ADMIN_ROLE'
       | 'MOCK_dispatchOperation'
+      | 'MOCK_initialize'
       | 'MOCK_logAllow'
       | 'MOCK_setInEuintKey'
       | 'PAUSER_ROLE'
@@ -124,8 +125,7 @@ export interface MockTaskManagerInterface extends Interface {
       | 'hasRole'
       | 'inMockStorage'
       | 'incVersion'
-      | 'initialize(address)'
-      | 'initialize(address,uint48)'
+      | 'initialize'
       | 'initializeV2'
       | 'isAllowed'
       | 'isAllowedWithPermission'
@@ -206,6 +206,7 @@ export interface MockTaskManagerInterface extends Interface {
     functionFragment: 'MOCK_dispatchOperation',
     values: [BigNumberish, BigNumberish, BigNumberish[], BigNumberish]
   ): string;
+  encodeFunctionData(functionFragment: 'MOCK_initialize', values: [AddressLike]): string;
   encodeFunctionData(functionFragment: 'MOCK_logAllow', values: [string, BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'MOCK_setInEuintKey', values: [BigNumberish, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'PAUSER_ROLE', values?: undefined): string;
@@ -253,8 +254,7 @@ export interface MockTaskManagerInterface extends Interface {
   encodeFunctionData(functionFragment: 'hasRole', values: [BytesLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'inMockStorage', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'incVersion', values?: undefined): string;
-  encodeFunctionData(functionFragment: 'initialize(address)', values: [AddressLike]): string;
-  encodeFunctionData(functionFragment: 'initialize(address,uint48)', values: [AddressLike, BigNumberish]): string;
+  encodeFunctionData(functionFragment: 'initialize', values: [AddressLike, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'initializeV2', values: [AddressLike, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'isAllowed', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'isAllowedWithPermission', values: [ACPStruct, BigNumberish]): string;
@@ -314,6 +314,7 @@ export interface MockTaskManagerInterface extends Interface {
   decodeFunctionResult(functionFragment: 'DECRYPT_SIGNER_MANAGER_ROLE', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'DEFAULT_ADMIN_ROLE', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'MOCK_dispatchOperation', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'MOCK_initialize', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'MOCK_logAllow', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'MOCK_setInEuintKey', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'PAUSER_ROLE', data: BytesLike): Result;
@@ -355,8 +356,7 @@ export interface MockTaskManagerInterface extends Interface {
   decodeFunctionResult(functionFragment: 'hasRole', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'inMockStorage', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'incVersion', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'initialize(address)', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'initialize(address,uint48)', data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: 'initialize', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'initializeV2', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowed', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'isAllowedWithPermission', data: BytesLike): Result;
@@ -774,6 +774,8 @@ export interface MockTaskManager extends BaseContract {
     'nonpayable'
   >;
 
+  MOCK_initialize: TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
+
   MOCK_logAllow: TypedContractMethod<[operation: string, ctHash: BigNumberish, account: AddressLike], [void], 'view'>;
 
   MOCK_setInEuintKey: TypedContractMethod<[ctHash: BigNumberish, value: BigNumberish], [void], 'nonpayable'>;
@@ -868,13 +870,7 @@ export interface MockTaskManager extends BaseContract {
 
   incVersion: TypedContractMethod<[], [void], 'nonpayable'>;
 
-  'initialize(address)': TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
-
-  'initialize(address,uint48)': TypedContractMethod<
-    [initialAdmin: AddressLike, initialDelay: BigNumberish],
-    [void],
-    'nonpayable'
-  >;
+  initialize: TypedContractMethod<[initialAdmin: AddressLike, initialDelay: BigNumberish], [void], 'nonpayable'>;
 
   initializeV2: TypedContractMethod<[initialAdmin: AddressLike, initialDelay: BigNumberish], [void], 'nonpayable'>;
 
@@ -1000,6 +996,9 @@ export interface MockTaskManager extends BaseContract {
     'nonpayable'
   >;
   getFunction(
+    nameOrSignature: 'MOCK_initialize'
+  ): TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
+  getFunction(
     nameOrSignature: 'MOCK_logAllow'
   ): TypedContractMethod<[operation: string, ctHash: BigNumberish, account: AddressLike], [void], 'view'>;
   getFunction(
@@ -1077,10 +1076,7 @@ export interface MockTaskManager extends BaseContract {
   getFunction(nameOrSignature: 'inMockStorage'): TypedContractMethod<[arg0: BigNumberish], [boolean], 'view'>;
   getFunction(nameOrSignature: 'incVersion'): TypedContractMethod<[], [void], 'nonpayable'>;
   getFunction(
-    nameOrSignature: 'initialize(address)'
-  ): TypedContractMethod<[initialOwner: AddressLike], [void], 'nonpayable'>;
-  getFunction(
-    nameOrSignature: 'initialize(address,uint48)'
+    nameOrSignature: 'initialize'
   ): TypedContractMethod<[initialAdmin: AddressLike, initialDelay: BigNumberish], [void], 'nonpayable'>;
   getFunction(
     nameOrSignature: 'initializeV2'
