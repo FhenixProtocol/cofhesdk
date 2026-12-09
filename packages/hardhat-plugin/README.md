@@ -48,16 +48,17 @@ This plugin uses [@cofhe/mock-contracts](https://github.com/FhenixProtocol/cofhe
 The mock contracts include:
 
 - MockCoFHEAddressBook: Resolves the TaskManager for FHE.sol, deployed at FHE.sol's `COFHE_ADDRESS_BOOK`
-- MockTaskManager: Manages FHE operations and stores plaintext values
+- MockTaskManager: The real `TaskManager` from `@fhenixprotocol/cofhe-contracts`, plus the result of each FHE operation computed and stored on-chain
 - MockThresholdNetwork: Handles decryption requests
 - MockZkVerifier: Simulates verification of encrypted inputs
-- ACL: Handles access control
+- MockACL: The real `ACL`, handles access control
 
 Key differences from the real CoFHE system:
 
 - Operations are performed on-chain instead of off-chain
 - Plaintext values are stored on-chain for testing and verification
-- Decryption operations are simulated with mock delays
+- Decryption results come from the mock threshold network instead of the real one
+- Everything else in the task manager and ACL (validation, roles, events, errors) is the production code
 - Operations are logged using hardhat/console.sol
 
 ### Gas Reporting

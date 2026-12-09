@@ -236,15 +236,18 @@ await cofhe.mocks.deployMocks({ gasWarning: false, mocksDeployVerbosity: '' });
 
 The plugin deploys these core contracts automatically on in-process Hardhat connections:
 
-| Contract               | Address                                      | Description                                             |
-| ---------------------- | -------------------------------------------- | ------------------------------------------------------- |
-| `MockCoFHEAddressBook` | `0xC0F4e00E531a2B086492Ae3DCC1515038307196b` | Resolves the TaskManager for FHE.sol (`getTm(1)`)       |
-| `MockTaskManager`      | `0x0000000000000000000000000000000000005000` | Coordinates FHE operations and ACL                      |
-| `MockACL`              | dynamic                                      | Access Control List — address resolved from TaskManager |
-| `MockZkVerifier`       | `0x0000000000000000000000000000000000005001` | Verifies ZK proofs for encrypted inputs                 |
-| `MockThresholdNetwork` | `0x0000000000000000000000000000000000005002` | Simulates the threshold decryption network              |
+| Contract               | Address                                      | Description                                       |
+| ---------------------- | -------------------------------------------- | ------------------------------------------------- |
+| `MockCoFHEAddressBook` | `0xC0F4e00E531a2B086492Ae3DCC1515038307196b` | Resolves the TaskManager for FHE.sol (`getTm(1)`) |
+| `MockTaskManager`      | `0x0000000000000000000000000000000000005000` | The real TaskManager, plus on-chain FHE results   |
+| `MockZkVerifier`       | `0x0000000000000000000000000000000000005001` | Verifies ZK proofs for encrypted inputs           |
+| `MockThresholdNetwork` | `0x0000000000000000000000000000000000005002` | Simulates the threshold decryption network        |
+| `MockACL`              | `0x0000000000000000000000000000000000005003` | The real Access Control List                      |
+| `TaskManagerLib`       | `0x0000000000000000000000000000000000005004` | Library the real TaskManager delegates to         |
 
-Fixed-address contracts are deployed via `hardhat_setCode`, ensuring they are always at the same address regardless of deployment order. `MockACL` is deployed as a normal contract (so its EIP-712 domain constructor runs correctly) and its address is registered in `MockTaskManager`.
+All of them are deployed via `hardhat_setCode`, ensuring they are always at the same address regardless of deployment order.
+
+`MockTaskManager` and `MockACL` inherit the production `TaskManager` and `ACL` from `@fhenixprotocol/cofhe-contracts`, so that package must be installed in the project. The plugin places `TaskManagerLib` first and links `MockTaskManager` against it, then initializes both contracts with the first account as admin. That account holds every TaskManager role; an admin call from another account reverts with `AccessControlUnauthorizedAccount`.
 
 If a test needs `SimpleTest`, deploy it directly from its artifact rather than through `cofhe.mocks`.
 

@@ -11,13 +11,27 @@ The plugin deploys a suite of mock contracts that simulate the full CoFHE coproc
 
 | Contract               | Role                                                                                     |
 | ---------------------- | ---------------------------------------------------------------------------------------- |
-| `MockTaskManager`      | Manages FHE operations; stores plaintext values on-chain for testing                     |
-| `MockACL`              | Access control for encrypted handles                                                     |
+| `MockTaskManager`      | The real `TaskManager`, plus the result of each FHE operation computed and kept on-chain |
+| `MockACL`              | The real `ACL`: access control for encrypted handles                                     |
 | `MockZkVerifier`       | Simulates ZK proof verification for encrypted inputs                                     |
 | `MockThresholdNetwork` | Handles decryption requests                                                              |
 | `SimpleTest`           | Optional helper contract for tests — exposes trivial value setters plus `getValueHash()` |
 
 The SDK automatically detects when it's running against the mock environment (by checking bytecode at the `MockZkVerifier` fixed address) and adapts its behavior accordingly — ZK proof generation is skipped and verification is handled by the mock contracts.
+
+## Real contracts underneath
+
+`MockTaskManager` and `MockACL` inherit the production `TaskManager` and `ACL` from `@fhenixprotocol/cofhe-contracts`. Validation, handle derivation, events, roles, the access list and decrypt-result handling are the deployed code, so a test that passes here went through the checks a live network makes. The mock adds only what a chain without a coprocessor needs: it computes the plaintext result of each operation right after the task is created, and it logs FHE operations.
+
+Two consequences for tests:
+
+- **Admin calls are gated by role.** The first signer gets `DEFAULT_ADMIN_ROLE` and every operational role when the mocks are deployed. A call such as `setVerifierSigner` from another account reverts with `AccessControlUnauthorizedAccount`.
+- **The access list needs its role.** A contract that calls `FHE.addToAccessList` must hold `ACCESS_LIST_MANAGER_ROLE`. Grant it from the first signer:
+
+```ts
+const taskManager = await hre.cofhe.mocks.getMockTaskManager();
+await taskManager.grantRole(await taskManager.ACCESS_LIST_MANAGER_ROLE(), await myContract.getAddress());
+```
 
 ## Auto-deployment
 
@@ -126,7 +140,7 @@ await hre.cofhe.mocks.expectPlaintext(ctHash, 7n); // [!code focus]
 
 ## Gas reporting
 
-Mock FHE operations consume more gas than they would on a real CoFHE network, because the off-chain FHE work is replicated on-chain. `MockTaskManager` measures this overhead and emits a `MockGasConsumed(uint256)` event for every block of mock-only work (op replication, decrypt-task storage, mock logging), so the plugin can report corrected numbers.
+Mock FHE operations consume more gas than they would on a real CoFHE network, because the off-chain FHE work is replicated on-chain. `MockTaskManager` measures this overhead and emits a `MockGasConsumed(uint256)` event for every block of mock-only work (op replication, mock logging), so the plugin can report corrected numbers.
 
 ### `hre.cofhe.getAdjustedGasUsed(receipt)`
 
