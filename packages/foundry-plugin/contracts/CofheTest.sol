@@ -8,7 +8,6 @@ import { MockTaskManager } from '@cofhe/mock-contracts/contracts/MockTaskManager
 import { MockACL } from '@cofhe/mock-contracts/contracts/MockACL.sol';
 import { ACPTimestampRevoker } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/ACPTimestampRevoker.sol';
 import { ACPShareRegistry } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/ACPShareRegistry.sol';
-import { MockERC1967Proxy } from '@cofhe/mock-contracts/contracts/MockERC1967Proxy.sol';
 import { MockZkVerifier } from '@cofhe/mock-contracts/contracts/MockZkVerifier.sol';
 import { MockZkVerifierSigner } from './MockZkVerifierSigner.sol';
 import { MockThresholdNetwork } from '@cofhe/mock-contracts/contracts/MockThresholdNetwork.sol';
@@ -54,7 +53,8 @@ abstract contract CofheTest is Test {
     // 1. Task Manager
     deployCodeTo('MockTaskManager.sol:MockTaskManager', MOCKS_TASK_MANAGER_ADDRESS);
     mockTaskManager = MockTaskManager(MOCKS_TASK_MANAGER_ADDRESS);
-    mockAddressBook.setTm(TASK_MANAGER_ID, MOCKS_TASK_MANAGER_ADDRESS);
+    // One call configures it: roles for TM_ADMIN, its entry in the address book, the ACL,
+    // security zones 0-1, the mock signers
     vm.prank(TM_ADMIN);
     mockTaskManager.MOCK_initialize(TM_ADMIN);
     mockTaskManager.setLogOps(false);
@@ -65,39 +65,19 @@ abstract contract CofheTest is Test {
     mockTaskManager.setMockGasExcluded(true);
     vm.label(address(mockTaskManager), 'MockTaskManager');
 
-    // 2. ACL: the real one, at its fixed address as under Hardhat, with this test as its admin
+    // 2. ACL: the real one, at its fixed address as under Hardhat, with this test as its admin.
+    //    Initializing it also deploys and registers the default revoker and the share registry.
     deployCodeTo('MockACL.sol:MockACL', MOCKS_ACL_ADDRESS);
     mockAcl = MockACL(MOCKS_ACL_ADDRESS);
     mockAcl.MOCK_initialize(address(this), address(mockTaskManager));
     vm.label(address(mockAcl), 'MockACL');
 
-    // ACP (ACP V3): default revoker (verification inherited by the ACL)
-    acpRevoker = new ACPTimestampRevoker();
+    acpRevoker = ACPTimestampRevoker(mockAcl.defaultRevokerContract());
     vm.label(address(acpRevoker), 'ACPTimestampRevoker');
-    mockAcl.setDefaultRevokerContract(address(acpRevoker));
-
-    // ACP: on-chain hand-off for sharing ACPs
-    // the production contract (upgradeable): behind a proxy, initialized with this test as admin
-    ACPShareRegistry acpShareRegistryImpl = new ACPShareRegistry();
-    acpShareRegistry = ACPShareRegistry(
-      address(
-        new MockERC1967Proxy(
-          address(acpShareRegistryImpl),
-          abi.encodeCall(ACPShareRegistry.initialize, (address(this)))
-        )
-      )
-    );
+    acpShareRegistry = ACPShareRegistry(mockAcl.shareRegistry());
     vm.label(address(acpShareRegistry), 'ACPShareRegistry');
-    mockAcl.setShareRegistry(address(acpShareRegistry));
 
-    // 3. Link Task Manager <-> ACL, configure signers
-    vm.startPrank(TM_ADMIN);
-    mockTaskManager.setACLContract(address(mockAcl));
-    mockTaskManager.setSecurityZoneMin(0);
-    mockTaskManager.setSecurityZoneMax(1);
-    mockTaskManager.setVerifierSigner(ZK_VERIFIER_SIGNER_ADDRESS);
-    mockTaskManager.setDecryptResultSigner(DECRYPT_RESULT_SIGNER_ADDRESS);
-    vm.stopPrank();
+    // 3. (The task manager's ACL, security zones and signers are set by its MOCK_initialize.)
 
     // 4. Fund ZK Verifier Signer
     vm.deal(ZK_VERIFIER_SIGNER_ADDRESS, 10 ether);

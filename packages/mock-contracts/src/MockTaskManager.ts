@@ -594,19 +594,6 @@ export const MockTaskManagerArtifact = {
     },
     {
       type: 'function',
-      name: 'exists',
-      inputs: [],
-      outputs: [
-        {
-          name: '',
-          type: 'bool',
-          internalType: 'bool',
-        },
-      ],
-      stateMutability: 'pure',
-    },
-    {
-      type: 'function',
       name: 'getDecryptResult',
       inputs: [
         {

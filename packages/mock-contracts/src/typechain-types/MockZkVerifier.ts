@@ -38,7 +38,6 @@ export type EncryptedInputStructOutput = [ctHash: bigint, securityZone: bigint, 
 export interface MockZkVerifierInterface extends Interface {
   getFunction(
     nameOrSignature:
-      | 'exists'
       | 'insertCtHash'
       | 'insertPackedCtHashes'
       | 'zkVerify'
@@ -47,7 +46,6 @@ export interface MockZkVerifierInterface extends Interface {
       | 'zkVerifyPacked'
   ): FunctionFragment;
 
-  encodeFunctionData(functionFragment: 'exists', values?: undefined): string;
   encodeFunctionData(functionFragment: 'insertCtHash', values: [BigNumberish, BigNumberish]): string;
   encodeFunctionData(functionFragment: 'insertPackedCtHashes', values: [BigNumberish[], BigNumberish[]]): string;
   encodeFunctionData(
@@ -67,7 +65,6 @@ export interface MockZkVerifierInterface extends Interface {
     values: [BigNumberish[], BigNumberish[], AddressLike, BigNumberish, BigNumberish]
   ): string;
 
-  decodeFunctionResult(functionFragment: 'exists', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'insertCtHash', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'insertPackedCtHashes', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'zkVerify', data: BytesLike): Result;
@@ -108,8 +105,6 @@ export interface MockZkVerifier extends BaseContract {
   listeners<TCEvent extends TypedContractEvent>(event: TCEvent): Promise<Array<TypedListener<TCEvent>>>;
   listeners(eventName?: string): Promise<Array<Listener>>;
   removeAllListeners<TCEvent extends TypedContractEvent>(event?: TCEvent): Promise<this>;
-
-  exists: TypedContractMethod<[], [boolean], 'view'>;
 
   insertCtHash: TypedContractMethod<[ctHash: BigNumberish, value: BigNumberish], [void], 'nonpayable'>;
 
@@ -153,7 +148,6 @@ export interface MockZkVerifier extends BaseContract {
 
   getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
-  getFunction(nameOrSignature: 'exists'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(
     nameOrSignature: 'insertCtHash'
   ): TypedContractMethod<[ctHash: BigNumberish, value: BigNumberish], [void], 'nonpayable'>;

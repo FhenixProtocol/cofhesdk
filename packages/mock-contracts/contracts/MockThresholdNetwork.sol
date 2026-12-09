@@ -33,12 +33,6 @@ contract MockThresholdNetwork {
     mockAcl = MockACL(_acl);
   }
 
-  // EXISTENCE
-
-  function exists() public pure returns (bool) {
-    return true;
-  }
-
   // BODY
 
   function seal(uint256 input, bytes32 key) public pure returns (bytes32) {

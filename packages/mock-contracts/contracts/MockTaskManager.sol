@@ -4,9 +4,13 @@ pragma solidity >=0.8.25 <0.9.0;
 import { TaskManager, OnlyOwnerAllowed } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManager.sol';
 import { TMCommon } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/TaskManagerTypes.sol';
 import { PlaintextsStorage } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/PlaintextsStorage.sol';
+import { ACL } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/ACL.sol';
 import { FunctionId, Utils } from '@fhenixprotocol/cofhe-contracts/ICofhe.sol';
+import { COFHE_ADDRESS_BOOK, TASK_MANAGER_ID } from '@fhenixprotocol/cofhe-contracts/FHE.sol';
 import { MockCoFHE } from './MockCoFHE.sol';
+import { MockCoFHEAddressBook } from './MockCoFHEAddressBook.sol';
 import { MockERC1967Proxy } from './MockERC1967Proxy.sol';
+import { MOCKS_ACL_ADDRESS, ZK_VERIFIER_SIGNER_ADDRESS, DECRYPT_RESULT_SIGNER_ADDRESS } from './MockAddresses.sol';
 
 /**
  * @notice The real TaskManager with the work of the coprocessor added on top.
@@ -25,16 +29,19 @@ contract MockTaskManager is TaskManager, MockCoFHE {
   /// @dev keccak256(abi.encode(uint256(keccak256("openzeppelin.storage.Initializable")) - 1)) & ~bytes32(uint256(0xff))
   bytes32 private constant INITIALIZABLE_STORAGE = 0xf0c57e16840df040f15088dc2f81fe391c3923bec73e23a9662efc9c229c6a00;
 
-  function exists() public pure returns (bool) {
-    return true;
-  }
-
   /**
    * @notice Initializes the mock, or lets its admin initialize it again with a new one.
-   * @dev    The real `initialize(address, uint48)` runs underneath. On top of it, `initialOwner`
-   *         gets every operational role (production splits them across keys), both signers start
-   *         at the zero address, which turns signature verification off until one is set, and a
-   *         PlaintextsStorage is deployed for decrypt results.
+   * @dev    The real `initialize(address, uint48)` runs underneath. On top of it this does the
+   *         whole configuration of a mock task manager, so every toolchain that deploys the mocks
+   *         gets the same one from this single call:
+   *         - `initialOwner` gets every operational role (production splits them across keys);
+   *         - it registers itself in the address book FHE.sol resolves the task manager through,
+   *           when one is deployed;
+   *         - the ACL is the one at `MOCKS_ACL_ADDRESS`;
+   *         - security zones 0 and 1 are open;
+   *         - the signers are the mock signers the SDK signs with;
+   *         - a PlaintextsStorage is deployed for decrypt results.
+   *         Change any of it afterwards with the usual setters, as `initialOwner`.
    * @param initialOwner Admin of the mock and holder of every role.
    */
   function MOCK_initialize(address initialOwner) public {
@@ -55,8 +62,19 @@ contract MockTaskManager is TaskManager, MockCoFHE {
     initialize(initialOwner, 0);
     _setRoles(initialOwner, true);
 
-    verifierSigner = address(0);
-    decryptResultSigner = address(0);
+    // FHE.sol finds the task manager through the address book, under the id it was compiled with
+    if (COFHE_ADDRESS_BOOK.code.length > 0) {
+      MockCoFHEAddressBook(COFHE_ADDRESS_BOOK).setTm(TASK_MANAGER_ID, address(this));
+    }
+
+    acl = ACL(MOCKS_ACL_ADDRESS);
+    verifierSigner = ZK_VERIFIER_SIGNER_ADDRESS;
+    decryptResultSigner = DECRYPT_RESULT_SIGNER_ADDRESS;
+
+    // The bounds are private to the TaskManager, so they go through its setter, as this contract.
+    _grantRole(SECURITY_ZONE_MANAGER_ROLE, address(this));
+    this.setSecurityZones(0, 1);
+    _revokeRole(SECURITY_ZONE_MANAGER_ROLE, address(this));
 
     // The production contract, behind a proxy as in production, driven by this task manager.
     plaintextsStorage = PlaintextsStorage(

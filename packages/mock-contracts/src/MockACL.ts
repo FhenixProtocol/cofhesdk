@@ -464,19 +464,6 @@ export const MockACLArtifact = {
     },
     {
       type: 'function',
-      name: 'exists',
-      inputs: [],
-      outputs: [
-        {
-          name: '',
-          type: 'bool',
-          internalType: 'bool',
-        },
-      ],
-      stateMutability: 'pure',
-    },
-    {
-      type: 'function',
       name: 'getRoleAdmin',
       inputs: [
         {

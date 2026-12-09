@@ -42,17 +42,34 @@ The real contracts gate admin calls by role, not by an owner. The account passed
 
 - An admin call from any other account reverts with OpenZeppelin's `AccessControlUnauthorizedAccount(account, role)`.
 - `addToAccessList` / `removeFromAccessList` (and `FHE.addToAccessList` / `FHE.removeFromAccessList` from a contract) need `ACCESS_LIST_MANAGER_ROLE`. Grant it to the contract under test with `grantRole` from the admin.
-- Both signers start at the zero address, which turns signature verification off, until `setVerifierSigner` / `setDecryptResultSigner` are called. The plugins set both.
+- Both signers are set to the mock signers the SDK signs with. Setting one to the zero address with `setVerifierSigner` / `setDecryptResultSigner` turns that signature check off.
 
 ### Deploying the mocks yourself
 
-The plugins do this for you. A custom deployment has to follow the same steps:
+The plugins do this for you. For a custom setup in TypeScript, call `deployMockStack` from this package. It needs a few chain operations from you (read a compiled artifact, set code, set a balance, send and read a call) and does the rest:
 
-1. Place `TaskManagerLib` (the library the real `TaskManager` delegates to) at `TaskManagerLibArtifact.fixedAddress`.
-2. Link `MockTaskManager`'s bytecode against that address and place it at `MockTaskManagerArtifact.fixedAddress`. Its compiled bytecode has a placeholder for the library and is not usable before it is filled in.
-3. Call `MOCK_initialize(admin)` on it. The inherited `initialize(address, uint48)` is the production one, for a proxy; the mock does not use it directly.
-4. Place `MockACL` at `MockACLArtifact.fixedAddress` and call `MOCK_initialize(admin, taskManager)`. Compiled without the optimizer the ACL is over the 24KB limit of a normal deployment, which is why its code is set at an address (`hardhat_setCode`, `anvil_setCode`, `vm.etch`).
-5. Point the task manager at the ACL (`setACLContract`), set the security zones and the two signers, then deploy the ACP revoker and share registry and wire them into the ACL.
+```ts
+import { deployMockStack, type MockDeployHost } from '@cofhe/mock-contracts';
+
+const host: MockDeployHost = {
+  admin, // becomes admin of the mocks
+  readArtifact, // (contractName) => { deployedBytecode, deployedLinkReferences }
+  setCode, // hardhat_setCode / anvil_setCode
+  setBalance,
+  write, // send a call from `admin` and wait for it
+  read,
+};
+const addresses = await deployMockStack(host);
+```
+
+The Hardhat plugins are thin callers of this function, so they deploy the same stack.
+
+The wiring is not in that function. It is in the contracts, so the Foundry plugin gets the same result from the same calls:
+
+- `MockTaskManager.MOCK_initialize(admin)` gives `admin` every role, registers the task manager in the address book, points it at the ACL's fixed address, opens security zones 0 and 1, sets the two mock signers, and deploys `PlaintextsStorage`.
+- `MockACL.MOCK_initialize(admin, taskManager)` initializes the ACL, then deploys the ACP revoker and share registry and registers them. Read them back with `defaultRevokerContract()` and `shareRegistry()`.
+
+What is left for a deployer is placing code. `MockTaskManager`'s bytecode has a placeholder for `TaskManagerLib` and must be linked against the library's address (`linkBytecode` in this package). The ACL is placed by setting code as well: compiled without the optimizer it is over the 24KB limit of a normal deployment.
 
 The fixed addresses are declared once, in `contracts/MockAddresses.sol`; the artifacts (`MockTaskManagerArtifact.fixedAddress` and so on) are generated from it.
 

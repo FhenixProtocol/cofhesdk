@@ -142,11 +142,11 @@ contract CofheTestUtilsTest is CofheTest {
   // --------------- deployMocks ---------------
 
   function testDeployMocks_contractsExist() public view {
-    assertTrue(mockAddressBook.exists());
-    assertTrue(mockTaskManager.exists());
-    assertTrue(mockAcl.exists());
-    assertTrue(mockZkVerifier.exists());
-    assertTrue(mockThresholdNetwork.exists());
+    assertGt(address(mockAddressBook).code.length, 0);
+    assertGt(address(mockTaskManager).code.length, 0);
+    assertGt(address(mockAcl).code.length, 0);
+    assertGt(address(mockZkVerifier).code.length, 0);
+    assertGt(address(mockThresholdNetwork).code.length, 0);
   }
 
   function testDeployMocks_contractsLinked() public view {

@@ -8,19 +8,6 @@ export const MockZkVerifierArtifact = {
   abi: [
     {
       type: 'function',
-      name: 'exists',
-      inputs: [],
-      outputs: [
-        {
-          name: '',
-          type: 'bool',
-          internalType: 'bool',
-        },
-      ],
-      stateMutability: 'pure',
-    },
-    {
-      type: 'function',
       name: 'insertCtHash',
       inputs: [
         {

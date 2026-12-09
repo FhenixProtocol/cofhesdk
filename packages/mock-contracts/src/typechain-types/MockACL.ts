@@ -89,7 +89,6 @@ export interface MockACLInterface extends Interface {
       | 'defaultRevokerContract'
       | 'delegateAccount'
       | 'eip712Domain'
-      | 'exists'
       | 'getRoleAdmin'
       | 'getTaskManagerAddress'
       | 'getVersion'
@@ -168,7 +167,6 @@ export interface MockACLInterface extends Interface {
   encodeFunctionData(functionFragment: 'defaultRevokerContract', values?: undefined): string;
   encodeFunctionData(functionFragment: 'delegateAccount', values: [AddressLike, AddressLike]): string;
   encodeFunctionData(functionFragment: 'eip712Domain', values?: undefined): string;
-  encodeFunctionData(functionFragment: 'exists', values?: undefined): string;
   encodeFunctionData(functionFragment: 'getRoleAdmin', values: [BytesLike]): string;
   encodeFunctionData(functionFragment: 'getTaskManagerAddress', values?: undefined): string;
   encodeFunctionData(functionFragment: 'getVersion', values?: undefined): string;
@@ -221,7 +219,6 @@ export interface MockACLInterface extends Interface {
   decodeFunctionResult(functionFragment: 'defaultRevokerContract', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'delegateAccount', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'eip712Domain', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'exists', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getRoleAdmin', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getTaskManagerAddress', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getVersion', data: BytesLike): Result;
@@ -552,8 +549,6 @@ export interface MockACL extends BaseContract {
     'view'
   >;
 
-  exists: TypedContractMethod<[], [boolean], 'view'>;
-
   getRoleAdmin: TypedContractMethod<[role: BytesLike], [string], 'view'>;
 
   getTaskManagerAddress: TypedContractMethod<[], [string], 'view'>;
@@ -691,7 +686,6 @@ export interface MockACL extends BaseContract {
     ],
     'view'
   >;
-  getFunction(nameOrSignature: 'exists'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'getRoleAdmin'): TypedContractMethod<[role: BytesLike], [string], 'view'>;
   getFunction(nameOrSignature: 'getTaskManagerAddress'): TypedContractMethod<[], [string], 'view'>;
   getFunction(nameOrSignature: 'getVersion'): TypedContractMethod<[], [string], 'view'>;

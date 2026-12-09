@@ -24,16 +24,14 @@ import type {
 } from './common';
 
 export interface MockCoFHEAddressBookInterface extends Interface {
-  getFunction(nameOrSignature: 'exists' | 'getTm' | 'setTm' | 'unsetTm'): FunctionFragment;
+  getFunction(nameOrSignature: 'getTm' | 'setTm' | 'unsetTm'): FunctionFragment;
 
   getEvent(nameOrSignatureOrTopic: 'TaskManagerSet'): EventFragment;
 
-  encodeFunctionData(functionFragment: 'exists', values?: undefined): string;
   encodeFunctionData(functionFragment: 'getTm', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'setTm', values: [BigNumberish, AddressLike]): string;
   encodeFunctionData(functionFragment: 'unsetTm', values: [BigNumberish]): string;
 
-  decodeFunctionResult(functionFragment: 'exists', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getTm', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'setTm', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'unsetTm', data: BytesLike): Result;
@@ -86,8 +84,6 @@ export interface MockCoFHEAddressBook extends BaseContract {
   listeners(eventName?: string): Promise<Array<Listener>>;
   removeAllListeners<TCEvent extends TypedContractEvent>(event?: TCEvent): Promise<this>;
 
-  exists: TypedContractMethod<[], [boolean], 'view'>;
-
   getTm: TypedContractMethod<[id: BigNumberish], [string], 'view'>;
 
   setTm: TypedContractMethod<[id: BigNumberish, tm: AddressLike], [void], 'nonpayable'>;
@@ -96,7 +92,6 @@ export interface MockCoFHEAddressBook extends BaseContract {
 
   getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
-  getFunction(nameOrSignature: 'exists'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'getTm'): TypedContractMethod<[id: BigNumberish], [string], 'view'>;
   getFunction(nameOrSignature: 'setTm'): TypedContractMethod<[id: BigNumberish, tm: AddressLike], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'unsetTm'): TypedContractMethod<[id: BigNumberish], [void], 'nonpayable'>;

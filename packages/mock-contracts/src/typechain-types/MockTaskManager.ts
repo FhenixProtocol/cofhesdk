@@ -116,7 +116,6 @@ export interface MockTaskManagerInterface extends Interface {
       | 'disableAccessList'
       | 'enable'
       | 'enableAccessList'
-      | 'exists'
       | 'getDecryptResult'
       | 'getDecryptResultSafe'
       | 'getRoleAdmin'
@@ -245,7 +244,6 @@ export interface MockTaskManagerInterface extends Interface {
   encodeFunctionData(functionFragment: 'disableAccessList', values?: undefined): string;
   encodeFunctionData(functionFragment: 'enable', values?: undefined): string;
   encodeFunctionData(functionFragment: 'enableAccessList', values?: undefined): string;
-  encodeFunctionData(functionFragment: 'exists', values?: undefined): string;
   encodeFunctionData(functionFragment: 'getDecryptResult', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'getDecryptResultSafe', values: [BigNumberish]): string;
   encodeFunctionData(functionFragment: 'getRoleAdmin', values: [BytesLike]): string;
@@ -347,7 +345,6 @@ export interface MockTaskManagerInterface extends Interface {
   decodeFunctionResult(functionFragment: 'disableAccessList', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'enable', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'enableAccessList', data: BytesLike): Result;
-  decodeFunctionResult(functionFragment: 'exists', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getDecryptResult', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getDecryptResultSafe', data: BytesLike): Result;
   decodeFunctionResult(functionFragment: 'getRoleAdmin', data: BytesLike): Result;
@@ -852,8 +849,6 @@ export interface MockTaskManager extends BaseContract {
 
   enableAccessList: TypedContractMethod<[], [void], 'nonpayable'>;
 
-  exists: TypedContractMethod<[], [boolean], 'view'>;
-
   getDecryptResult: TypedContractMethod<[ctHash: BigNumberish], [bigint], 'view'>;
 
   getDecryptResultSafe: TypedContractMethod<[ctHash: BigNumberish], [[bigint, boolean]], 'view'>;
@@ -1060,7 +1055,6 @@ export interface MockTaskManager extends BaseContract {
   getFunction(nameOrSignature: 'disableAccessList'): TypedContractMethod<[], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'enable'): TypedContractMethod<[], [void], 'nonpayable'>;
   getFunction(nameOrSignature: 'enableAccessList'): TypedContractMethod<[], [void], 'nonpayable'>;
-  getFunction(nameOrSignature: 'exists'): TypedContractMethod<[], [boolean], 'view'>;
   getFunction(nameOrSignature: 'getDecryptResult'): TypedContractMethod<[ctHash: BigNumberish], [bigint], 'view'>;
   getFunction(
     nameOrSignature: 'getDecryptResultSafe'
