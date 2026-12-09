@@ -5,7 +5,7 @@
  *
  * ```
  * Error: VM Exception while processing transaction: reverted with custom error 'PermissionInvalid_Expired()'
- *         at MockACL.withPermission (npm/@cofhe/mock-contracts@local/contracts/Permissioned.sol:110)
+ *         at MockACL.withPermission (npm/@fhenixprotocol/cofhe-contracts@1.0.4/internal/host-chain/contracts/Permissioned.sol:110)
  *         at MockACL.checkACPValidity (npm/@cofhe/mock-contracts@local/contracts/MockACL.sol:317)
  * ```
  */
