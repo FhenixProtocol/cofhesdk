@@ -312,3 +312,7 @@ describe('Encrypted counter', async () => {
 ## License
 
 MIT
+
+## For coding agents
+
+`@cofhe/mock-contracts`, which this plugin installs, ships a skill for testing with the mocks: `node_modules/@cofhe/mock-contracts/skills/cofhe-testing-with-mocks/SKILL.md`. It covers writing a test, asserting plaintexts, running a local node and what to do when a call reverts. Error codes and contract reverts are in `node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md`.

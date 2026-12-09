@@ -61,6 +61,8 @@ Key differences from the real CoFHE system:
 - Everything else in the task manager and ACL (validation, roles, events, errors) is the production code
 - Operations are logged using hardhat/console.sol
 
+The mocks are compiled with your project so Hardhat can decode their errors. Their compiler warnings are left out of the build output; set `COFHE_SHOW_MOCK_WARNINGS=1` to see them.
+
 ### Gas Reporting
 
 The on-chain replication of off-chain FHE work makes mock transactions consume more gas than they would on a real CoFHE network. The mock task manager measures this overhead and emits a `MockGasConsumed(uint256)` event for every block of mock-only work, so the plugin can report corrected numbers:
@@ -188,3 +190,7 @@ describe("My FHE Contract", function() {
 ## License
 
 MIT
+
+## For coding agents
+
+`@cofhe/mock-contracts`, which this plugin installs, ships a skill for testing with the mocks: `node_modules/@cofhe/mock-contracts/skills/cofhe-testing-with-mocks/SKILL.md`. It covers writing a test, asserting plaintexts, running a local node and what to do when a call reverts. Error codes and contract reverts are in `node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md`.

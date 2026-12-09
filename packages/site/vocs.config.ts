@@ -109,6 +109,10 @@ export default defineConfig({
         ],
       },
       {
+        text: 'Local Mocks',
+        link: '/local-mocks',
+      },
+      {
         text: 'Hardhat',
         items: [
           {
@@ -163,6 +167,10 @@ export default defineConfig({
           {
             text: 'Faster Encryption',
             link: '/reference/faster-encryption',
+          },
+          {
+            text: 'Contract Errors',
+            link: '/reference/contract-errors',
           },
         ],
       },

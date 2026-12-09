@@ -11,10 +11,8 @@
     "check:types": "tsc --noEmit"
   },
   "dependencies": {
-    "@cofhe/hardhat-3-plugin": "workspace:*",
     "@cofhe/mock-contracts": "workspace:*",
-    "@cofhe/test-setup": "workspace:*",
-    "viem": "2.38.6"
+    "@cofhe/test-setup": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "20.19.15",

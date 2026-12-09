@@ -19,9 +19,13 @@ The plugin deploys a suite of mock contracts that simulate the full CoFHE coproc
 
 The SDK automatically detects when it's running against the mock environment (by checking bytecode at the `MockZkVerifier` fixed address) and adapts its behavior accordingly — ZK proof generation is skipped and verification is handled by the mock contracts.
 
+For how the mocks compare across Hardhat 3 and Foundry, and for a node that stays up between runs, see [Local Mocks](/local-mocks).
+
 ## Real contracts underneath
 
 `MockTaskManager` and `MockACL` inherit the production `TaskManager` and `ACL` from `@fhenixprotocol/cofhe-contracts`. Validation, handle derivation, events, roles, the access list and decrypt-result handling are the deployed code, so a test that passes here went through the checks a live network makes. The mock adds only what a chain without a coprocessor needs: it computes the plaintext result of each operation right after the task is created, and it logs FHE operations.
+
+When a call reverts, [Contract Errors](/reference/contract-errors) lists each error with its fix.
 
 Two consequences for tests:
 
@@ -32,6 +36,10 @@ Two consequences for tests:
 const taskManager = await hre.cofhe.mocks.getMockTaskManager();
 await taskManager.grantRole(await taskManager.ACCESS_LIST_MANAGER_ROLE(), await myContract.getAddress());
 ```
+
+## Compiler warnings
+
+The mocks are compiled with your project so Hardhat can decode their errors. The plugin leaves their compiler warnings (contract-size warnings for contracts that never go to a real chain) out of the build output; warnings about your own sources and other dependencies print as usual. Set `COFHE_SHOW_MOCK_WARNINGS=1` to see them.
 
 ## Auto-deployment
 

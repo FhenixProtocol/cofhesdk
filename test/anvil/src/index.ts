@@ -5,14 +5,11 @@
  * hook tests that need a chain. Each passes its own port, so `turbo run test` can run both at once.
  */
 
-import { spawn, execSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
-import { createPublicClient, createWalletClient, http } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
-import { deployMocks } from '@cofhe/hardhat-3-plugin';
-import { createFoundryArtifactReader } from './foundryArtifactReader.js';
+import { startMockNode } from '@cofhe/mock-contracts/node';
 
 /** The default port. A suite that can run next to another one passes its own to `startAnvilWithMocks`. */
 export const ANVIL_PORT = 8546;
@@ -52,28 +49,6 @@ export type AnvilHandle = {
   /** Stops the node. */
   stop: () => void;
 };
-
-async function isRpcUp(url: string): Promise<boolean> {
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_chainId', params: [], id: 1 }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function waitForAnvil(url: string, timeoutMs = 15_000): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    if (await isRpcUp(url)) return;
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`Anvil did not start within ${timeoutMs}ms`);
-}
 
 /** The @cofhe/test-setup package, where the test contracts and foundry.toml are. */
 function testSetupDir(): string {
@@ -115,38 +90,20 @@ function readTestContractBytecode(name: string): string {
  */
 export async function startAnvilWithMocks(logPrefix = '[anvil]', port: number = ANVIL_PORT): Promise<AnvilHandle> {
   const log = (message: string) => console.log(`${logPrefix} ${message}`);
-  const rpcUrl = `http://127.0.0.1:${port}`;
-
-  if (await isRpcUp(rpcUrl)) {
+  // The node and the mock deployment come from @cofhe/mock-contracts, the same code as its
+  // `cofhe-mocks node` command. A node that already answers on the port is an error there.
+  log('Starting Anvil with the CoFHE mocks...');
+  const node = await startMockNode({
+    port,
+    anvilArgs: ['--code-size-limit', '100000', '--silent'],
+  }).catch((error) => {
     throw new Error(
-      `${logPrefix} A node already answers on ${rpcUrl}. It is another test run, or an Anvil left over from one. ` +
-        `Stop it (lsof -ti tcp:${port} | xargs kill) and run again.`
+      `${logPrefix} ${error instanceof Error ? error.message : error} ` +
+        `If it is an Anvil left over from another run: lsof -ti tcp:${port} | xargs kill`
     );
-  }
-
-  log('Starting Anvil...');
-  const anvil = spawn(
-    'anvil',
-    ['--port', String(port), '--chain-id', String(ANVIL_CHAIN_ID), '--code-size-limit', '100000', '--silent'],
-    { stdio: 'ignore' }
-  );
-  anvil.on('error', (err) => {
-    console.error(`${logPrefix} Anvil process error:`, err);
   });
-
-  await waitForAnvil(rpcUrl);
-  log(`Anvil running on ${rpcUrl}`);
-
-  const account = privateKeyToAccount(ANVIL_PRIVATE_KEY);
-  const publicClient = createPublicClient({ transport: http(rpcUrl) });
-  const walletClient = createWalletClient({ transport: http(rpcUrl), account });
-  const artifacts = createFoundryArtifactReader();
-
-  log('Deploying mock contracts...');
-  const deployedMocks = await deployMocks(
-    { publicClient, walletClient, artifacts: artifacts as any },
-    { gasWarning: false, mocksDeployVerbosity: 'v' }
-  );
+  const rpcUrl = node.rpcUrl;
+  log(`Anvil running on ${rpcUrl}, mocks deployed`);
 
   const deploy = (name: string, target: string) => {
     log(`Deploying ${name}...`);
@@ -162,15 +119,15 @@ export async function startAnvilWithMocks(logPrefix = '[anvil]', port: number = 
     anvilSimpleKeyValueStore: deploy('SimpleKeyValueStore', 'contracts/SimpleKeyValueStore.sol:SimpleKeyValueStore'),
     anvilSimpleErc20: deploy('SimpleERC20', 'contracts/SimpleERC20.sol:SimpleERC20'),
     anvilSimpleTestBytecode: readTestContractBytecode('SimpleTest'),
-    anvilAcpValidator: deployedMocks.ACPTimestampRevoker,
-    anvilAcpShareRegistry: deployedMocks.ACPShareRegistry,
+    anvilAcpValidator: node.addresses.ACPTimestampRevoker,
+    anvilAcpShareRegistry: node.addresses.ACPShareRegistry,
   };
 
   return {
     deployment,
     stop: () => {
       log('Stopping Anvil...');
-      anvil.kill('SIGTERM');
+      node.stop();
     },
   };
 }
