@@ -139,23 +139,24 @@ npm install @cofhe/react @cofhe/sdk
 ```
 
 ```tsx
-import { CofheProvider } from '@cofhe/react';
+import { CofheProvider, createCofheConfig } from '@cofhe/react';
 import { CofheEncryptInput } from '@cofhe/react/ui';
-import { createCofheClient, createCofheConfig } from '@cofhe/sdk/web';
+import { createCofheClient } from '@cofhe/sdk/web';
 import { sepolia } from '@cofhe/sdk/chains';
 
+// The React config: CofheProvider only accepts a client created from it
 const config = createCofheConfig({
-  environment: 'node',
   supportedChains: [sepolia],
   useWorkers: true, // Enable Web Workers
 });
 
-const client = createCofheClient(config);
+const cofheClient = createCofheClient(config);
 
-function App() {
+function App({ contractAddress }: { contractAddress: string }) {
   return (
-    <CofheProvider client={client}>
+    <CofheProvider cofheClient={cofheClient}>
       <CofheEncryptInput
+        consumingContract={contractAddress} // The contract that will receive the encrypted value
         placeholder="Enter value to encrypt..."
         showProgressBar={true}
         onEncryptComplete={(data) => console.log('Encrypted:', data)}
