@@ -23,6 +23,8 @@ if (hasForge) {
   rmSync('src/typechain-types', { recursive: true, force: true });
   run('forge', ['build', '-q']);
   run('tsx', ['scripts/build-artifacts.ts']);
+  // ABITest.sol is the source of the SDK's ABI test fixture.
+  run('node', ['scripts/sdk-test-abi.mjs']);
   run('npx', ['typechain', '--target', 'ethers-v6', '--out-dir', 'src/typechain-types', 'abi/*.json']);
   run('tsx', ['scripts/remove-typechain-factories.ts']);
   run('prettier', ['--write', 'src/**/*.ts']);

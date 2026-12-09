@@ -35,7 +35,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/cofhe-contracts.mjs --check && forge build -q && forge test -vvv",
+    "test": "node scripts/cofhe-contracts.mjs --check && forge build -q && node scripts/sdk-test-abi.mjs --check && forge test -vvv",
     "test:coverage": "forge coverage",
     "anvil": "anvil --code-size-limit 100000",
     "lint": "echo 'No linting configured for Solidity'",
