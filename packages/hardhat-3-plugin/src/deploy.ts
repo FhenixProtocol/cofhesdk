@@ -10,6 +10,7 @@ import {
   MockCoFHEAddressBookArtifact,
   MockTaskManagerArtifact,
   MockThresholdNetworkArtifact,
+  TaskManagerLibArtifact,
 } from '@cofhe/mock-contracts';
 import {
   COFHE_ADDRESS_BOOK_ADDRESS,
@@ -85,8 +86,12 @@ export async function deployMocks(ctx: DeployContext, options: DeployMocksArgs =
   await deployFixed(ctx.publicClient, 'MockCoFHEAddressBook', COFHE_ADDRESS_BOOK_ADDRESS, ctx.artifacts);
   logDeployment('MockCoFHEAddressBook', COFHE_ADDRESS_BOOK_ADDRESS);
 
-  // 1. Deploy TaskManager to its fixed address
-  await deployFixed(ctx.publicClient, 'MockTaskManager', MOCKS_TASK_MANAGER_ADDRESS, ctx.artifacts);
+  // 1. Deploy TaskManager to its fixed address. It inherits the real TaskManager, which delegates
+  //    to the TaskManagerLib library, so that goes first and the task manager is linked against it.
+  await deployFixed(ctx.publicClient, 'TaskManagerLib', TaskManagerLibArtifact.fixedAddress, ctx.artifacts);
+  await deployFixed(ctx.publicClient, 'MockTaskManager', MOCKS_TASK_MANAGER_ADDRESS, ctx.artifacts, {
+    TaskManagerLib: TaskManagerLibArtifact.fixedAddress,
+  });
   logDeployment('MockTaskManager', MOCKS_TASK_MANAGER_ADDRESS);
 
   // 2. Initialize TaskManager — owner = first connected account
@@ -122,8 +127,22 @@ export async function deployMocks(ctx: DeployContext, options: DeployMocksArgs =
   });
 
   // 4. Deploy MockACL normally so its EIP-712 constructor runs
-  const aclAddress = await deployVariable(ctx, 'MockACL', []);
+  // MockACL is the real ACL. Without the optimizer it is over the 24KB limit of a normal
+  // deployment, so its code is set at a fixed address too. Initializing it sets its admin, its
+  // task manager and the EIP712 domain.
+  const aclAddress = MockACLArtifact.fixedAddress as `0x${string}`;
+  await deployFixed(ctx.publicClient, 'MockACL', aclAddress, ctx.artifacts);
   logDeployment('MockACL', aclAddress);
+
+  await ctx.walletClient.writeContract({
+    address: aclAddress,
+    abi: MockACLArtifact.abi,
+    functionName: 'initialize',
+    args: [account, MOCKS_TASK_MANAGER_ADDRESS],
+    account,
+    chain: null,
+  });
+  log('vv', 'ACL initialized with the TaskManager address', 2);
 
   // 5. Link ACL into TaskManager
   await ctx.walletClient.writeContract({
@@ -137,15 +156,6 @@ export async function deployMocks(ctx: DeployContext, options: DeployMocksArgs =
   log('vv', 'ACL address set in TaskManager', 2);
 
   // 5a. Link TaskManager into ACL
-  await ctx.walletClient.writeContract({
-    address: aclAddress,
-    abi: MockACLArtifact.abi,
-    functionName: 'setTaskManager',
-    args: [MOCKS_TASK_MANAGER_ADDRESS],
-    account,
-    chain: null,
-  });
-  log('vv', 'TaskManager address set in ACL', 2);
 
   // 5b. ACP (ACP V3): default revoker (verification is inherited by the ACL)
   const acpRevokerAddress = await deployVariable(ctx, 'ACPTimestampRevoker', []);
@@ -274,17 +284,39 @@ export async function deployMocks(ctx: DeployContext, options: DeployMocksArgs =
 
 // ─── Deployment helpers ───────────────────────────────────────────────────────
 
-/** Sets compiled bytecode at a fixed address via hardhat_setCode. */
+type LinkReferences = Record<string, Record<string, { start: number; length: number }[]>>;
+
+/** Fills the library placeholders in a compiled contract's runtime bytecode. */
+function linkBytecode(bytecode: string, linkReferences: LinkReferences | undefined, libraries: Record<string, string>) {
+  let linked = bytecode;
+  for (const fileReferences of Object.values(linkReferences ?? {})) {
+    for (const [libraryName, references] of Object.entries(fileReferences)) {
+      const address = libraries[libraryName];
+      if (address == null) throw new Error(`No address given for library ${libraryName}`);
+      for (const { start, length } of references) {
+        linked =
+          linked.slice(0, 2 + start * 2) + address.slice(2).toLowerCase() + linked.slice(2 + (start + length) * 2);
+      }
+    }
+  }
+  return linked;
+}
+
+/**
+ * Sets compiled bytecode at a fixed address via hardhat_setCode.
+ * @param libraries Addresses of the libraries the contract is linked against, by library name.
+ */
 async function deployFixed(
   publicClient: PublicClient,
   contractName: string,
   fixedAddress: string,
-  artifactManager: ArtifactManager
+  artifactManager: ArtifactManager,
+  libraries: Record<string, string> = {}
 ): Promise<void> {
-  const { deployedBytecode } = await artifactManager.readArtifact(contractName);
+  const { deployedBytecode, deployedLinkReferences } = await artifactManager.readArtifact(contractName);
   await (publicClient as any).request({
     method: 'hardhat_setCode',
-    params: [fixedAddress, deployedBytecode],
+    params: [fixedAddress, linkBytecode(deployedBytecode, deployedLinkReferences, libraries)],
   });
 }
 

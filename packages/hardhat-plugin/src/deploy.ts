@@ -4,6 +4,7 @@ import { Contract, Wallet } from 'ethers';
 
 import {
   MockCoFHEAddressBookArtifact,
+  TaskManagerLibArtifact,
   MockTaskManagerArtifact,
   MockACLArtifact,
   ACPTimestampRevokerArtifact,
@@ -95,7 +96,7 @@ export const deployMocks = async (
   log('vv', 'Share registry set in ACL', 2);
 
   await linkTaskManagerAndACL(taskManager, acl);
-  log('vv', 'ACL address set in TaskManager, TaskManager address set in ACL', 2);
+  log('vv', 'ACL address set in TaskManager', 2);
 
   await setVerifierSigner(taskManager);
   log('vv', 'Verifier signer set', 2);
@@ -162,11 +163,14 @@ const registerTaskManager = async (addressBook: Contract, taskManager: Contract)
 const deployMockTaskManager = async (hre: HardhatRuntimeEnvironment) => {
   const [signer] = await hre.ethers.getSigners();
 
-  // Deploy MockTaskManager
-  const taskManager = await deployMockContractFromArtifact(hre, MockTaskManagerArtifact);
+  // MockTaskManager inherits the real TaskManager, which delegates to the TaskManagerLib library
+  await deployMockContractFromArtifact(hre, TaskManagerLibArtifact);
+  const taskManager = await deployMockContractFromArtifact(hre, MockTaskManagerArtifact, [], {
+    TaskManagerLib: TaskManagerLibArtifact.fixedAddress,
+  });
 
-  // Initialize MockTaskManager
-  const initTx = await taskManager.initialize(signer.address);
+  // Initialize MockTaskManager (by signature: it also inherits the real `initialize(address, uint48)`)
+  const initTx = await taskManager['initialize(address)'](signer.address);
   await initTx.wait();
 
   const securityZonesTx = await taskManager.setSecurityZones(0, 1);
@@ -182,8 +186,10 @@ const deployMockTaskManager = async (hre: HardhatRuntimeEnvironment) => {
 };
 
 const deployMockACL = async (hre: HardhatRuntimeEnvironment): Promise<Contract> => {
-  // Deploy MockACL (uses ethers to deploy to ensure constructor called and EIP712 domain set)
+  // MockACL is the real ACL; initializing it sets its admin, its task manager and the EIP712 domain
+  const [admin] = await hre.ethers.getSigners();
   const acl = await deployMockContractFromArtifact(hre, MockACLArtifact);
+  await (await acl['initialize(address,address)'](admin.address, MockTaskManagerArtifact.fixedAddress)).wait();
 
   // Check if ACL exists
   const exists = await acl.exists();
@@ -210,9 +216,6 @@ const linkTaskManagerAndACL = async (taskManager: Contract, acl: Contract) => {
   const aclAddress = await acl.getAddress();
   const linkAclTx = await taskManager.setACLContract(aclAddress);
   await linkAclTx.wait();
-
-  const linkTaskManagerTx = await acl.setTaskManager(await taskManager.getAddress());
-  await linkTaskManagerTx.wait();
 };
 
 const setVerifierSigner = async (taskManager: Contract) => {

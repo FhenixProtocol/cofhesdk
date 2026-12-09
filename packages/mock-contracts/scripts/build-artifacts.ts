@@ -31,6 +31,13 @@ function assertSdkMatchesFheSol(): void {
 
 assertSdkMatchesFheSol();
 
+// Mock-only fixed addresses, next to the ones @cofhe/sdk defines (0x5000 - 0x5002).
+// The ACL is the real one: compiled without the optimizer it is over the 24KB limit of a normal
+// deployment, so its code is set at an address, like the task manager's.
+const MOCKS_ACL_ADDRESS = '0x0000000000000000000000000000000000005003';
+// The library the real TaskManager delegates to. MockTaskManager is linked against this address.
+const MOCKS_TASK_MANAGER_LIB_ADDRESS = '0x0000000000000000000000000000000000005004';
+
 const contracts: Array<{ name: string; fixedAddress?: string }> = [
   {
     name: 'MockCoFHEAddressBook',
@@ -49,7 +56,12 @@ const contracts: Array<{ name: string; fixedAddress?: string }> = [
     fixedAddress: MOCKS_THRESHOLD_NETWORK_ADDRESS,
   },
   {
+    name: 'TaskManagerLib',
+    fixedAddress: MOCKS_TASK_MANAGER_LIB_ADDRESS,
+  },
+  {
     name: 'MockACL',
+    fixedAddress: MOCKS_ACL_ADDRESS,
   },
   {
     name: 'ACPTimestampRevoker',

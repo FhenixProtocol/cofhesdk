@@ -12,20 +12,48 @@ import type { HardhatRuntimeEnvironment } from 'hardhat/types';
 /// so that Hardhat can decode reverts and trace calls against these contracts.
 /// If the mock contract should be deployed to a fixed address, `hardhat_setCode` is used.
 /// Otherwise, ethers.js deploys it to a normal address.
+type LinkReferences = Record<string, Record<string, { start: number; length: number }[]>>;
+
+/**
+ * Fills the library placeholders in a compiled contract's bytecode. MockTaskManager inherits the
+ * real TaskManager, which calls the external TaskManagerLib, so its bytecode is not usable until
+ * the address of that library is written into it.
+ */
+const linkBytecode = (bytecode: string, linkReferences: LinkReferences, libraries: Record<string, string>) => {
+  let linked = bytecode;
+  for (const fileReferences of Object.values(linkReferences ?? {})) {
+    for (const [libraryName, references] of Object.entries(fileReferences)) {
+      const address = libraries[libraryName];
+      if (address == null) throw new Error(`No address given for library ${libraryName}`);
+      for (const { start, length } of references) {
+        linked =
+          linked.slice(0, 2 + start * 2) + address.slice(2).toLowerCase() + linked.slice(2 + (start + length) * 2);
+      }
+    }
+  }
+  return linked;
+};
+
+/**
+ * @param libraries Addresses of the libraries the contract is linked against, by library name.
+ */
 export const deployMockContractFromArtifact = async (
   hre: HardhatRuntimeEnvironment,
   artifact: MockArtifact,
-  constructorArgs: readonly unknown[] = []
+  constructorArgs: readonly unknown[] = [],
+  libraries: Record<string, string> = {}
 ) => {
   const hardhatArtifact = await hre.artifacts.readArtifact(artifact.contractName);
 
   if (artifact.isFixed) {
-    await hre.network.provider.send('hardhat_setCode', [artifact.fixedAddress, hardhatArtifact.deployedBytecode]);
+    const code = linkBytecode(hardhatArtifact.deployedBytecode, hardhatArtifact.deployedLinkReferences, libraries);
+    await hre.network.provider.send('hardhat_setCode', [artifact.fixedAddress, code]);
     return hre.ethers.getContractAt(hardhatArtifact.abi, artifact.fixedAddress);
   }
 
   const [signer] = await hre.ethers.getSigners();
-  const factory = new hre.ethers.ContractFactory(hardhatArtifact.abi, hardhatArtifact.bytecode, signer);
+  const bytecode = linkBytecode(hardhatArtifact.bytecode, hardhatArtifact.linkReferences, libraries);
+  const factory = new hre.ethers.ContractFactory(hardhatArtifact.abi, bytecode, signer);
   const contract = await factory.deploy(...constructorArgs);
   await contract.waitForDeployment();
   return contract as Contract;
