@@ -9,16 +9,27 @@ const _require = createRequire(import.meta.url);
 // ─── Mock contract source discovery ──────────────────────────────────────────
 
 /**
- * Returns Hardhat 3 `npm:` paths for every `.sol` file in
- * `@cofhe/mock-contracts/contracts/`, used to compile the contracts at startup.
+ * Returns Hardhat 3 `npm:` paths for the contracts the mock stack deploys, used to compile them
+ * at startup.
  */
 export function getMockContractsNpmPaths(): string[] {
   return getMockContractsNpmFiles().map((file) => `npm:${file}`);
 }
 
 /**
- * Returns the npm module paths (e.g. `@cofhe/mock-contracts/contracts/MockACL.sol`) of every
- * `.sol` file in `@cofhe/mock-contracts/contracts/`.
+ * The contracts the mock stack deploys as published in `@fhenixprotocol/cofhe-contracts` rather
+ * than mocking. Hardhat 3 writes an artifact only for the files it is asked to build, not for
+ * what they import, so they are listed here and not just imported by a mock.
+ */
+const COFHE_CONTRACTS_NPM_FILES = [
+  '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/ACPShareRegistry.sol',
+  '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/ACPTimestampRevoker.sol',
+];
+
+/**
+ * Returns the npm module paths of the contracts the mock stack deploys: every `.sol` file in
+ * `@cofhe/mock-contracts/contracts/` (e.g. `@cofhe/mock-contracts/contracts/MockACL.sol`), and
+ * the ones taken from `@fhenixprotocol/cofhe-contracts`.
  */
 export function getMockContractsNpmFiles(): string[] {
   let contractsDir: string;
@@ -33,10 +44,12 @@ export function getMockContractsNpmFiles(): string[] {
     return [];
   }
 
-  return fs
+  const mockFiles = fs
     .readdirSync(contractsDir)
     .filter((f) => f.endsWith('.sol'))
     .map((f) => `@cofhe/mock-contracts/contracts/${f}`);
+
+  return [...mockFiles, ...COFHE_CONTRACTS_NPM_FILES];
 }
 
 // ─── Mock storage helpers ─────────────────────────────────────────────────────

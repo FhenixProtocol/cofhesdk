@@ -45,6 +45,7 @@
     "typescript": "5.5.4"
   },
   "peerDependencies": {
+    "@fhenixprotocol/cofhe-contracts": ">=1.0.4",
     "hardhat": "^3.0.0"
   },
   "publishConfig": {
