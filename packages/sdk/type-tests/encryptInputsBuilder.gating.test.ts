@@ -268,6 +268,30 @@ client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncrypted
 // @ts-expect-error no such function in the ABI
 client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInpt', args: [5n] });
 
+// A function encryptCall cannot handle is an error at `functionName`, and the error carries the reason.
+// function fnMissingProofSlot(externalEuint32 amount)
+client.encryptCall({
+  address: contract,
+  abi: testAbi,
+  // @ts-expect-error no parameter follows its encrypted inputs to take the signature
+  functionName: 'fnMissingProofSlot',
+  // Not an error of its own: the args of a refused function are left unchecked.
+  args: [5n],
+});
+
+// function fnNoEncryptedInputs(uint8 value)
+client.encryptCall({
+  address: contract,
+  abi: testAbi,
+  // @ts-expect-error it has no encrypted inputs
+  functionName: 'fnNoEncryptedInputs',
+  args: [5],
+});
+
+// An overloaded name is accepted when one of its overloads can be handled.
+// function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)
+client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: [5n] });
+
 // client.encryptInputs is unchanged: the hashes and the signature.
 const plainResult = client
   .encryptInputs([{} as EncryptableUint32])

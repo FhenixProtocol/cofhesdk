@@ -127,6 +127,40 @@ export type SignatureSlotIndex<params extends readonly AbiParameter[]> =
       : SignatureIndexOrProblem<Layout<KindsOfParams<params>>>
     : never;
 
+/**
+ * Why `encryptCall` cannot handle a function, as a sentence, or `never` if it can. `encryptCall` uses
+ * it to make the compiler report the sentence at the function's name.
+ *
+ * An overloaded name is handled when at least one of its overloads has the expected layout.
+ *
+ * @example
+ * // function missing(externalEuint32 amount)
+ * type Problem = EncryptCallProblem<typeof abi, 'missing'>;
+ * // 'encryptCall cannot handle "missing": no parameter follows its encrypted inputs to take the signature'
+ */
+export type EncryptCallProblem<
+  abi extends Abi | readonly unknown[],
+  functionName extends string,
+  abiFunction extends AbiFunction = abi extends Abi ? ExtractAbiFunction<abi, functionName> : AbiFunction,
+> =
+  SignatureSlotIndex<abiFunction['inputs']> extends infer slot
+    ? // Is every answer a problem? For an overloaded name there is one answer per overload.
+      [Exclude<slot, SignatureLayoutProblem>] extends [never]
+      ? slot extends SignatureLayoutProblem
+        ? LayoutProblemInWords<functionName, slot>
+        : never
+      : never
+    : never;
+
+/** A `SignatureLayoutProblem` as a sentence about one function. */
+// prettier-ignore
+type LayoutProblemInWords<functionName extends string, problem extends SignatureLayoutProblem> =
+    problem extends 'no-encrypted-inputs'                 ? `encryptCall cannot handle "${functionName}": it has no encrypted inputs`
+  : problem extends 'encrypted-inputs-not-adjacent'       ? `encryptCall cannot handle "${functionName}": another parameter sits between two of its encrypted inputs`
+  : problem extends 'no-signature-after-encrypted-inputs' ? `encryptCall cannot handle "${functionName}": no parameter follows its encrypted inputs to take the signature`
+  : problem extends 'not-bytes-after-encrypted-inputs'    ? `encryptCall cannot handle "${functionName}": the parameter after its encrypted inputs is not \`bytes\`, so it cannot take the signature`
+  : never;
+
 // Step 1. Say what kind each parameter is.
 
 /** What a parameter is, as far as the layout goes. */

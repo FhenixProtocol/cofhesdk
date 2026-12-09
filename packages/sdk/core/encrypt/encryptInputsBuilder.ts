@@ -5,7 +5,9 @@ import {
   insertEncryptedValues,
   type CofheInputArgs,
   type CofheInputArgsPreTransform,
+  type EncryptCallProblem,
 } from '../../abi/encryptedInputs.js';
+import type { Error as CompileError } from '../../abi/utils.js';
 import { type KeysTarget, type VerifyBatchResult, zkVerifyBatch, constructZkPoKMetadata } from './zkPackProveVerify.js';
 import {
   mainThreadProvingPath,
@@ -40,8 +42,21 @@ export type EncryptCall<TAbi extends Abi | readonly unknown[] = Abi, TFunctionNa
   /** The contract being called. Also the consuming contract, unless `setConsumingContract` says otherwise. */
   address: `0x${string}`;
   abi: TAbi;
-  functionName: TFunctionName;
-  args: CofheInputArgsPreTransform<TAbi, TFunctionName>;
+  /**
+   * The function to call. For a function `encryptCall` cannot handle, this is a type no name
+   * matches, `['Error: <the reason>']`, so the compiler's error at this property shows the reason.
+   * See `EncryptCallProblem`. The ABI types report an unknown parameter type the same way.
+   */
+  functionName: [EncryptCallProblem<TAbi, TFunctionName>] extends [never]
+    ? TFunctionName
+    : TFunctionName & CompileError<EncryptCallProblem<TAbi, TFunctionName>>;
+  /**
+   * The arguments as plain values, without the signature. Left unchecked for a function
+   * `encryptCall` cannot handle, so that the one error is the one at `functionName`.
+   */
+  args: [EncryptCallProblem<TAbi, TFunctionName>] extends [never]
+    ? CofheInputArgsPreTransform<TAbi, TFunctionName>
+    : readonly unknown[];
 };
 
 /**

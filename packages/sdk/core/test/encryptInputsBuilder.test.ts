@@ -592,6 +592,7 @@ describe('EncryptInputsBuilder', () => {
         EncryptInputsBuilder.forCall(params, {
           address: tokenAddress,
           abi: TestABI,
+          // @ts-expect-error the compiler refuses this function too: it has no encrypted inputs
           functionName: 'fnNoEncryptedInputs',
           args: [5],
         })
@@ -651,6 +652,7 @@ describe('EncryptInputsBuilder', () => {
         EncryptInputsBuilder.forCall(params, {
           address: tokenAddress,
           abi: TestABI,
+          // @ts-expect-error the compiler refuses this function too: it has no encrypted inputs
           functionName: 'fnNoEncryptedInputs',
           args: [5],
         })
