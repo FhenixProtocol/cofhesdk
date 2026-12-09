@@ -153,6 +153,24 @@ When installed and imported in the `hardhat.config.ts`, `@cofhe/hardhat-plugin` 
 
 Once deployed, interaction with the mock contracts is handled by the `cofheClient` (created with `createCofheClient(...)`). The client checks for the existence of mock contracts at known addresses, and if they exist, marks the current connection as a testnet.
 
+## A local node
+
+For a frontend, a script or an agent that needs a chain that stays up, this package has a command that starts Anvil with the mocks deployed:
+
+```bash
+npx cofhe-mocks node                 # Anvil on port 8545, chain id 31337, mocks deployed
+npx cofhe-mocks deploy --rpc-url http://127.0.0.1:8545   # onto a local node that is already running
+npx cofhe-mocks --help
+```
+
+`node` needs Foundry's `anvil`. `--json` prints the addresses as one line of JSON, and `--log-ops` prints each FHE operation in the node's output. In a Hardhat project, `npx hardhat node` does the same through the plugin.
+
+Connect `@cofhe/sdk` with the `hardhat` chain from `@cofhe/sdk/chains` (chain id 31337, mock environment). To read a failed transaction on the node, run `cast run <tx hash> --with-local-artifacts --decode-internal` from a Foundry project that uses `@cofhe/foundry-plugin`. From code, use `startMockNode()` or `deployMocksToNode(rpcUrl)` from `@cofhe/mock-contracts/node`.
+
+## For coding agents
+
+`skills/cofhe-testing-with-mocks/SKILL.md` in this package tells an agent how to test with the mocks in each toolchain. For errors, see `skills/cofhe-errors/SKILL.md` in `@cofhe/sdk`.
+
 ## Logging
 
 By default the mock CoFHE contracts log the internal "FHE" operations using `hardhat/console.sol`. Logs can be enabled or disabled using the `setLogOps()` function in `MockTaskManager.sol`.

@@ -33,3 +33,8 @@ if (hasForge) {
 }
 
 run('tsup');
+
+if (hasForge) {
+  // After tsup, which cleans dist/: the bytecode the local node deploys from.
+  run('tsx', ['scripts/build-node-bytecode.ts']);
+}

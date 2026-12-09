@@ -5,7 +5,12 @@ import path from 'path';
 import fs from 'fs';
 import { createPublicClient, custom, type PublicClient, type WalletClient } from 'viem';
 import { extendConfig, extendEnvironment, task, subtask, types } from 'hardhat/config';
-import { TASK_TEST, TASK_NODE, TASK_COMPILE_SOLIDITY_GET_SOURCE_PATHS } from 'hardhat/builtin-tasks/task-names';
+import {
+  TASK_TEST,
+  TASK_NODE,
+  TASK_COMPILE_SOLIDITY_GET_SOURCE_PATHS,
+  TASK_COMPILE_SOLIDITY_LOG_COMPILATION_ERRORS,
+} from 'hardhat/builtin-tasks/task-names';
 import { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers';
 import { type CofheClient, type CofheConfig, type CofheInputConfig, type MocksRequestFn } from '@cofhe/sdk';
 import { createCofheClient, createCofheConfig } from '@cofhe/sdk/node';
@@ -131,6 +136,39 @@ function generateMockContractsStubContent(): string {
     '',
   ].join('\n');
 }
+
+/**
+ * Where the mock stack's sources are, as solc names them. The mocks are compiled with the project
+ * (so Hardhat can decode their errors), which also prints their compiler warnings in every build:
+ * contract-size warnings for contracts that are never deployed to a real chain, and the transient
+ * storage note of the ACL. They are not about the project's code and bury the warnings that are.
+ */
+const MOCK_SOURCE_PREFIXES = [
+  '@cofhe/mock-contracts/',
+  '@fhenixprotocol/cofhe-contracts/internal/',
+  `cache/${MOCK_STUBS_DIR_NAME}/`,
+];
+
+const isMockSourceWarning = (error: any): boolean =>
+  error?.severity === 'warning' &&
+  typeof error?.sourceLocation?.file === 'string' &&
+  MOCK_SOURCE_PREFIXES.some((prefix) => error.sourceLocation.file.startsWith(prefix));
+
+// Leave the warnings of the mock sources out of the compiler output Hardhat prints. Errors always
+// print, and so does every warning about the project's own sources and its other dependencies.
+// Set COFHE_SHOW_MOCK_WARNINGS=1 to see them.
+subtask(TASK_COMPILE_SOLIDITY_LOG_COMPILATION_ERRORS).setAction(
+  async (taskArgs: { output: any; quiet: boolean }, _hre, runSuper) => {
+    const errors = taskArgs.output?.errors;
+    if (process.env.COFHE_SHOW_MOCK_WARNINGS === '1' || !Array.isArray(errors)) {
+      return runSuper(taskArgs);
+    }
+    return runSuper({
+      ...taskArgs,
+      output: { ...taskArgs.output, errors: errors.filter((error: any) => !isMockSourceWarning(error)) },
+    });
+  }
+);
 
 subtask(TASK_COMPILE_SOLIDITY_GET_SOURCE_PATHS).setAction(async (taskArgs: { sourcePath?: string }, hre, runSuper) => {
   const existing: string[] = await runSuper(taskArgs);

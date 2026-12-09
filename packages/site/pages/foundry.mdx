@@ -117,6 +117,8 @@ Upgrading to a plugin version with this feature will lower existing `forge snaps
 | `expectPlaintext(euint32, uint32)`          | Typed overloads for each FHE type.                                                                                                                                                                                                                                                       |
 | `expectPlaintext(euint32, uint32, string)`  | Typed overloads with failure message.                                                                                                                                                                                                                                                    |
 
+See [Local Mocks](/local-mocks) for how these helpers map to the Hardhat plugins and for a local node with the mocks (`npx cofhe-mocks node`), and [Contract Errors](/reference/contract-errors) when a call reverts.
+
 ### Admin calls on the mocks
 
 `MockTaskManager` and `MockACL` are the production `TaskManager` and `ACL` from `@fhenixprotocol/cofhe-contracts` with the coprocessor's work added, so their admin calls are gated by role as on a live network.

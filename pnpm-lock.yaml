@@ -311,6 +311,9 @@ importers:
       '@openzeppelin/contracts-upgradeable':
         specifier: 5.4.0
         version: 5.4.0(@openzeppelin/contracts@5.4.0)
+      viem:
+        specifier: 2.38.6
+        version: 2.38.6(typescript@5.5.4)(zod@4.0.0)
     devDependencies:
       '@cofhe/sdk':
         specifier: workspace:*
@@ -656,18 +659,12 @@ importers:
 
   test/anvil:
     dependencies:
-      '@cofhe/hardhat-3-plugin':
-        specifier: workspace:*
-        version: link:../../packages/hardhat-3-plugin
       '@cofhe/mock-contracts':
         specifier: workspace:*
         version: link:../../packages/mock-contracts
       '@cofhe/test-setup':
         specifier: workspace:*
         version: link:../setup
-      viem:
-        specifier: 2.38.6
-        version: 2.38.6(typescript@5.5.4)(zod@4.0.0)
     devDependencies:
       '@types/node':
         specifier: 20.19.15

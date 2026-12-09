@@ -5,6 +5,26 @@
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "cofhe-mocks": "./dist/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.mts",
+      "import": "./dist/node.mjs"
+    },
+    "./contracts/*": "./contracts/*",
+    "./src/*": "./src/*",
+    "./foundry.toml": "./foundry.toml",
+    "./remappings.txt": "./remappings.txt",
+    "./package.json": "./package.json",
+    "./skills/*": "./skills/*"
+  },
   "sideEffects": false,
   "license": "MIT",
   "repository": {
@@ -18,7 +38,8 @@
     "contracts/**/*.sol",
     "foundry.toml",
     "remappings.txt",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "skills/**"
   ],
   "keywords": [
     "blockchain",
@@ -44,7 +65,8 @@
   "dependencies": {
     "@fhenixprotocol/cofhe-contracts": "1.0.4",
     "@openzeppelin/contracts": "5.4.0",
-    "@openzeppelin/contracts-upgradeable": "5.4.0"
+    "@openzeppelin/contracts-upgradeable": "5.4.0",
+    "viem": "2.38.6"
   },
   "devDependencies": {
     "@cofhe/sdk": "workspace:*",
