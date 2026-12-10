@@ -8,7 +8,7 @@ import { CofheError, CofheErrorCode } from './error.js';
 import {
   EncryptInputsBuilder,
   type EncryptInputsBuilderUnset,
-  type EncryptCall,
+  type EncryptCallArgs,
 } from './encrypt/encryptInputsBuilder.js';
 import { createKeysStore } from './keyStore.js';
 import { acps } from './acps.js';
@@ -200,7 +200,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
     const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,
   >(
-    call: EncryptCall<TAbi, TFunctionName, TArgs>
+    call: EncryptCallArgs<TAbi, TFunctionName, TArgs>
   ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>> {
     return EncryptInputsBuilder.forCall(encryptBuilderParams(), call);
   }

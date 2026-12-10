@@ -37,7 +37,7 @@ import { type KeysStorage } from '../keyStore.js';
  * A contract call for `client.encryptCallArgs`: the contract, the ABI, the function, and the arguments.
  * Use the type for a call that you build before passing it on.
  */
-export type EncryptCall<
+export type EncryptCallArgs<
   TAbi extends Abi | readonly unknown[] = Abi,
   TFunctionName extends string = string,
   TArgs extends readonly unknown[] = CallArgsWithProof<TAbi, TFunctionName>,
@@ -141,7 +141,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
     const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,
   >(
     params: Omit<EncryptInputsBuilderParams<EncryptableItem[]>, 'inputs'>,
-    call: EncryptCall<TAbi, TFunctionName, TArgs>
+    call: EncryptCallArgs<TAbi, TFunctionName, TArgs>
   ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>> {
     const { items, place } = readCallWithProof(call.abi, call.functionName, call.args);
     const builder = new EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>({

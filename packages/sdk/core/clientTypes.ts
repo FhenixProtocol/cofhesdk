@@ -7,7 +7,7 @@ import { type DecryptForTxBuilderUnset } from './decrypt/decryptForTxBuilder.js'
 import {
   type EncryptInputsBuilder,
   type EncryptInputsBuilderUnset,
-  type EncryptCall,
+  type EncryptCallArgs,
 } from './encrypt/encryptInputsBuilder.js';
 import type { Abi } from 'abitype';
 import type { CofheInputArgs } from '../abi/encryptedInputs.js';
@@ -113,7 +113,7 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
     TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
     const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,
   >(
-    call: EncryptCall<TAbi, TFunctionName, TArgs>
+    call: EncryptCallArgs<TAbi, TFunctionName, TArgs>
   ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>;
   /**
    * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
