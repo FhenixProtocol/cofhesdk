@@ -34,7 +34,7 @@ import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { type KeysStorage } from '../keyStore.js';
 
 /**
- * A contract call for `client.encryptCall`: the contract, the ABI, the function, and the arguments as
+ * A contract call for `client.encryptCallArgs`: the contract, the ABI, the function, and the arguments as
  * plain values. The signature argument is left out; the SDK adds it. Use the type for a call that you
  * build before passing it on.
  */
@@ -43,7 +43,7 @@ export type EncryptCall<TAbi extends Abi | readonly unknown[] = Abi, TFunctionNa
   address: `0x${string}`;
   abi: TAbi;
   /**
-   * The function to call. For a function `encryptCall` cannot handle, this is a type no name
+   * The function to call. For a function `encryptCallArgs` cannot handle, this is a type no name
    * matches, `['Error: <the reason>']`, so the compiler's error at this property shows the reason.
    * See `EncryptCallProblem`. The ABI types report an unknown parameter type the same way.
    */
@@ -52,7 +52,7 @@ export type EncryptCall<TAbi extends Abi | readonly unknown[] = Abi, TFunctionNa
     : TFunctionName & CompileError<EncryptCallProblem<TAbi, TFunctionName>>;
   /**
    * The arguments as plain values, without the signature. Left unchecked for a function
-   * `encryptCall` cannot handle, so that the one error is the one at `functionName`.
+   * `encryptCallArgs` cannot handle, so that the one error is the one at `functionName`.
    */
   args: [EncryptCallProblem<TAbi, TFunctionName>] extends [never]
     ? CofheInputArgsPreTransform<TAbi, TFunctionName>
@@ -120,7 +120,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
    * The builder for a contract call. The ABI says which arguments are encrypted: their plain values
    * become the items to encrypt, and `execute()` resolves to the arguments with the hashes and the
    * signature in place. The called contract is the consuming contract unless `setConsumingContract`
-   * changes it. `client.encryptCall` calls this.
+   * changes it. `client.encryptCallArgs` calls this.
    */
   static forCall<const TAbi extends Abi | readonly unknown[], TFunctionName extends string>(
     params: Omit<EncryptInputsBuilderParams<EncryptableItem[]>, 'inputs'>,
@@ -136,7 +136,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
         const named = encryptedParameters.map((name) => `\`${name}\``).join(', ');
         throw new CofheError({
           code: CofheErrorCode.InvalidArgument,
-          message: `encryptCall: nothing to encrypt for "${call.functionName}": ${named} ${encryptedParameters.length === 1 ? 'is' : 'are'} empty`,
+          message: `encryptCallArgs: nothing to encrypt for "${call.functionName}": ${named} ${encryptedParameters.length === 1 ? 'is' : 'are'} empty`,
           hint: 'Pass at least one value to encrypt. If there is nothing to send, skip the call.',
           context: { functionName: call.functionName, emptyParameters: encryptedParameters },
         });
@@ -145,7 +145,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
       // the call as it is would put plain values where the contract expects encrypted ones, so stop here.
       throw new CofheError({
         code: CofheErrorCode.InvalidArgument,
-        message: `encryptCall: the function "${call.functionName}" has no encrypted parameters in this ABI`,
+        message: `encryptCallArgs: the function "${call.functionName}" has no encrypted parameters in this ABI`,
         hint: "Pass the JSON ABI from the compiler's output: its `internalType` fields (`externalEuint32`, ...) mark the encrypted parameters. An ABI written with `parseAbi` does not have them. For a function without encrypted inputs, call `writeContract` directly.",
         context: { functionName: call.functionName },
       });

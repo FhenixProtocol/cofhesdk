@@ -56,12 +56,12 @@ function setValue(externalEuint32[] memory inValues, bytes memory signature) ext
 }
 ```
 
-`encryptCall` is the way to do it. Describe the call with plain values, and it returns the arguments with the encrypted values and their signature in place:
+`encryptCallArgs` is the way to do it. Describe the call with plain values, and it returns the arguments with the encrypted values and their signature in place:
 
 ```ts
 // Plain values in. The signature argument is left out.
 const args = await client
-  .encryptCall({ address: contractAddress, abi, functionName: 'setValue', args: [[42n]] })
+  .encryptCallArgs({ address: contractAddress, abi, functionName: 'setValue', args: [[42n]] })
   .execute();
 
 await walletClient.writeContract({ address: contractAddress, abi, functionName: 'setValue', args });
@@ -71,9 +71,9 @@ await walletClient.writeContract({ address: contractAddress, abi, functionName: 
 - The called contract is the consuming contract: the one that calls `FHE.asEuint*`, and the only one the signature works for. `.setConsumingContract(other)` overrides it.
 - With ethers, spread the arguments: `contract.setValue(...args)`.
 
-### Which functions `encryptCall` handles
+### Which functions `encryptCallArgs` handles
 
-`encryptCall` expects a function to take its encrypted inputs and their signature in a fixed layout:
+`encryptCallArgs` expects a function to take its encrypted inputs and their signature in a fixed layout:
 
 1. All encrypted inputs sit next to each other, with no other parameter between them.
 2. An encrypted input is an `external*` value, an array of them, or a struct with at least one inside it, however deeply nested. The struct may have plain fields too.
@@ -95,7 +95,7 @@ The SDK cannot check two things from an ABI:
 - **Which parameters are encrypted, if `internalType` is missing.** The SDK recognises an encrypted parameter only by its `internalType`. Without that field, an `externalEuint32` looks like any `bytes32`.
 - **Whether the `bytes` after the encrypted inputs is really the signature.** The SDK takes the first `bytes` after the encrypted inputs as the signature. For `f(externalEuint32 a, bytes data, bytes signature)` it would put the signature in `data`. Keep the signature right after the encrypted inputs.
 
-`encryptCall` refuses any other function: the compiler reports it at `functionName`, and the same check runs when the call is made. Both say why, and what to do instead:
+`encryptCallArgs` refuses any other function: the compiler reports it at `functionName`, and the same check runs when the call is made. Both say why, and what to do instead:
 
 | The function                         | Do this instead                                                                                 |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
@@ -105,7 +105,7 @@ The SDK cannot check two things from an ABI:
 
 ### When you need more control: `encryptInputs`
 
-`encryptInputs` is the lower level under `encryptCall`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
+`encryptInputs` is the lower level under `encryptCallArgs`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
 
 ```ts
 import { Encryptable } from '@cofhe/sdk';

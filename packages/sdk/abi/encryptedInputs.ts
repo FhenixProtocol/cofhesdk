@@ -33,7 +33,7 @@ import {
 
 /**
  * The arguments of a contract function as the contract takes them: each encrypted parameter as its
- * hash, and the signature argument included. This is the type of `args` in what `client.encryptCall`
+ * hash, and the signature argument included. This is the type of `args` in what `client.encryptCallArgs`
  * returns. Use it to type arguments that are ready for `writeContract`.
  *
  * @example
@@ -73,7 +73,7 @@ type EncryptedInputsToInputs<T> = T extends AnyExternalHash
       };
 
 /**
- * The args of a function as a caller of `encryptCall` writes them: without the signature, which the
+ * The args of a function as a caller of `encryptCallArgs` writes them: without the signature, which the
  * SDK fills in. A function with no encrypted inputs keeps all its args. A function whose layout is
  * not the expected one has no valid args, so this is `never`.
  */
@@ -87,8 +87,8 @@ type ArgsWithoutSignature<params extends readonly AbiParameter[], args> =
     : never;
 
 /**
- * Why a function does not have the layout `encryptCall` expects. The layout is stated in the README
- * under "Which functions `encryptCall` handles".
+ * Why a function does not have the layout `encryptCallArgs` expects. The layout is stated in the README
+ * under "Which functions `encryptCallArgs` handles".
  *
  * - `no-encrypted-inputs`: nothing in the function is an `external*` parameter. Nothing is wrong
  *   with it, and it needs no encryption.
@@ -129,7 +129,7 @@ export type SignatureSlotIndex<params extends readonly AbiParameter[]> =
     : never;
 
 /**
- * Why `encryptCall` cannot handle a function, as a sentence, or `never` if it can. `encryptCall` uses
+ * Why `encryptCallArgs` cannot handle a function, as a sentence, or `never` if it can. `encryptCallArgs` uses
  * it to make the compiler report the sentence at the function's name.
  *
  * An overloaded name is handled when at least one of its overloads has the expected layout.
@@ -137,7 +137,7 @@ export type SignatureSlotIndex<params extends readonly AbiParameter[]> =
  * @example
  * // function missing(externalEuint32 amount)
  * type Problem = EncryptCallProblem<typeof abi, 'missing'>;
- * // 'encryptCall cannot handle "missing": no parameter follows its encrypted inputs to take the signature'
+ * // 'encryptCallArgs cannot handle "missing": no parameter follows its encrypted inputs to take the signature'
  */
 export type EncryptCallProblem<
   abi extends Abi | readonly unknown[],
@@ -174,7 +174,7 @@ const WHAT_TO_DO_INSTEAD = {
 } as const satisfies Record<SignatureLayoutProblem, string>;
 
 /** The section of the guide shipped with the package that covers these refusals. */
-const LAYOUT_GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encryptcall-cannot-handle-a-function';
+const LAYOUT_GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encryptcallargs-cannot-handle-a-function';
 
 /**
  * A `SignatureLayoutProblem` as the compiler shows it: what is wrong with the function, what to do
@@ -183,7 +183,7 @@ const LAYOUT_GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encry
 type LayoutProblemInWords<
   functionName extends string,
   problem extends SignatureLayoutProblem,
-> = `encryptCall cannot handle "${functionName}": ${(typeof LAYOUT_PROBLEM_IN_WORDS)[problem]}. ${(typeof WHAT_TO_DO_INSTEAD)[problem]} Guide: ${typeof LAYOUT_GUIDE}`;
+> = `encryptCallArgs cannot handle "${functionName}": ${(typeof LAYOUT_PROBLEM_IN_WORDS)[problem]}. ${(typeof WHAT_TO_DO_INSTEAD)[problem]} Guide: ${typeof LAYOUT_GUIDE}`;
 
 // Step 1. Say what kind each parameter is.
 
@@ -345,10 +345,10 @@ type ParamsHaveExternalInput<params extends readonly AbiParameter[]> = params ex
   : false;
 
 /**
- * The args of a function as a caller of `encryptCall` writes them: plain values where the contract
+ * The args of a function as a caller of `encryptCallArgs` writes them: plain values where the contract
  * takes encrypted ones, and no signature. The SDK encrypts the values and fills in the signature.
  *
- * `never` for a function whose layout is not the one `encryptCall` expects: see
+ * `never` for a function whose layout is not the one `encryptCallArgs` expects: see
  * `SignatureLayoutProblem`.
  *
  * @example
@@ -623,7 +623,7 @@ function findSignatureSlotIndex(inputs: readonly AbiParameter[], functionName: s
 
   throw new CofheError({
     code: CofheErrorCode.InvalidArgument,
-    message: `encryptCall cannot handle "${functionName}": ${LAYOUT_PROBLEM_IN_WORDS[slot]}`,
+    message: `encryptCallArgs cannot handle "${functionName}": ${LAYOUT_PROBLEM_IN_WORDS[slot]}`,
     hint: WHAT_TO_DO_INSTEAD[slot],
     context: {
       functionName,

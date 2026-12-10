@@ -143,9 +143,9 @@ A value the SDK cannot use. The message and `hint` say which; the usual cases:
 - **`can only be selected once`** / **`cannot call … after …`**: a `decryptForTx` builder had its ACP mode chosen twice. Start a new `client.decryptForTx(...)`.
 - **`setAccessDeniedRetryTimeout(timeoutMs) expects …`**: pass milliseconds, 0 or more.
 
-#### encryptCall cannot handle a function
+#### encryptCallArgs cannot handle a function
 
-`client.encryptCall` refuses a function whose parameters are not laid out as it expects. The compiler reports it at `functionName`; the same check runs when the call is made. `context.reason` says which case:
+`client.encryptCallArgs` refuses a function whose parameters are not laid out as it expects. The compiler reports it at `functionName`; the same check runs when the call is made. `context.reason` says which case:
 
 | `context.reason`                      | The function                                              | Do this instead                                                        |
 | ------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -164,7 +164,7 @@ const [a, b, signature] = await client
 await walletClient.writeContract({ address, abi, functionName: 'f', args: [a, memo, b, signature] });
 ```
 
-Two more refusals from `encryptCall`:
+Two more refusals from `encryptCallArgs`:
 
 - **`has no encrypted parameters in this ABI`**: the ABI has no `internalType` fields, as one written with `parseAbi` does not, so no parameter can be recognised as encrypted. Pass the JSON ABI from the compiler's output.
 - **`nothing to encrypt`**: every encrypted parameter was passed empty; `context.emptyParameters` names them. Pass at least one value, or skip the call.

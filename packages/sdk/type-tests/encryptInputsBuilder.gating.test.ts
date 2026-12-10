@@ -236,7 +236,7 @@ function _chainingPreservesBuilderState(
   type _StillReady = Assert<Equals<'execute' extends keyof typeof stillReady ? true : false, true>>;
 }
 
-// ─── client.encryptCall ───────────────────────────────────────────────────────
+// ─── client.encryptCallArgs ───────────────────────────────────────────────────────
 // `execute()` resolves to the arguments, typed from the ABI.
 
 import type { Account, Chain, Transport, WalletClient } from 'viem';
@@ -251,7 +251,7 @@ const contract = '0x0000000000000000000000000000000000000001';
 
 // No setConsumingContract needed: the called contract is the default.
 const encryptedArgs = client
-  .encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] })
+  .encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] })
   .execute();
 type _CallArgs = Assert<Equals<Awaited<typeof encryptedArgs>, readonly [CallExternalUint32Hash, `0x${string}`]>>;
 
@@ -267,15 +267,15 @@ async function _send() {
 
 // The plain value has to match the encrypted parameter's type.
 // @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
-client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [true] });
+client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [true] });
 
 // The function name has to be one of the ABI's write functions.
 // @ts-expect-error no such function in the ABI
-client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInpt', args: [5n] });
+client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInpt', args: [5n] });
 
-// A function encryptCall cannot handle is an error at `functionName`, and the error carries the reason.
+// A function encryptCallArgs cannot handle is an error at `functionName`, and the error carries the reason.
 // function fnMissingProofSlot(externalEuint32 amount)
-client.encryptCall({
+client.encryptCallArgs({
   address: contract,
   abi: testAbi,
   // @ts-expect-error no parameter follows its encrypted inputs to take the signature
@@ -285,7 +285,7 @@ client.encryptCall({
 });
 
 // function fnNoEncryptedInputs(uint8 value)
-client.encryptCall({
+client.encryptCallArgs({
   address: contract,
   abi: testAbi,
   // @ts-expect-error it has no encrypted inputs
@@ -295,7 +295,7 @@ client.encryptCall({
 
 // An overloaded name is accepted when one of its overloads can be handled.
 // function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)
-client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: [5n] });
+client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: [5n] });
 
 // client.encryptInputs is unchanged: the hashes and the signature.
 const plainResult = client

@@ -30,7 +30,7 @@ type TypeVerdicts<abi extends Abi> = {
   readonly [name in ExtractAbiFunctionNames<abi>]: SignatureSlotIndex<ExtractAbiFunction<abi, name>['inputs']>;
 };
 
-/** How many args a caller of `encryptCall` writes for every function of an ABI. */
+/** How many args a caller of `encryptCallArgs` writes for every function of an ABI. */
 type CallerArgCounts<abi extends Abi> = {
   readonly [name in ExtractAbiFunctionNames<abi>]: CofheInputArgsPreTransform<abi, name> extends infer args extends
     readonly unknown[]
@@ -48,17 +48,17 @@ type CompilerMessages<abi extends Abi> = {
   readonly [name in ExtractAbiFunctionNames<abi>]: EncryptCallProblem<abi, name>;
 };
 
-const GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encryptcall-cannot-handle-a-function';
+const GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encryptcallargs-cannot-handle-a-function';
 
 /** The compiler's message for a layout that is not the expected one: why, then what to do instead. */
 type EncryptInputsInstead<
   name extends string,
   why extends string,
-> = `encryptCall cannot handle "${name}": ${why}. Use client.encryptInputs and place the results in the args yourself. Guide: ${typeof GUIDE}`;
+> = `encryptCallArgs cannot handle "${name}": ${why}. Use client.encryptInputs and place the results in the args yourself. Guide: ${typeof GUIDE}`;
 
 /** The compiler's message for a function with no encrypted inputs. */
 type PlainWriteInstead<name extends string> =
-  `encryptCall cannot handle "${name}": it has no encrypted inputs. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output. Guide: ${typeof GUIDE}`;
+  `encryptCallArgs cannot handle "${name}": it has no encrypted inputs. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output. Guide: ${typeof GUIDE}`;
 
 /** What the runtime says about every function of an ABI. */
 function runtimeVerdicts(abi: Abi): Record<string, number | SignatureLayoutProblem> {
@@ -203,7 +203,7 @@ describe('BrokenLayoutDetectable: rejected, with the reason', () => {
       const anyArgs: never[] = [];
       const refusal = expect.objectContaining({
         code: CofheErrorCode.InvalidArgument,
-        shortMessage: expect.stringContaining(`encryptCall cannot handle "${name}": `),
+        shortMessage: expect.stringContaining(`encryptCallArgs cannot handle "${name}": `),
         hint: 'Use client.encryptInputs and place the results in the args yourself.',
         context: expect.objectContaining({
           functionName: name,
