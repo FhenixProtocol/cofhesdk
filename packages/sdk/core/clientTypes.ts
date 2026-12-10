@@ -1,5 +1,5 @@
 // TODO: Extract client types to its own file, keep this one as primitives
-import type { CallArgsWithProof } from '../abi/proofArg.js';
+import type { CallArgsProofAllowed } from '../abi/proofArg.js';
 import { type ContractFunctionName, type Hex, type PublicClient, type WalletClient } from 'viem';
 import { type CofheConfig } from './config.js';
 import { type DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
@@ -111,7 +111,7 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
   encryptCallArgs<
     const TAbi extends Abi | readonly unknown[],
     TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
-    const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,
+    const TArgs extends CallArgsProofAllowed<TAbi, TFunctionName>,
   >(
     call: EncryptCallArgs<TAbi, TFunctionName, TArgs>
   ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>;

@@ -68,7 +68,7 @@ await walletClient.writeContract({ address: contractAddress, abi, functionName: 
 ```
 
 - `args` is a function. It takes `proof` and returns every argument of the call: a plain value for each encrypted input, and `proof` in the `bytes` parameter the contract verifies the inputs with.
-- To write `args` apart from the call, declare it with `ArgsFromProof`: `const args: ArgsFromProof<typeof abi, 'setValue'> = (proof) => [[42n], proof]`. The compiler then checks the values; whether the proof is there once is checked when the call is made.
+- To write `args` apart from the call, declare it with `ArgsFromProof`: `const args: ArgsFromProof<typeof abi, 'setValue'> = (proof) => [[42n], proof]`. The compiler checks it as fully as args written inside the call.
 - `abi` must be the JSON ABI from the compiler's output. The SDK finds the encrypted parameters by their `internalType` (`externalEuint32`, ...); with an ABI that has none it throws `INVALID_ARGUMENT`.
 - The called contract is the consuming contract: the one that calls `FHE.asEuint*`, and the only one the signature works for. `.setConsumingContract(other)` overrides it.
 - With ethers, spread the arguments: `contract.setValue(...args)`.
@@ -85,7 +85,7 @@ function send(externalEuint64 amount, address to, externalEuint64 fee, bytes mem
 // args: (proof) => [100n, to, 2n, proof, '0x']
 ```
 
-An encrypted input is an `external*` value, an array of them, or a struct with at least one inside it, however deeply nested. One signature covers every encrypted input of the call, so `proof` goes in the args exactly once.
+An encrypted input is an `external*` value, an array of them, or a struct with at least one inside it, however deeply nested. One signature covers every encrypted input of the call, so `proof` goes in the args exactly once, in a `bytes` parameter of its own: a `bytes` field of a struct does not take it.
 
 `proof` is a placeholder. The SDK calls your function before the signature exists, to read the values and to see where the signature goes. Pass `proof` on as it is: it is not a string.
 
@@ -93,16 +93,16 @@ What the compiler and the SDK check, and what they cannot:
 
 The compiler reports a problem in one of two places. At `functionName` when the function itself cannot be handled, whatever the args; the args are then not checked, so this is the only error. At `args` when the function is fine and the args are not.
 
-| The call                                                                                          | Compile error                             | When called                                                              |
-| ------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
-| The function has no encrypted inputs in the ABI                                                   | at `functionName`                         | `INVALID_ARGUMENT`                                                       |
-| The function has encrypted inputs and no `bytes` parameter for the proof                          | at `functionName`                         | `INVALID_ARGUMENT`                                                       |
-| The name is not a function of the ABI                                                             | at `functionName`, from TypeScript itself | `INVALID_ARGUMENT`                                                       |
-| `proof` is left out, or is there twice                                                            | at `args`                                 | `INVALID_ARGUMENT`                                                       |
-| A value of the wrong type, `proof` in a parameter that is not `bytes`, too few or too many values | at `args`, from TypeScript itself         | `INVALID_ARGUMENT`                                                       |
-| Every encrypted input is an empty array                                                           | none                                      | `INVALID_ARGUMENT`, naming the empty parameters                          |
-| `proof` is in the wrong one of two `bytes` parameters                                             | none                                      | Nothing. Both take `bytes`, so only the contract can tell                |
-| The function takes two signatures                                                                 | none                                      | Not handled. Use `encryptInputs` once for each group of encrypted inputs |
+| The call                                                                                                             | Compile error                             | When called                                                              |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
+| The function has no encrypted inputs in the ABI                                                                      | at `functionName`                         | `INVALID_ARGUMENT`                                                       |
+| The function has encrypted inputs and no `bytes` parameter of its own for the proof                                  | at `functionName`                         | `INVALID_ARGUMENT`                                                       |
+| The name is not a function of the ABI                                                                                | at `functionName`, from TypeScript itself | `INVALID_ARGUMENT`                                                       |
+| `proof` is left out, or is there twice                                                                               | at `args`                                 | `INVALID_ARGUMENT`                                                       |
+| A value of the wrong type, `proof` in a parameter that is not `bytes` or inside a struct, too few or too many values | at `args`, from TypeScript itself         | `INVALID_ARGUMENT`                                                       |
+| Every encrypted input is an empty array                                                                              | none                                      | `INVALID_ARGUMENT`, naming the empty parameters                          |
+| `proof` is in the wrong one of two `bytes` parameters                                                                | none                                      | Nothing. Both take `bytes`, so only the contract can tell                |
+| The function takes two signatures                                                                                    | none                                      | Not handled. Use `encryptInputs` once for each group of encrypted inputs |
 
 An ABI typed as `Abi`, not written out `as const`, cannot be read by the compiler: every check then happens when the call is made.
 

@@ -150,8 +150,9 @@ A value the SDK cannot use. The message and `hint` say which; the usual cases:
 - **`the proof is not in the args`**: `args` returned no `proof`. Put it where the function takes the signature: `(proof) => [100n, proof]`.
 - **`the proof is in the args … times`**: one proof covers all the encrypted inputs of a call, so it goes in once. A function that takes two signatures needs `client.encryptInputs` once for each group of inputs.
 - **`the proof is in "…", which is … not bytes`**: `proof` was put in a parameter of another type. Move it to the `bytes` parameter.
+- **`the proof is inside "…"`**: `proof` was put in a field of a struct or in an array. It has to be an argument of its own, in a `bytes` parameter.
 - **`does not take … argument(s) in this ABI`**: return one value for each parameter of the function, `proof` included.
-- **`has no bytes parameter to take the proof`**: the function has encrypted inputs and nowhere to put their proof, so `encryptCallArgs` cannot serve it. Use `client.encryptInputs` and pass the results the way the contract takes them.
+- **`has no bytes parameter to take the proof`**: the function has encrypted inputs and no `bytes` parameter of its own for their proof (a `bytes` field of a struct does not count), so `encryptCallArgs` cannot serve it. Use `client.encryptInputs` and pass the results the way the contract takes them.
 - **`has no encrypted parameters in this ABI`**: the ABI has no `internalType` fields, as one written with `parseAbi` does not, so no parameter can be recognised as encrypted. Pass the JSON ABI from the compiler's output. For a function that really has none, call the contract directly.
 - **`nothing to encrypt`**: every encrypted parameter was passed empty; `context.emptyParameters` names them. Pass at least one value, or skip the call.
 

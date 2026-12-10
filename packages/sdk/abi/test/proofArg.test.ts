@@ -82,16 +82,25 @@ describe('functions the layout rule refused, and this form serves', () => {
     });
     expect(call.place([HASH_1], PROOF)).toEqual([PROOF, HASH_1]);
   });
+});
 
-  it('the proof inside a struct', () => {
+describe('the proof is an argument of its own', () => {
+  it('a function whose only `bytes` is a field of a struct is refused, at `functionName`', () => {
     // struct SignatureInside { externalEuint32 a; bytes signature; }
     // function fnSignatureInsideStruct(SignatureInside bundle)
-    const call = encryptCallArgs({
-      abi: TestABI,
-      functionName: 'fnSignatureInsideStruct',
-      args: (proof) => [{ a: 1n, signature: proof }],
-    });
-    expect(call.place([HASH_1], PROOF)).toEqual([{ a: HASH_1, signature: PROOF }]);
+    expect(() =>
+      encryptCallArgs({
+        abi: TestABI,
+        // @ts-expect-error it has no `bytes` parameter of its own to take the proof
+        functionName: 'fnSignatureInsideStruct',
+        args: (proof) => [{ a: 1n, signature: proof }],
+      })
+    ).toThrow(
+      expect.objectContaining({
+        code: CofheErrorCode.InvalidArgument,
+        shortMessage: expect.stringMatching(/has no `bytes` parameter to take the proof/),
+      })
+    );
   });
 });
 
@@ -210,9 +219,17 @@ describe('what is still refused', () => {
 });
 
 describe('the args type', () => {
-  it('is the plain values, with the proof allowed in each `bytes` slot', () => {
+  it('requires the proof where the function has one `bytes` parameter', () => {
+    // function fnEncryptedInput(externalEuint32 inNumber, bytes inputProof)
+    expectTypeOf<CallArgsWithProof<typeof TestABI, 'fnEncryptedInput'>>().toEqualTypeOf<
+      readonly [string | bigint, InputProof]
+    >();
+  });
+
+  it('is one list per `bytes` parameter where the function has several', () => {
+    // function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
     expectTypeOf<CallArgsWithProof<typeof TestABI, 'fnTwoBytesAfterRun'>>().toEqualTypeOf<
-      readonly [string | bigint, string | InputProof, string | InputProof]
+      readonly [string | bigint, InputProof, string] | readonly [string | bigint, string, InputProof]
     >();
   });
 });

@@ -343,18 +343,20 @@ type _NoBytesParameter = Assert<
 // A function `encryptCallArgs` handles has no function-level error, whatever is wrong with the args.
 type _Handled = Assert<Equals<ProofCallProblem<typeof testAbi, 'fnEncryptedInput'>, never>>;
 
-// The sentence each of the two args-level errors of our own carries. They are reported at `args`.
+// The one args-level error of our own, reported at `args`: the proof left out, or written twice.
+type ProofOnceSentence =
+  'encryptCallArgs: the proof has to be in the args exactly once, in a `bytes` parameter of its own: (proof) => [100n, proof]';
 type _ProofMissing = Assert<
-  Equals<
-    ProofPlacementProblem<readonly [5n, '0x']>,
-    'encryptCallArgs: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'
-  >
+  Equals<ProofPlacementProblem<typeof testAbi, 'fnEncryptedInput', readonly [5n, '0x']>, ProofOnceSentence>
 >;
 type _ProofTwice = Assert<
   Equals<
-    ProofPlacementProblem<readonly [5n, InputProof, InputProof]>,
-    'encryptCallArgs: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'
+    ProofPlacementProblem<typeof testAbi, 'fnTwoBytesAfterRun', readonly [5n, InputProof, InputProof]>,
+    ProofOnceSentence
   >
+>;
+type _ProofOnce = Assert<
+  Equals<ProofPlacementProblem<typeof testAbi, 'fnEncryptedInput', readonly [5n, InputProof]>, never>
 >;
 // function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
 client.encryptCallArgs({
@@ -391,21 +393,18 @@ const _tooFew: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = () => [5n];
 // @ts-expect-error the proof cannot stand for an encrypted input
 const _proofAsValue: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = (proof) => [proof, proof];
 
-// ⚠ What the declared type cannot check: a `bytes` argument may be the proof or a hex string, so args
-// without the proof compile. `encryptCallArgs` throws for them when the call is made.
+// The declared type requires the proof: the `bytes` argument is the proof and nothing else.
+// @ts-expect-error a hex string is not the proof
 const _noProof: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = () => [5n, '0x'];
 
-// `satisfies` keeps what was written, so the compiler still sees whether the proof is there.
-const exactArgs = ((proof) => [5n, proof] as const) satisfies ArgsFromProof<typeof testAbi, 'fnEncryptedInput'>;
-client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: exactArgs });
-const exactArgsWithoutProof = (() => [5n, '0x'] as const) satisfies ArgsFromProof<typeof testAbi, 'fnEncryptedInput'>;
-client.encryptCallArgs({
-  address: contract,
-  abi: testAbi,
-  functionName: 'fnEncryptedInput',
-  // @ts-expect-error the proof is not in the args
-  args: exactArgsWithoutProof,
-});
+// With two `bytes` parameters the proof goes in one of them, and only one.
+// function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
+const _proofLast: ArgsFromProof<typeof testAbi, 'fnTwoBytesAfterRun'> = (proof) => [5n, '0x1234', proof];
+const _proofFirst: ArgsFromProof<typeof testAbi, 'fnTwoBytesAfterRun'> = (proof) => [5n, proof, '0x1234'];
+// @ts-expect-error the proof is there twice
+const _proofTwice: ArgsFromProof<typeof testAbi, 'fnTwoBytesAfterRun'> = (proof) => [5n, proof, proof];
+// @ts-expect-error the proof is not there
+const _proofNowhere: ArgsFromProof<typeof testAbi, 'fnTwoBytesAfterRun'> = () => [5n, '0x12', '0x34'];
 
 // client.encryptInputs is unchanged: the hashes and the signature.
 const plainResult = client

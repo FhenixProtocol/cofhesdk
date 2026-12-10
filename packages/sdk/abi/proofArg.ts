@@ -33,122 +33,117 @@ export class InputProof {
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 /**
- * The args of a function as the caller of `encryptCallArgs` returns them: plain values for the encrypted
- * inputs, and the proof allowed wherever the function takes `bytes`, at the top or in a struct.
+ * The args of a function as the caller of `encryptCallArgs` returns them: a plain value for each
+ * encrypted input, and the proof in one `bytes` parameter.
+ *
+ * The proof is required, not merely allowed: the `bytes` position accepts the proof and nothing else.
+ * For a function with several `bytes` parameters the type is one list per candidate, with the proof
+ * in that one and hex strings in the others, so the proof cannot be left out or written twice.
+ * The proof has to be a parameter of its own; a `bytes` field of a struct does not take it.
  *
  * Any list when the error is at `functionName`: for a function `encryptCallArgs` cannot handle, and
  * for a name that is not in the ABI. The args are then not checked, so that error is the only one.
  * Any list, too, for an ABI typed as `Abi`, which the compiler cannot read.
+ *
+ * @example
+ * // function add(uint256 a, externalEuint32 b, bytes proof)
+ * type Args = CallArgsWithProof<typeof abi, 'add'>; // readonly [bigint, bigint | string, InputProof]
  */
-export type CallArgsWithProof<abi extends Abi | readonly unknown[], functionName extends string> = Abi extends abi
-  ? readonly unknown[] // An ABI that is not written out: the args are checked when the call is made.
-  : [ProofCallProblem<abi, functionName>] extends [never]
-    ? IsOneName<functionName> extends true
-      ? CallArgsWithProofOf<abi, functionName>
-      : readonly unknown[]
+export type CallArgsWithProof<abi extends Abi | readonly unknown[], functionName extends string> =
+  ArgsAreChecked<abi, functionName> extends true
+    ? ArgsOfEachOverload<abi, functionName, 'proof-required'>
     : readonly unknown[];
 
-type CallArgsWithProofOf<
+/**
+ * The same list with the proof allowed in every `bytes` parameter, not required in one. It is what
+ * the compiler holds the args written inside a call against while it works out what was written;
+ * `ProofPlacementProblem` then says whether the proof is in them once.
+ */
+export type CallArgsProofAllowed<abi extends Abi | readonly unknown[], functionName extends string> =
+  ArgsAreChecked<abi, functionName> extends true
+    ? ArgsOfEachOverload<abi, functionName, 'proof-allowed'>
+    : readonly unknown[];
+
+/** `false` when the args are left unchecked: see `CallArgsWithProof`. */
+type ArgsAreChecked<abi extends Abi | readonly unknown[], functionName extends string> = Abi extends abi
+  ? false
+  : [ProofCallProblem<abi, functionName>] extends [never]
+    ? IsOneName<functionName>
+    : false;
+
+type ArgsOfEachOverload<
   abi extends Abi | readonly unknown[],
   functionName extends string,
+  proof extends 'proof-required' | 'proof-allowed',
   abiFunction extends AbiFunction = abi extends Abi ? ExtractAbiFunction<abi, functionName> : AbiFunction,
 > = abiFunction extends unknown
-  ? AsList<AllowProofInEach<abiFunction['inputs'], EncryptedInputsToInputs<CofheInputArgs<abi, functionName>>>>
+  ? EncryptedInputsToInputs<CofheInputArgs<abi, functionName>> extends infer plainArgs
+    ? AsList<
+        proof extends 'proof-required'
+          ? ProofInOneBytes<abiFunction['inputs'], plainArgs>
+          : ProofInAnyBytes<abiFunction['inputs'], plainArgs>
+      >
+    : never
   : never;
 
 /** Tells the compiler the args are a list, which it cannot see through the types above. */
 type AsList<args> = args extends readonly unknown[] ? args : readonly unknown[];
 
-type AllowProofInEach<params extends readonly AbiParameter[], args> = params extends readonly [
+/**
+ * One list for each `bytes` parameter: the proof there, and the other args as they are.
+ * `before` collects the args already passed, so that each list is the whole of them.
+ */
+type ProofInOneBytes<
+  params extends readonly AbiParameter[],
+  args,
+  before extends readonly unknown[] = [],
+> = params extends readonly [infer param extends AbiParameter, ...infer restParams extends readonly AbiParameter[]]
+  ? args extends readonly [infer arg, ...infer restArgs]
+    ?
+        | (param['type'] extends 'bytes' ? readonly [...before, InputProof, ...restArgs] : never)
+        | ProofInOneBytes<restParams, restArgs, [...before, arg]>
+    : never
+  : never;
+
+/** The args, with the proof allowed in each `bytes` parameter beside a hex string. */
+type ProofInAnyBytes<params extends readonly AbiParameter[], args> = params extends readonly [
   infer param extends AbiParameter,
   ...infer restParams extends readonly AbiParameter[],
 ]
   ? args extends readonly [infer arg, ...infer restArgs]
-    ? readonly [AllowProof<param, arg>, ...AllowProofInEach<restParams, restArgs>]
+    ? readonly [param['type'] extends 'bytes' ? arg | InputProof : arg, ...ProofInAnyBytes<restParams, restArgs>]
     : args
   : args;
 
-// prettier-ignore
-type AllowProof<param extends AbiParameter, arg> =
-    param['type'] extends 'bytes' ? arg | InputProof
-  : param extends { type: 'tuple'; components: infer fields extends readonly AbiParameter[] }
-                                  ? { [name in keyof arg]: AllowProof<Extract<fields[number], { name: name }>, arg[name]> }
-  :                                 arg;
-
 /**
- * The type to declare `args` with when it is written apart from the call:
+ * The type to declare `args` with when it is written apart from the call. The compiler checks args
+ * declared this way as fully as args written inside the call: the values, and that the proof is
+ * there once.
  *
  * @example
  * const args: ArgsFromProof<typeof abi, 'add'> = (proof) => [100n, 42n, proof];
  * await client.encryptCallArgs({ address, abi, functionName: 'add', args }).execute();
- *
- * A declared type says that a `bytes` argument may be the proof, not that it is. So for args declared
- * this way the compiler checks the values, and whether the proof is there exactly once is checked when
- * the call is made. Args written inside the call are checked for both by the compiler.
  */
 export type ArgsFromProof<abi extends Abi | readonly unknown[], functionName extends string> = (
   proof: InputProof
 ) => CallArgsWithProof<abi, functionName>;
 
 /**
- * How many of the args are the proof, or a struct with the proof in a field. `'unknown-until-runtime'`
- * if an arg may or may not be the proof, which is what a declared type such as `ArgsFromProof` says.
- */
-type CountProofs<args extends readonly unknown[]> = number extends args['length']
-  ? 'unknown-until-runtime' // Not a list written out: the compiler does not know what is in it.
-  : CountProofsIn<args>;
-
-type CountProofsIn<
-  args extends readonly unknown[],
-  counted extends unknown[] = [],
-  uncertain extends boolean = false,
-> = args extends readonly [infer arg, ...infer rest]
-  ? CountProofsIn<
-      rest,
-      HoldsProof<arg> extends true ? [...counted, arg] : counted,
-      HoldsProof<arg> extends 'maybe' ? true : uncertain
-    >
-  : uncertain extends true
-    ? 'unknown-until-runtime'
-    : counted['length'];
-
-/** `true` for the proof, `'maybe'` for a type the proof is one member of, `false` for anything else. */
-// prettier-ignore
-type HoldsProof<arg> =
-    [arg] extends [InputProof]           ? true
-  : InputProof extends arg               ? 'maybe'
-  : arg extends readonly unknown[]       ? false
-  : arg extends object                   ? StrongestOf<{ [field in keyof arg]: HoldsProof<arg[field]> }[keyof arg]>
-  :                                        false;
-
-// prettier-ignore
-type StrongestOf<answers> =
-    true extends answers    ? true
-  : 'maybe' extends answers ? 'maybe'
-  :                           false;
-
-/**
- * What is wrong with where the proof is in the args, as a sentence for the compiler to show, or
- * `never` if it is there exactly once.
+ * What is wrong with where the proof is in args written inside a call, as a sentence for the compiler
+ * to show, or `never`.
  *
- * The args are a union when the name has overloads and the compiler could not tell which one is
- * meant. They are then fine if they are fine for one of the overloads.
+ * `never`, too, when the compiler could not work out what was written and fell back to the general
+ * list: the mistake is then in a value, and the compiler reports that one itself.
  */
-export type ProofPlacementProblem<args extends readonly unknown[]> =
-  true extends ProofIsPlacedOnce<args> ? never : ProofPlacementProblemOfEach<args>;
-
-type ProofIsPlacedOnce<args extends readonly unknown[]> = args extends unknown
-  ? CountProofs<args> extends 1 | 'unknown-until-runtime'
-    ? true
-    : false
-  : never;
-
-// prettier-ignore
-type ProofPlacementProblemOfEach<args extends readonly unknown[]> = args extends unknown
-  ? CountProofs<args> extends 0
-    ? 'encryptCallArgs: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'
-    : 'encryptCallArgs: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'
-  : never;
+export type ProofPlacementProblem<
+  abi extends Abi | readonly unknown[],
+  functionName extends string,
+  args extends readonly unknown[],
+> = [args] extends [CallArgsWithProof<abi, functionName>]
+  ? never
+  : [CallArgsProofAllowed<abi, functionName>] extends [args]
+    ? never
+    : 'encryptCallArgs: the proof has to be in the args exactly once, in a `bytes` parameter of its own: (proof) => [100n, proof]';
 
 /**
  * Why `encryptCallArgs` cannot handle a function, whatever its args, as a sentence for the compiler to
@@ -177,13 +172,9 @@ export type ProofCallProblem<
 type TakesEncryptedInputsAndProof<params extends readonly AbiParameter[]> =
   ParamsHaveExternalInput<params> extends true ? HasBytesParameter<params> : false;
 
-/** Whether the proof has somewhere to go: a `bytes` parameter, or a `bytes` field of a struct. */
+/** Whether the proof has somewhere to go: a `bytes` parameter of its own. */
 type HasBytesParameter<params extends readonly AbiParameter[]> = true extends {
-  [index in keyof params]: params[index] extends { type: 'bytes' }
-    ? true
-    : params[index] extends { type: 'tuple'; components: infer fields extends readonly AbiParameter[] }
-      ? HasBytesParameter<fields>
-      : false;
+  [index in keyof params]: params[index] extends { type: 'bytes' } ? true : false;
 }[number]
   ? true
   : false;
@@ -247,12 +238,9 @@ function visitArg(param: AbiParameter, value: unknown, visitor: Visitor): unknow
   return value;
 }
 
-/** Whether the proof has somewhere to go: a `bytes` parameter, or a `bytes` field of a struct. */
+/** Whether the proof has somewhere to go: a `bytes` parameter of its own. */
 function hasBytesParameter(params: readonly AbiParameter[]): boolean {
-  return params.some(
-    (param) =>
-      param.type === 'bytes' || (param.type === 'tuple' && 'components' in param && hasBytesParameter(param.components))
-  );
+  return params.some((param) => param.type === 'bytes');
 }
 
 /** The overload the args are for: the one with as many parameters, an encrypted one first. */
@@ -315,16 +303,28 @@ export function readCallWithProof(
 
   const items: EncryptableItem[] = [];
   const proofSlots: AbiParameter[] = [];
-  inputs.forEach((input, index) =>
+  inputs.forEach((input, index) => {
+    // The proof is an argument of its own.
+    if (written[index] instanceof InputProof) {
+      proofSlots.push(input);
+      return;
+    }
     visitArg(input, written[index], {
       encrypted: (internalType, value) => {
         if (internalTypeIsExternalInput(internalType))
           items.push(transformSingleExternalToEncryptable(internalType, value));
         return value;
       },
-      proof: (param) => proofSlots.push(param),
-    })
-  );
+      // Reached only inside a struct or an array, where the proof does not go.
+      proof: () => {
+        throw refuse(
+          `encryptCallArgs: the proof is inside "${input.name ?? input.type}" of "${functionName}"`,
+          'Put the proof in a `bytes` parameter of its own: (proof) => [100n, proof].',
+          { functionName, parameter: input.name }
+        );
+      },
+    });
+  });
 
   if (proofSlots.length !== 1) {
     throw refuse(

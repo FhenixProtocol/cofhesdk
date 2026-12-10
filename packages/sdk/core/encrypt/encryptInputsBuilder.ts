@@ -2,7 +2,7 @@ import type { Abi } from 'abitype';
 import { type CofheInputArgs } from '../../abi/encryptedInputs.js';
 import {
   readCallWithProof,
-  type CallArgsWithProof,
+  type CallArgsProofAllowed,
   type InputProof,
   type IsOneName,
   type ProofCallProblem,
@@ -41,7 +41,7 @@ import { type KeysStorage } from '../keyStore.js';
 export type EncryptCallArgs<
   TAbi extends Abi | readonly unknown[] = Abi,
   TFunctionName extends string = string,
-  TArgs extends readonly unknown[] = CallArgsWithProof<TAbi, TFunctionName>,
+  TArgs extends readonly unknown[] = CallArgsProofAllowed<TAbi, TFunctionName>,
 > = {
   /** The contract being called. Also the consuming contract, unless `setConsumingContract` says otherwise. */
   address: `0x${string}`;
@@ -72,9 +72,9 @@ export type EncryptCallArgs<
   args: ((proof: InputProof) => TArgs) &
     ([ProofCallProblem<TAbi, TFunctionName>] extends [never]
       ? IsOneName<TFunctionName> extends true
-        ? [ProofPlacementProblem<TArgs>] extends [never]
+        ? [ProofPlacementProblem<TAbi, TFunctionName, TArgs>] extends [never]
           ? unknown
-          : CompileError<ProofPlacementProblem<TArgs>>
+          : CompileError<ProofPlacementProblem<TAbi, TFunctionName, TArgs>>
         : unknown
       : unknown);
 };
@@ -148,7 +148,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
   static forCall<
     const TAbi extends Abi | readonly unknown[],
     TFunctionName extends string,
-    const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,
+    const TArgs extends CallArgsProofAllowed<TAbi, TFunctionName>,
   >(
     params: Omit<EncryptInputsBuilderParams<EncryptableItem[]>, 'inputs'>,
     call: EncryptCallArgs<TAbi, TFunctionName, TArgs>
