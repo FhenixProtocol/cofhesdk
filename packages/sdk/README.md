@@ -103,6 +103,33 @@ The SDK cannot check two things from an ABI:
 | has no encrypted inputs              | Call the contract directly                                                                      |
 | has an ABI without `internalType`    | Pass the JSON ABI from the compiler's output                                                    |
 
+### In the contract: verify all the encrypted inputs of a call together
+
+The one signature covers the hashes as an ordered list: every encrypted input of the call, in the order of the function's parameters. The contract has to verify that same list, in that order, in one call. A contract that verifies them one at a time, or in another order, reverts.
+
+| The function takes               | Verify with                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------ |
+| one encrypted value              | `FHE.asEuint32(a, signature)`                                                              |
+| one array of encrypted values    | `FHE.asEuint32s(values, signature)`                                                        |
+| two or more encrypted parameters | one `Impl.verifyBatchInputs(inputs, signature)`, with the inputs listed in parameter order |
+
+```solidity
+function add(externalEuint32 a, externalEuint32 b, bytes memory signature) external {
+  // Reverts: each call checks a list of one, and the signature covers both.
+  // euint32 x = FHE.asEuint32(a, signature);
+  // euint32 y = FHE.asEuint32(b, signature);
+
+  UnsignedEncryptedInput[] memory inputs = new UnsignedEncryptedInput[](2);
+  inputs[0] = UnsignedEncryptedInput(uint256(externalEuint32.unwrap(a)), 0, Utils.EUINT32_TFHE);
+  inputs[1] = UnsignedEncryptedInput(uint256(externalEuint32.unwrap(b)), 0, Utils.EUINT32_TFHE);
+  bytes32[] memory verified = Impl.verifyBatchInputs(inputs, signature);
+  euint32 x = euint32.wrap(verified[0]);
+  euint32 y = euint32.wrap(verified[1]);
+}
+```
+
+The same holds for `encryptInputs`: its signature covers the values in the order you passed them.
+
 ### When you need more control: `encryptInputs`
 
 `encryptInputs` is the lower level under `encryptCallArgs`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
