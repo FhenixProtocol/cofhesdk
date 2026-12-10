@@ -236,7 +236,7 @@ function _chainingPreservesBuilderState(
   type _StillReady = Assert<Equals<'execute' extends keyof typeof stillReady ? true : false, true>>;
 }
 
-// ─── client.encryptCall ───────────────────────────────────────────────────────
+// ─── client.encryptCallArgs ───────────────────────────────────────────────────────
 // `execute()` resolves to the arguments, typed from the ABI.
 
 import type { Account, Chain, Transport, WalletClient } from 'viem';
@@ -251,7 +251,7 @@ const contract = '0x0000000000000000000000000000000000000001';
 
 // No setConsumingContract needed: the called contract is the default.
 const encryptedArgs = client
-  .encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: (proof) => [5n, proof] })
+  .encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: (proof) => [5n, proof] })
   .execute();
 type _CallArgs = Assert<Equals<Awaited<typeof encryptedArgs>, readonly [CallExternalUint32Hash, `0x${string}`]>>;
 
@@ -266,7 +266,7 @@ async function _send() {
 }
 
 // The plain value has to match the encrypted parameter's type.
-client.encryptCall({
+client.encryptCallArgs({
   address: contract,
   abi: testAbi,
   functionName: 'fnEncryptedInput',
@@ -275,11 +275,17 @@ client.encryptCall({
 });
 
 // The function name has to be one of the ABI's write functions.
-// @ts-expect-error no such function in the ABI
-client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInpt', args: (proof) => [5n, proof] });
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  // @ts-expect-error no such function in the ABI
+  functionName: 'fnEncryptedInpt',
+  // @ts-expect-error with an unknown function, the args cannot be checked either
+  args: (proof) => [5n, proof],
+});
 
 // The proof has to be in the args, once.
-client.encryptCall({
+client.encryptCallArgs({
   address: contract,
   abi: testAbi,
   functionName: 'fnEncryptedInput',
@@ -289,7 +295,7 @@ client.encryptCall({
 
 // It goes where the function takes it, which need not be right after the encrypted inputs.
 // function fnProofBeforeExternals(bytes inputProof, externalEuint32 a)
-client.encryptCall({
+client.encryptCallArgs({
   address: contract,
   abi: testAbi,
   functionName: 'fnProofBeforeExternals',
@@ -298,7 +304,7 @@ client.encryptCall({
 
 // A function with no encrypted inputs is an error at `functionName`, and the error carries the reason.
 // function fnNoEncryptedInputs(uint8 value)
-client.encryptCall({
+client.encryptCallArgs({
   address: contract,
   abi: testAbi,
   // @ts-expect-error it has no encrypted parameters in this ABI
@@ -309,7 +315,7 @@ client.encryptCall({
 
 // An overloaded name is accepted when one of its overloads has encrypted inputs.
 // function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)
-client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: (proof) => [5n, proof] });
+client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: (proof) => [5n, proof] });
 
 // client.encryptInputs is unchanged: the hashes and the signature.
 const plainResult = client

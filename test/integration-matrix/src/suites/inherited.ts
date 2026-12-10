@@ -226,16 +226,16 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
 
       expect(result).toBe(testValue);
     });
-    it('Decrypt for View (with acp) - should encryptCall → store → decryptForView a value', async () => {
+    it('Decrypt for View (with acp) - should encryptCallArgs → store → decryptForView a value', async () => {
       await ctx.cofheClient.acp.createSelf({
         issuer: ctx.bobAccount.address,
         name: 'Decrypt View ACP',
       });
 
-      // encryptCall: the plain value and the proof placeholder go in, and the arguments come back with
+      // encryptCallArgs: the plain value and the proof placeholder go in, and the arguments come back with
       // the hash and the signature in place. setValueBatch(externalEuint32[] inValues, bytes signature).
       const setArgs = await ctx.cofheClient
-        .encryptCall({
+        .encryptCallArgs({
           address: ctx.contractAddress,
           abi: simpleTestAbi,
           functionName: 'setValueBatch',
@@ -276,7 +276,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
     const expectedViewValue = testValue + valueToAdd;
     it('decrypts a freshly produced on-chain ctHash with decryptForView right after the receipt', async () => {
       const addArgs = await ctx.cofheClient
-        .encryptCall({
+        .encryptCallArgs({
           address: ctx.contractAddress,
           abi: simpleTestAbi,
           functionName: 'addValueBatch',

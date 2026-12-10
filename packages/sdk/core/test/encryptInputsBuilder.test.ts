@@ -607,7 +607,7 @@ describe('EncryptInputsBuilder', () => {
         expect.objectContaining({
           code: CofheErrorCode.InvalidArgument,
           shortMessage:
-            'encryptCall: nothing to encrypt for "fnArrayContainsEncryptedInput": `inEuint32Array` is empty',
+            'encryptCallArgs: nothing to encrypt for "fnArrayContainsEncryptedInput": `inEuint32Array` is empty',
           context: { functionName: 'fnArrayContainsEncryptedInput', emptyParameters: ['inEuint32Array'] },
         })
       );
@@ -686,7 +686,7 @@ describe('EncryptInputsBuilder', () => {
       ).toThrow(
         expect.objectContaining({
           code: CofheErrorCode.InvalidArgument,
-          shortMessage: 'encryptCall: the proof is not in the args of "fnTwoBytesAfterRun"',
+          shortMessage: 'encryptCallArgs: the proof is not in the args of "fnTwoBytesAfterRun"',
         })
       );
     });

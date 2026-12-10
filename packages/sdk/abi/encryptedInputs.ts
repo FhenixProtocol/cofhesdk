@@ -33,7 +33,7 @@ import {
 
 /**
  * The arguments of a contract function as the contract takes them: each encrypted parameter as its
- * hash, and the signature argument included. This is the type of `args` in what `client.encryptCall`
+ * hash, and the signature argument included. This is the type of `args` in what `client.encryptCallArgs`
  * returns. Use it to type arguments that are ready for `writeContract`.
  *
  * @example
@@ -73,7 +73,7 @@ export type EncryptedInputsToInputs<T> = T extends AnyExternalHash
       };
 
 /**
- * The args of a function as a caller of `encryptCall` writes them: without the signature, which the
+ * The args of a function as a caller of `encryptCallArgs` writes them: without the signature, which the
  * SDK fills in. A function with no encrypted inputs keeps all its args. A function whose layout is
  * not the expected one has no valid args, so this is `never`.
  */
@@ -87,8 +87,8 @@ type ArgsWithoutSignature<params extends readonly AbiParameter[], args> =
     : never;
 
 /**
- * Why a function does not have the layout `encryptCall` expects. The layout is stated in the README
- * under "Which functions `encryptCall` handles".
+ * Why a function does not have the layout `encryptCallArgs` expects. The layout is stated in the README
+ * under "Which functions `encryptCallArgs` handles".
  *
  * - `no-encrypted-inputs`: nothing in the function is an `external*` parameter. Nothing is wrong
  *   with it, and it needs no encryption.
@@ -138,7 +138,7 @@ const LAYOUT_PROBLEM_IN_WORDS = {
 } as const satisfies Record<SignatureLayoutProblem, string>;
 
 const USE_ENCRYPT_INPUTS =
-  'Use client.encryptCall, where you say where the signature goes, or client.encryptInputs and place the results yourself.';
+  'Use client.encryptCallArgs, where you say where the signature goes, or client.encryptInputs and place the results yourself.';
 
 /** What to do instead, for each `SignatureLayoutProblem`. */
 const WHAT_TO_DO_INSTEAD = {
@@ -309,10 +309,10 @@ export type ParamsHaveExternalInput<params extends readonly AbiParameter[]> = pa
   : false;
 
 /**
- * The args of a function as a caller of `encryptCall` writes them: plain values where the contract
+ * The args of a function as a caller of `encryptCallArgs` writes them: plain values where the contract
  * takes encrypted ones, and no signature. The SDK encrypts the values and fills in the signature.
  *
- * `never` for a function whose layout is not the one `encryptCall` expects: see
+ * `never` for a function whose layout is not the one `encryptCallArgs` expects: see
  * `SignatureLayoutProblem`.
  *
  * @example

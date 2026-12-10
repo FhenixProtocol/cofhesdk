@@ -1,4 +1,4 @@
-// The args of `encryptCall` as a function of the proof: `(proof) => [100n, proof]`. Tried on the same
+// The args of `encryptCallArgs` as a function of the proof: `(proof) => [100n, proof]`. Tried on the same
 // test contract as the layout rule of the older helpers, to show which functions it serves.
 import type { Abi, ExtractAbiFunctionNames } from 'abitype';
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -14,8 +14,8 @@ import {
 import type { Error as CompileError } from '../utils';
 import { TestABI } from './TestABI';
 
-/** `client.encryptCall` as it would be typed, as far as the args go. */
-function encryptCall<
+/** `client.encryptCallArgs` as it would be typed, as far as the args go. */
+function encryptCallArgs<
   const abi extends Abi,
   name extends ExtractAbiFunctionNames<abi>,
   const args extends CallArgsWithProof<abi, name>,
@@ -38,7 +38,7 @@ const TO = '0x00000000000000000000000000000000000000aa';
 describe('functions the layout rule already handled', () => {
   it('a plain value, an encrypted input, then the proof', () => {
     // function fnBlendedInputsIncludingEncryptedInput(uint256 value, externalEuint32 inNumber, bytes inputProof)
-    const call = encryptCall({
+    const call = encryptCallArgs({
       abi: TestABI,
       functionName: 'fnBlendedInputsIncludingEncryptedInput',
       args: (proof) => [500n, 200n, proof],
@@ -49,7 +49,7 @@ describe('functions the layout rule already handled', () => {
 
   it('a value, a struct and an array side by side', () => {
     // function fnMixedFormsSideBySide(externalEuint32 a, ContainsEncryptedInput s, externalEuint32[] xs, bytes inputProof)
-    const call = encryptCall({
+    const call = encryptCallArgs({
       abi: TestABI,
       functionName: 'fnMixedFormsSideBySide',
       args: (proof) => [1n, { value: 7n, encryptedInput: 2n }, [], proof],
@@ -60,7 +60,7 @@ describe('functions the layout rule already handled', () => {
 
   it('an overloaded name: the args pick the encrypted overload', () => {
     // function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)
-    const call = encryptCall({ abi: TestABI, functionName: 'fnOverloaded', args: (proof) => [5n, proof] });
+    const call = encryptCallArgs({ abi: TestABI, functionName: 'fnOverloaded', args: (proof) => [5n, proof] });
     expect(call.place([HASH_1], PROOF)).toEqual([HASH_1, PROOF]);
   });
 });
@@ -68,7 +68,7 @@ describe('functions the layout rule already handled', () => {
 describe('functions the layout rule refused, and this form serves', () => {
   it('another parameter between two encrypted inputs', () => {
     // function fnNonContiguousExternals(externalEuint32 a, address to, externalEuint32 b, bytes signature)
-    const call = encryptCall({
+    const call = encryptCallArgs({
       abi: TestABI,
       functionName: 'fnNonContiguousExternals',
       args: (proof) => [1n, TO, 2n, proof],
@@ -78,14 +78,18 @@ describe('functions the layout rule refused, and this form serves', () => {
 
   it('the proof before the encrypted input', () => {
     // function fnProofBeforeExternals(bytes inputProof, externalEuint32 a)
-    const call = encryptCall({ abi: TestABI, functionName: 'fnProofBeforeExternals', args: (proof) => [proof, 1n] });
+    const call = encryptCallArgs({
+      abi: TestABI,
+      functionName: 'fnProofBeforeExternals',
+      args: (proof) => [proof, 1n],
+    });
     expect(call.place([HASH_1], PROOF)).toEqual([PROOF, HASH_1]);
   });
 
   it('the proof inside a struct', () => {
     // struct SignatureInside { externalEuint32 a; bytes signature; }
     // function fnSignatureInsideStruct(SignatureInside bundle)
-    const call = encryptCall({
+    const call = encryptCallArgs({
       abi: TestABI,
       functionName: 'fnSignatureInsideStruct',
       args: (proof) => [{ a: 1n, signature: proof }],
@@ -97,7 +101,7 @@ describe('functions the layout rule refused, and this form serves', () => {
 describe('the function no check could catch: two `bytes` after the encrypted input', () => {
   // function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
   it('the proof goes where the caller put it, and `data` keeps its value', () => {
-    const call = encryptCall({
+    const call = encryptCallArgs({
       abi: TestABI,
       functionName: 'fnTwoBytesAfterRun',
       args: (proof) => [1n, '0x1234', proof],
@@ -106,7 +110,7 @@ describe('the function no check could catch: two `bytes` after the encrypted inp
   });
 
   it('⚠ still possible: the caller puts the proof in `data`. It compiles and runs', () => {
-    const call = encryptCall({
+    const call = encryptCallArgs({
       abi: TestABI,
       functionName: 'fnTwoBytesAfterRun',
       args: (proof) => [1n, proof, '0x1234'],
@@ -121,7 +125,7 @@ describe('what is still refused', () => {
 
   it('a function with no encrypted inputs, at `functionName`', () => {
     expect(() =>
-      encryptCall({
+      encryptCallArgs({
         abi: TestABI,
         // @ts-expect-error it has no encrypted inputs
         functionName: 'fnNoEncryptedInputs',
@@ -132,7 +136,7 @@ describe('what is still refused', () => {
 
   it('the proof left out', () => {
     expect(() =>
-      encryptCall({
+      encryptCallArgs({
         abi: TestABI,
         functionName: 'fnTwoBytesAfterRun',
         // @ts-expect-error the proof is not in the args
@@ -144,7 +148,7 @@ describe('what is still refused', () => {
   it('the proof placed twice, which is what a function with two proofs would need', () => {
     // function fnTwoRunsTwoProofs(externalEuint32 a, bytes proofA, externalEuint32 b, bytes proofB)
     expect(() =>
-      encryptCall({
+      encryptCallArgs({
         abi: TestABI,
         functionName: 'fnTwoRunsTwoProofs',
         // @ts-expect-error the proof is in the args more than once
@@ -156,7 +160,7 @@ describe('what is still refused', () => {
   it('the proof in a parameter that is not `bytes`', () => {
     // function fnBytes32AfterEncryptedInput(externalEuint32 a, bytes32 salt)
     expect(() =>
-      encryptCall({
+      encryptCallArgs({
         abi: TestABI,
         functionName: 'fnBytes32AfterEncryptedInput',
         // @ts-expect-error `salt` is a bytes32: it does not take the proof
@@ -168,7 +172,7 @@ describe('what is still refused', () => {
   it('a function with no parameter for the proof', () => {
     // function fnMissingProofSlot(externalEuint32 amount)
     expect(() =>
-      encryptCall({
+      encryptCallArgs({
         abi: TestABI,
         functionName: 'fnMissingProofSlot',
         // @ts-expect-error the proof is not in the args, and there is nowhere to put it
@@ -178,7 +182,7 @@ describe('what is still refused', () => {
   });
 
   it('a plain value of the wrong type', () => {
-    encryptCall({
+    encryptCallArgs({
       abi: TestABI,
       functionName: 'fnProofBeforeExternals',
       // @ts-expect-error an externalEuint32 takes a bigint or a string, not a boolean
@@ -188,7 +192,7 @@ describe('what is still refused', () => {
 
   it('the proof used as a string: the placeholder is not one', () => {
     expect(() =>
-      encryptCall({
+      encryptCallArgs({
         abi: TestABI,
         functionName: 'fnTwoBytesAfterRun',
         // @ts-expect-error the placeholder is not a hex string

@@ -195,7 +195,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     return new EncryptInputsBuilder({ ...encryptBuilderParams(), inputs });
   }
 
-  function encryptCall<
+  function encryptCallArgs<
     const TAbi extends Abi | readonly unknown[],
     TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
     const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,
@@ -528,7 +528,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     connect,
     disconnect,
     encryptInputs,
-    encryptCall,
+    encryptCallArgs,
     decryptForView,
     /**
      * @deprecated Use `decryptForView` instead. Kept for backward compatibility.

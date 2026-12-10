@@ -7,12 +7,12 @@ description: Send encrypted inputs to on-chain functions
 
 This page covers the “encrypt → write tx” flow: you have plain values, and a contract function that takes some of them encrypted.
 
-The way to do it is `client.encryptCall`. You describe the contract call with plain values, and it returns the arguments with the encrypted values and their signature in place, ready to send. The SDK reads the ABI to see which arguments are encrypted, so you do not choose an encrypted type or place the signature yourself.
+The way to do it is `client.encryptCallArgs`. You describe the contract call with plain values, and it returns the arguments with the encrypted values and their signature in place, ready to send. The SDK reads the ABI to see which arguments are encrypted, so you do not choose an encrypted type or place the signature yourself.
 
 The flow is as follows:
 
 1. Ensure your contract function accepts `external*` handles, followed by a `bytes` parameter carrying the shared signature.
-2. Pass the call, with plain values, to `encryptCall`.
+2. Pass the call, with plain values, to `encryptCallArgs`.
 3. Send the call with the arguments it returns.
 
 If you need the encrypted values themselves and not a call, see [When you need more control: `encryptInputs`](#when-you-need-more-control-encryptinputs).
@@ -23,7 +23,7 @@ If you need the encrypted values themselves and not a call, see [When you need m
 
 2. Your contract function must accept `external*` handles (`externalEbool`, `externalEuint32`, etc.) plus a `bytes` parameter carrying the shared batch signature. Convention is to place the `bytes` immediately after the handle it authenticates — `FHE.asEuintXX(hash, proof)` is a pair. Other arguments may follow.
 
-3. Have the contract's ABI as the compiler produced it (the JSON in your build artifacts). `encryptCall` finds the encrypted parameters by their `internalType`, such as `externalEuint32`. An ABI written by hand with `parseAbi` does not carry that.
+3. Have the contract's ABI as the compiler produced it (the JSON in your build artifacts). `encryptCallArgs` finds the encrypted parameters by their `internalType`, such as `externalEuint32`. An ABI written by hand with `parseAbi` does not carry that.
 
 ## Example: encrypt and call a contract
 
@@ -71,7 +71,7 @@ const encryptedCounterAbi = [
 
 // 1) Describe the call with plain values. `proof` stands for the signature: put it where the function takes it.
 const args = await cofheClient
-  .encryptCall({
+  .encryptCallArgs({
     address: encryptedCounterAddress,
     abi: encryptedCounterAbi,
     functionName: 'setCount',
@@ -97,7 +97,7 @@ What you get back and what you can set:
 - **The result** is the argument list, typed from the ABI: plain arguments are unchanged, each encrypted one is its hash, and the signature is where you put `proof`.
 - **`args` is a function.** It takes `proof` and returns every argument: a plain value for each encrypted input, and `proof` in the `bytes` parameter the contract verifies the inputs with. `proof` is a placeholder that the SDK replaces with the signature, so pass it on as it is, once.
 - **Mixed arguments** work the same way. For `function add(uint256 a, externalEuint32 b, bytes signature)` you pass `args: (proof) => [100n, 42n, proof]` and get `[100n, hash, signature]`.
-- **The consuming contract** is the contract you call. If a different contract calls `FHE.asEuint*` with these inputs, name it: `.encryptCall({...}).setConsumingContract(otherAddress)`.
+- **The consuming contract** is the contract you call. If a different contract calls `FHE.asEuint*` with these inputs, name it: `.encryptCallArgs({...}).setConsumingContract(otherAddress)`.
 - **Builder options** such as `.onStep(...)` and `.setAccount(...)` are the same as for `encryptInputs`; see the [builder API](./encrypting-inputs.mdx#builder-api).
 - **With ethers** or any other way of sending, spread the arguments: `contract.setCount(...args)`.
 
@@ -111,7 +111,7 @@ handled; use `encryptInputs` for it.
 
 ## When you need more control: `encryptInputs`
 
-`encryptCall` is built on [`encryptInputs`](./encrypting-inputs.mdx), which encrypts a list of values and returns a `[...hashes, signature]` tuple — one `external*` handle per input, followed by the single signature for the batch. Use it directly when:
+`encryptCallArgs` is built on [`encryptInputs`](./encrypting-inputs.mdx), which encrypts a list of values and returns a `[...hashes, signature]` tuple — one `external*` handle per input, followed by the single signature for the batch. Use it directly when:
 
 - you want the hashes themselves, for example to store them or to pass them to something that is not one contract call;
 - you do not have the compiler's ABI, only a hand-written one;
@@ -158,11 +158,11 @@ const hash = await walletClient.writeContract({
 await publicClient.waitForTransactionReceipt({ hash });
 ```
 
-The two steps that `encryptCall` adds around this are exported from `@cofhe/sdk/abi` as `extractEncryptableValues` and `insertEncryptedValues`, for code that needs them separately. `@cofhe/abi` re-exports the same functions.
+The two steps that `encryptCallArgs` adds around this are exported from `@cofhe/sdk/abi` as `extractEncryptableValues` and `insertEncryptedValues`, for code that needs them separately. `@cofhe/abi` re-exports the same functions.
 
 ## Common pitfalls
 
-- **An ABI without `internalType`**: `encryptCall` needs the compiler's JSON ABI. With a hand-written ABI it finds no encrypted parameters and throws `INVALID_ARGUMENT`, so that plain values are never sent where the contract expects encrypted ones.
+- **An ABI without `internalType`**: `encryptCallArgs` needs the compiler's JSON ABI. With a hand-written ABI it finds no encrypted parameters and throws `INVALID_ARGUMENT`, so that plain values are never sent where the contract expects encrypted ones.
 - **Missing or misplaced signature parameter**: a contract function with `external*` inputs needs a plain `bytes` parameter immediately after them to receive the shared batch signature. Other arguments may follow it, but the encrypted parameters themselves must be adjacent.
 - **Wrong account / chain**: encrypted inputs are authorized for a specific `account + chainId`. If you encrypt under the wrong wallet/network, the contract call may revert.
 - **Wrong `Encryptable` type** (`encryptInputs` only): the `Encryptable.*` factory must match the Solidity parameter type (`externalEuint32` vs `externalEuint64`, etc).

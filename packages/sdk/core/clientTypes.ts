@@ -60,7 +60,7 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
   disconnect(): void;
   /**
    * The lower-level way to encrypt: you choose the type of each value and place the results yourself.
-   * To encrypt the arguments of a contract call, prefer `encryptCall`. Use this when you need the
+   * To encrypt the arguments of a contract call, prefer `encryptCallArgs`. Use this when you need the
    * hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
    *
    * Encrypts values so a contract can take them as `externalEuint*` / `externalEbool` /
@@ -100,7 +100,7 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    *
    * @example
    * const args = await client
-   *   .encryptCall({ address, abi, functionName: 'add', args: (proof) => [100n, 42n, proof] })
+   *   .encryptCallArgs({ address, abi, functionName: 'add', args: (proof) => [100n, 42n, proof] })
    *   .execute();
    * await walletClient.writeContract({ address, abi, functionName: 'add', args });
    *
@@ -108,7 +108,7 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    * the proof is not in the args exactly once in a `bytes` parameter, there is nothing to encrypt, or a
    * value does not fit its type. Otherwise as `encryptInputs`.
    */
-  encryptCall<
+  encryptCallArgs<
     const TAbi extends Abi | readonly unknown[],
     TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
     const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,

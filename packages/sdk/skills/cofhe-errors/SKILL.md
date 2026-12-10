@@ -143,11 +143,11 @@ A value the SDK cannot use. The message and `hint` say which; the usual cases:
 - **`can only be selected once`** / **`cannot call … after …`**: a `decryptForTx` builder had its ACP mode chosen twice. Start a new `client.decryptForTx(...)`.
 - **`setAccessDeniedRetryTimeout(timeoutMs) expects …`**: pass milliseconds, 0 or more.
 
-#### encryptCall refuses a call
+#### encryptCallArgs refuses a call
 
-`client.encryptCall` takes `args` as a function of the proof: `args: (proof) => [100n, 42n, proof]`. It returns every argument of the call, with a plain value for each encrypted input and `proof` in the `bytes` parameter the contract verifies the inputs with. `proof` is a placeholder for the signature. The compiler reports most of these cases too.
+`client.encryptCallArgs` takes `args` as a function of the proof: `args: (proof) => [100n, 42n, proof]`. It returns every argument of the call, with a plain value for each encrypted input and `proof` in the `bytes` parameter the contract verifies the inputs with. `proof` is a placeholder for the signature. The compiler reports most of these cases too.
 
-- **`the proof is not in the args`**: `args` returned no `proof`. Put it where the function takes the signature: `(proof) => [100n, proof]`. If the function has no `bytes` parameter for it, `encryptCall` cannot serve it.
+- **`the proof is not in the args`**: `args` returned no `proof`. Put it where the function takes the signature: `(proof) => [100n, proof]`. If the function has no `bytes` parameter for it, `encryptCallArgs` cannot serve it.
 - **`the proof is in the args … times`**: one proof covers all the encrypted inputs of a call, so it goes in once. A function that takes two signatures needs `client.encryptInputs` once for each group of inputs.
 - **`the proof is in "…", which is … not bytes`**: `proof` was put in a parameter of another type. Move it to the `bytes` parameter.
 - **`does not take … argument(s) in this ABI`**: return one value for each parameter of the function, `proof` included.
@@ -164,7 +164,7 @@ Thrown by `extractEncryptableValues` and `insertEncryptedValues`, whose caller l
 | `no-signature-after-encrypted-inputs` | has nothing after its encrypted inputs                    |
 | `not-bytes-after-encrypted-inputs`    | has something other than `bytes` after them               |
 
-Use `client.encryptCall`, where you say where the signature goes. Or use `client.encryptInputs` and place the results yourself:
+Use `client.encryptCallArgs`, where you say where the signature goes. Or use `client.encryptInputs` and place the results yourself:
 
 ```ts
 const [a, b, signature] = await client

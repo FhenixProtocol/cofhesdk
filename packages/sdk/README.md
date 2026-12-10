@@ -56,12 +56,12 @@ function setValue(externalEuint32[] memory inValues, bytes memory signature) ext
 }
 ```
 
-`encryptCall` is the way to do it. Describe the call with plain values, and it returns the arguments with the encrypted values and their signature in place:
+`encryptCallArgs` is the way to do it. Describe the call with plain values, and it returns the arguments with the encrypted values and their signature in place:
 
 ```ts
 // Plain values in. `proof` stands for the signature: put it where the function takes it.
 const args = await client
-  .encryptCall({ address: contractAddress, abi, functionName: 'setValue', args: (proof) => [[42n], proof] })
+  .encryptCallArgs({ address: contractAddress, abi, functionName: 'setValue', args: (proof) => [[42n], proof] })
   .execute();
 
 await walletClient.writeContract({ address: contractAddress, abi, functionName: 'setValue', args });
@@ -72,7 +72,7 @@ await walletClient.writeContract({ address: contractAddress, abi, functionName: 
 - The called contract is the consuming contract: the one that calls `FHE.asEuint*`, and the only one the signature works for. `.setConsumingContract(other)` overrides it.
 - With ethers, spread the arguments: `contract.setValue(...args)`.
 
-### Which functions `encryptCall` handles
+### Which functions `encryptCallArgs` handles
 
 Any function with encrypted inputs and one `bytes` parameter for their signature. You say where the signature goes, so the parameters may be in any order:
 
@@ -103,7 +103,7 @@ The SDK recognises an encrypted parameter only by its `internalType`. Without th
 
 ### When you need more control: `encryptInputs`
 
-`encryptInputs` is the lower level under `encryptCall`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
+`encryptInputs` is the lower level under `encryptCallArgs`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
 
 ```ts
 import { Encryptable } from '@cofhe/sdk';

@@ -34,7 +34,7 @@ import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { type KeysStorage } from '../keyStore.js';
 
 /**
- * A contract call for `client.encryptCall`: the contract, the ABI, the function, and the arguments.
+ * A contract call for `client.encryptCallArgs`: the contract, the ABI, the function, and the arguments.
  * Use the type for a call that you build before passing it on.
  */
 export type EncryptCall<
@@ -133,7 +133,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
    * The builder for a contract call. The ABI says which arguments are encrypted: their plain values
    * become the items to encrypt, and `execute()` resolves to the arguments with the hashes and the
    * signature in place. The called contract is the consuming contract unless `setConsumingContract`
-   * changes it. `client.encryptCall` calls this.
+   * changes it. `client.encryptCallArgs` calls this.
    */
   static forCall<
     const TAbi extends Abi | readonly unknown[],

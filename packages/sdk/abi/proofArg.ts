@@ -1,4 +1,4 @@
-// The args of `client.encryptCall`: a function that takes the proof and returns every argument, with
+// The args of `client.encryptCallArgs`: a function that takes the proof and returns every argument, with
 // the proof where the contract takes it.
 //
 //   args: (proof) => [100n, 50n, proof, true]
@@ -19,7 +19,7 @@ import {
 import { extractArrayParameterType, isAbiFunction, tupleComponentsAreNamed, type Error as CompileError } from './utils';
 
 /**
- * Stands for the proof in the args of `encryptCall`, until the proof exists. It is not a hex string:
+ * Stands for the proof in the args of `encryptCallArgs`, until the proof exists. It is not a hex string:
  * it can only be passed on, to the slot where the contract takes the proof.
  */
 export class InputProof {
@@ -33,7 +33,7 @@ export class InputProof {
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 /**
- * The args of a function as the caller of `encryptCall` returns them: plain values for the encrypted
+ * The args of a function as the caller of `encryptCallArgs` returns them: plain values for the encrypted
  * inputs, and the proof allowed wherever the function takes `bytes`, at the top or in a struct.
  */
 export type CallArgsWithProof<
@@ -82,11 +82,11 @@ type HoldsProof<arg> =
 // prettier-ignore
 export type ProofPlacedOnce<args extends readonly unknown[]> =
     CountProofs<args> extends 1 ? args
-  : CountProofs<args> extends 0 ? CompileError<'encryptCall: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'>
-  :                               CompileError<'encryptCall: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'>;
+  : CountProofs<args> extends 0 ? CompileError<'encryptCallArgs: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'>
+  :                               CompileError<'encryptCallArgs: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'>;
 
 /**
- * Why `encryptCall` cannot handle a function, as a sentence for the compiler to show at the function's
+ * Why `encryptCallArgs` cannot handle a function, as a sentence for the compiler to show at the function's
  * name, or `never` if it can. There is one reason: the function has no encrypted inputs. An
  * overloaded name is handled when one of its overloads has some.
  */
@@ -97,7 +97,7 @@ export type ProofCallProblem<
 > = abi extends Abi
   ? true extends (abiFunction extends unknown ? ParamsHaveExternalInput<abiFunction['inputs']> : never)
     ? never
-    : `encryptCall: the function "${functionName}" has no encrypted parameters in this ABI. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output.`
+    : `encryptCallArgs: the function "${functionName}" has no encrypted parameters in this ABI. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output.`
   : never;
 
 // ─── Runtime ─────────────────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ export function readCallWithProof(
   const abiFunction = pickFunction(abi, functionName, written.length);
   if (abiFunction == null) {
     throw refuse(
-      `encryptCall: "${functionName}" does not take ${written.length} argument(s) in this ABI`,
+      `encryptCallArgs: "${functionName}" does not take ${written.length} argument(s) in this ABI`,
       'Return one value for each parameter of the function, the proof included.',
       { functionName, argCount: written.length }
     );
@@ -190,7 +190,7 @@ export function readCallWithProof(
   // call as it is would put plain values where the contract expects encrypted ones, so stop here.
   if (encryptedParameters.length === 0) {
     throw refuse(
-      `encryptCall: the function "${functionName}" has no encrypted parameters in this ABI`,
+      `encryptCallArgs: the function "${functionName}" has no encrypted parameters in this ABI`,
       "Pass the JSON ABI from the compiler's output: its `internalType` fields (`externalEuint32`, ...) mark the encrypted parameters. An ABI written with `parseAbi` does not have them. For a function without encrypted inputs, call `writeContract` directly.",
       { functionName }
     );
@@ -214,7 +214,7 @@ export function readCallWithProof(
   if (items.length === 0) {
     const named = encryptedParameters.map((name) => `\`${name}\``).join(', ');
     throw refuse(
-      `encryptCall: nothing to encrypt for "${functionName}": ${named} ${encryptedParameters.length === 1 ? 'is' : 'are'} empty`,
+      `encryptCallArgs: nothing to encrypt for "${functionName}": ${named} ${encryptedParameters.length === 1 ? 'is' : 'are'} empty`,
       'Pass at least one value to encrypt. If there is nothing to send, skip the call.',
       { functionName, emptyParameters: encryptedParameters }
     );
@@ -223,8 +223,8 @@ export function readCallWithProof(
   if (proofSlots.length !== 1) {
     throw refuse(
       proofSlots.length === 0
-        ? `encryptCall: the proof is not in the args of "${functionName}"`
-        : `encryptCall: the proof is in the args of "${functionName}" ${proofSlots.length} times`,
+        ? `encryptCallArgs: the proof is not in the args of "${functionName}"`
+        : `encryptCallArgs: the proof is in the args of "${functionName}" ${proofSlots.length} times`,
       'Put the proof once, where the function takes it: (proof) => [100n, proof]. One proof covers all the encrypted inputs of a call.',
       { functionName, proofCount: proofSlots.length }
     );
@@ -232,7 +232,7 @@ export function readCallWithProof(
   const [slot] = proofSlots;
   if (slot.type !== 'bytes') {
     throw refuse(
-      `encryptCall: the proof is in "${slot.name ?? slot.type}" of "${functionName}", which is \`${slot.type}\`, not \`bytes\``,
+      `encryptCallArgs: the proof is in "${slot.name ?? slot.type}" of "${functionName}", which is \`${slot.type}\`, not \`bytes\``,
       'Put the proof in the `bytes` parameter the contract verifies the inputs with.',
       { functionName, parameter: slot.name, type: slot.type }
     );

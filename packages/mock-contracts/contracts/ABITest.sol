@@ -21,7 +21,7 @@ import '@fhenixprotocol/cofhe-contracts/FHE.sol';
 //   BrokenLayoutDetectable    rejected, with the reason
 //   BrokenLayoutUndetectable  should be rejected, but nothing in the ABI shows it
 //   NoEncryptedInputs         nothing to encrypt
-// `client.encryptCall` does not use the layout: its caller says where the signature goes, so it
+// `client.encryptCallArgs` does not use the layout: its caller says where the signature goes, so it
 // serves every function here that has encrypted inputs and one `bytes` parameter for the signature.
 // The SDK's tests run over each contract's ABI as a whole, so a function added to one of them is
 // tested without further work. `ABITest` inherits all four and adds the outputs and events.
@@ -64,7 +64,7 @@ struct SignatureInside {
   bytes signature;
 }
 
-// Functions with the expected layout. `encryptCall` handles every one of them.
+// Functions with the expected layout. `encryptCallArgs` handles every one of them.
 contract ExpectedLayout {
   function fnEncryptedInput(externalEuint32 inNumber, bytes memory inputProof) public {}
 
@@ -147,7 +147,7 @@ contract ExpectedLayout {
 }
 
 // Functions whose layout is not the expected one, in a way the ABI shows. The helpers reject them
-// and name the reason. `encryptCall` serves most of them, since its caller places the signature.
+// and name the reason. `encryptCallArgs` serves most of them, since its caller places the signature.
 contract BrokenLayoutDetectable {
   // A plain parameter sits between the encrypted inputs.
   function fnNonContiguousExternals(
@@ -184,7 +184,7 @@ contract BrokenLayoutDetectable {
 // Functions whose layout is not the expected one, in a way the ABI does not show. A signature is a
 // plain `bytes`, so the first `bytes` after the encrypted inputs is taken as the signature whether
 // or not it is one. The helpers accept these and fill the wrong parameter. The tests pin that
-// behaviour so that a change to it is noticed. With `encryptCall` the caller chooses the parameter.
+// behaviour so that a change to it is noticed. With `encryptCallArgs` the caller chooses the parameter.
 contract BrokenLayoutUndetectable {
   // `data` sits where the signature belongs.
   function fnTwoBytesAfterRun(externalEuint32 a, bytes memory data, bytes memory inputProof) public {}
@@ -193,7 +193,7 @@ contract BrokenLayoutUndetectable {
 // Functions with nothing for a client to encrypt.
 //
 // This is a group of its own because the outcome differs from both of the others. The layout is not
-// wrong: there is nothing to lay out, and nothing to encrypt. `encryptCall` refuses these and sends
+// wrong: there is nothing to lay out, and nothing to encrypt. `encryptCallArgs` refuses these and sends
 // the caller to a plain contract write.
 //
 // It is also where an ABI without `internalType` ends up: its encrypted parameters cannot be
