@@ -537,13 +537,13 @@ describe('EncryptInputsBuilder', () => {
         .setConsumingContract(tokenAddress)
         .execute();
 
-      // The caller passes the plain values: `value` and `inNumber`. No signature argument, and no
-      // setConsumingContract: the called contract is the consuming contract.
+      // The caller passes the plain values, `value` and `inNumber`, and puts the proof where the
+      // function takes it. No setConsumingContract: the called contract is the consuming contract.
       const request = await EncryptInputsBuilder.forCall(params, {
         address: tokenAddress,
         abi: TestABI,
         functionName: 'fnBlendedInputsIncludingEncryptedInput',
-        args: [500n, 200n],
+        args: (proof) => [500n, 200n, proof],
       }).execute();
 
       // The arguments are typed from the ABI: uint256, externalEuint32, bytes.
@@ -560,12 +560,13 @@ describe('EncryptInputsBuilder', () => {
     it('signs for another consuming contract when one is set', async () => {
       const { inputs: _inputs, ...params } = createDefaultParams();
       const otherContract = '0x00000000000000000000000000000000000000aa';
-      const call = {
-        address: tokenAddress,
-        abi: TestABI,
-        functionName: 'fnEncryptedInput',
-        args: [5n],
-      } as const;
+      const call = () =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnEncryptedInput',
+          args: (proof) => [5n, proof],
+        });
 
       // The signature is bound to the consuming contract, so the plain form shows what to expect.
       const signatureFor = async (consumingContract: string) =>
@@ -575,8 +576,8 @@ describe('EncryptInputsBuilder', () => {
             .execute()
         )[1];
 
-      const byDefault = await EncryptInputsBuilder.forCall(params, call).execute();
-      const overridden = await EncryptInputsBuilder.forCall(params, call).setConsumingContract(otherContract).execute();
+      const byDefault = await call().execute();
+      const overridden = await call().setConsumingContract(otherContract).execute();
 
       expect(byDefault.args[1]).toEqual(await signatureFor(tokenAddress));
       expect(overridden.args[1]).toEqual(await signatureFor(otherContract));
@@ -594,7 +595,7 @@ describe('EncryptInputsBuilder', () => {
           abi: TestABI,
           // @ts-expect-error the compiler refuses this function too: it has no encrypted inputs
           functionName: 'fnNoEncryptedInputs',
-          args: [5],
+          args: () => [5],
         })
       ).toThrow(expect.objectContaining({ code: CofheErrorCode.InvalidArgument }));
     });
@@ -607,7 +608,7 @@ describe('EncryptInputsBuilder', () => {
           address: tokenAddress,
           abi: TestABI,
           functionName: 'fnArrayContainsEncryptedInput',
-          args: [[]],
+          args: (proof) => [[], proof],
         });
       expect(call).toThrow(
         expect.objectContaining({
@@ -628,7 +629,7 @@ describe('EncryptInputsBuilder', () => {
           address: tokenAddress,
           abi: TestABI,
           functionName: 'fnStructArrayContainsEncryptedInput',
-          args: [[]],
+          args: (proof) => [[], proof],
         })
       ).toThrow(expect.objectContaining({ context: expect.objectContaining({ emptyParameters: ['orders'] }) }));
     });
@@ -641,7 +642,7 @@ describe('EncryptInputsBuilder', () => {
           address: tokenAddress,
           abi: TestABI,
           functionName: 'fnMixedFormsSideBySide',
-          args: [1n, { value: 2n, encryptedInput: 3n }, []],
+          args: (proof) => [1n, { value: 2n, encryptedInput: 3n }, [], proof],
         })
       ).not.toThrow();
     });
@@ -654,9 +655,47 @@ describe('EncryptInputsBuilder', () => {
           abi: TestABI,
           // @ts-expect-error the compiler refuses this function too: it has no encrypted inputs
           functionName: 'fnNoEncryptedInputs',
-          args: [5],
+          args: () => [5],
         })
       ).toThrow(/has no encrypted parameters in this ABI/);
+    });
+
+    it('serves a function whose proof is not right after its encrypted inputs', async () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      const [hashA, hashB, signature] = await new EncryptInputsBuilder({
+        ...params,
+        inputs: [Encryptable.uint32(1n), Encryptable.uint32(2n)],
+      })
+        .setConsumingContract(tokenAddress)
+        .execute();
+
+      // function fnNonContiguousExternals(externalEuint32 a, address to, externalEuint32 b, bytes signature)
+      const request = await EncryptInputsBuilder.forCall(params, {
+        address: tokenAddress,
+        abi: TestABI,
+        functionName: 'fnNonContiguousExternals',
+        args: (proof) => [1n, tokenAddress, 2n, proof],
+      }).execute();
+
+      expect(request.args).toEqual([hashA, tokenAddress, hashB, signature]);
+    });
+
+    it('refuses args without the proof, and says where to put it', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnTwoBytesAfterRun',
+          // @ts-expect-error the proof is not in the args
+          args: () => [1n, '0x1234', '0x5678'],
+        })
+      ).toThrow(
+        expect.objectContaining({
+          code: CofheErrorCode.InvalidArgument,
+          shortMessage: 'encryptCall: the proof is not in the args of "fnTwoBytesAfterRun"',
+        })
+      );
     });
 
     it('rejects a plain value of the wrong type at compile time', () => {
@@ -666,7 +705,7 @@ describe('EncryptInputsBuilder', () => {
         abi: TestABI,
         functionName: 'fnBlendedInputsIncludingEncryptedInput',
         // @ts-expect-error inNumber is a uint32: a bigint or a string, not a boolean
-        args: [500n, true],
+        args: (proof) => [500n, true, proof],
       });
     });
   });

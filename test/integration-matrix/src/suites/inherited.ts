@@ -232,14 +232,14 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         name: 'Decrypt View ACP',
       });
 
-      // encryptCall: the plain value goes in, and the call comes back with the hash and the
-      // signature in place. setValueBatch(externalEuint32[] inValues, bytes signature).
+      // encryptCall: the plain value and the proof placeholder go in, and the call comes back with
+      // the hash and the signature in place. setValueBatch(externalEuint32[] inValues, bytes signature).
       const request = await ctx.cofheClient
         .encryptCall({
           address: ctx.contractAddress,
           abi: simpleTestAbi,
           functionName: 'setValueBatch',
-          args: [[testValue]],
+          args: (proof) => [[testValue], proof],
         })
         .execute();
 
@@ -277,7 +277,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
           address: ctx.contractAddress,
           abi: simpleTestAbi,
           functionName: 'addValueBatch',
-          args: [[valueToAdd]],
+          args: (proof) => [[valueToAdd], proof],
         })
         .execute();
 

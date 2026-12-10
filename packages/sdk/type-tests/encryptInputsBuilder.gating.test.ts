@@ -251,7 +251,7 @@ const contract = '0x0000000000000000000000000000000000000001';
 
 // No setConsumingContract needed: the called contract is the default.
 const request = client
-  .encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] })
+  .encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: (proof) => [5n, proof] })
   .execute();
 type _CallArgs = Assert<Equals<Awaited<typeof request>['args'], readonly [CallExternalUint32Hash, `0x${string}`]>>;
 
@@ -261,36 +261,50 @@ async function _send() {
 }
 
 // The plain value has to match the encrypted parameter's type.
-// @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
-client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [true] });
-
-// The function name has to be one of the ABI's write functions.
-// @ts-expect-error no such function in the ABI
-client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInpt', args: [5n] });
-
-// A function encryptCall cannot handle is an error at `functionName`, and the error carries the reason.
-// function fnMissingProofSlot(externalEuint32 amount)
 client.encryptCall({
   address: contract,
   abi: testAbi,
-  // @ts-expect-error no parameter follows its encrypted inputs to take the signature
-  functionName: 'fnMissingProofSlot',
-  // Not an error of its own: the args of a refused function are left unchecked.
-  args: [5n],
+  functionName: 'fnEncryptedInput',
+  // @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
+  args: (proof) => [true, proof],
 });
 
+// The function name has to be one of the ABI's write functions.
+// @ts-expect-error no such function in the ABI
+client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInpt', args: (proof) => [5n, proof] });
+
+// The proof has to be in the args, once.
+client.encryptCall({
+  address: contract,
+  abi: testAbi,
+  functionName: 'fnEncryptedInput',
+  // @ts-expect-error the proof is not in the args
+  args: () => [5n, '0x'],
+});
+
+// It goes where the function takes it, which need not be right after the encrypted inputs.
+// function fnProofBeforeExternals(bytes inputProof, externalEuint32 a)
+client.encryptCall({
+  address: contract,
+  abi: testAbi,
+  functionName: 'fnProofBeforeExternals',
+  args: (proof) => [proof, 5n],
+});
+
+// A function with no encrypted inputs is an error at `functionName`, and the error carries the reason.
 // function fnNoEncryptedInputs(uint8 value)
 client.encryptCall({
   address: contract,
   abi: testAbi,
-  // @ts-expect-error it has no encrypted inputs
+  // @ts-expect-error it has no encrypted parameters in this ABI
   functionName: 'fnNoEncryptedInputs',
-  args: [5],
+  // Not an error of its own: the args of a refused function are left unchecked.
+  args: () => [5],
 });
 
-// An overloaded name is accepted when one of its overloads can be handled.
+// An overloaded name is accepted when one of its overloads has encrypted inputs.
 // function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)
-client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: [5n] });
+client.encryptCall({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: (proof) => [5n, proof] });
 
 // client.encryptInputs is unchanged: the hashes and the signature.
 const plainResult = client

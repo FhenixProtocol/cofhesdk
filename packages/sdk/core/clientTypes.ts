@@ -1,4 +1,5 @@
 // TODO: Extract client types to its own file, keep this one as primitives
+import type { CallArgsWithProof } from '../abi/proofArg.js';
 import { type ContractFunctionName, type Hex, type PublicClient, type WalletClient } from 'viem';
 import { type CofheConfig } from './config.js';
 import { type DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
@@ -86,8 +87,9 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
   encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
   /**
    * The way to send encrypted inputs to a contract. Pass the call (the contract, the ABI, the function
-   * name) with the arguments as plain values and without the signature argument. The SDK finds the
-   * encrypted parameters in the ABI, encrypts them, and returns the call ready to send.
+   * name) and `args`, a function that takes the proof and returns every argument: a plain value for
+   * each encrypted input, and the proof where the contract takes it. The SDK finds the encrypted
+   * parameters in the ABI, encrypts them, and returns the call ready to send.
    *
    * `abi` must be the JSON ABI from the compiler's output: its `internalType` fields mark the encrypted
    * parameters.
@@ -97,18 +99,20 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    *
    * @example
    * const request = await client
-   *   .encryptCall({ address, abi, functionName: 'add', args: [100n, 42n] })
+   *   .encryptCall({ address, abi, functionName: 'add', args: (proof) => [100n, 42n, proof] })
    *   .execute();
    * await walletClient.writeContract(request);
    *
    * @throws {CofheError} `INVALID_ARGUMENT` when the function has no encrypted parameters in the ABI,
-   * or a value does not fit its type. Otherwise as `encryptInputs`.
+   * the proof is not in the args exactly once in a `bytes` parameter, there is nothing to encrypt, or a
+   * value does not fit its type. Otherwise as `encryptInputs`.
    */
   encryptCall<
     const TAbi extends Abi | readonly unknown[],
     TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
+    const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,
   >(
-    call: EncryptCall<TAbi, TFunctionName>
+    call: EncryptCall<TAbi, TFunctionName, TArgs>
   ): EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>>;
   /**
    * @deprecated Use `decryptForView` instead. Kept for backward compatibility.

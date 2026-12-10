@@ -1,3 +1,4 @@
+import type { CallArgsWithProof } from '../abi/proofArg.js';
 import type { CreateSelfACPOptions, CreateSharingACPOptions, ImportSharedACPOptions } from '@/acps';
 import { decodeShareMetadata, shareAppKey, verifyShareLabels } from '@/acps';
 
@@ -197,8 +198,9 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
   function encryptCall<
     const TAbi extends Abi | readonly unknown[],
     TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
+    const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,
   >(
-    call: EncryptCall<TAbi, TFunctionName>
+    call: EncryptCall<TAbi, TFunctionName, TArgs>
   ): EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>> {
     return EncryptInputsBuilder.forCall(encryptBuilderParams(), call);
   }
