@@ -38,7 +38,7 @@ import { type KeysStorage } from '../keyStore.js';
  * plain values. The signature argument is left out; the SDK adds it. Use the type for a call that you
  * build before passing it on.
  */
-export type EncryptCall<TAbi extends Abi | readonly unknown[] = Abi, TFunctionName extends string = string> = {
+export type EncryptCallArgs<TAbi extends Abi | readonly unknown[] = Abi, TFunctionName extends string = string> = {
   /** The contract being called. Also the consuming contract, unless `setConsumingContract` says otherwise. */
   address: `0x${string}`;
   abi: TAbi;
@@ -124,7 +124,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
    */
   static forCall<const TAbi extends Abi | readonly unknown[], TFunctionName extends string>(
     params: Omit<EncryptInputsBuilderParams<EncryptableItem[]>, 'inputs'>,
-    call: EncryptCall<TAbi, TFunctionName>
+    call: EncryptCallArgs<TAbi, TFunctionName>
   ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>> {
     const inputs = extractEncryptableValues(call.abi as Abi, call.functionName, call.args as never);
     if (inputs.length === 0) {

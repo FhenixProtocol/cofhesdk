@@ -10,7 +10,7 @@ Adds `client.encryptCallArgs`, the way to send encrypted inputs to a contract fr
 `encryptCallArgs` handles a function whose encrypted inputs sit next to each other with one `bytes` signature parameter right after them. For any other function the compiler reports an error at `functionName` that says why and what to use instead, and the same check throws `INVALID_ARGUMENT` when the call is made. A call with nothing to encrypt is refused too.
 
 - New entry `@cofhe/sdk/abi` with the ABI helpers and types that were in `@cofhe/abi`.
-- New type `EncryptCall`.
+- New type `EncryptCallArgs`.
 
 **@cofhe/abi**
 
