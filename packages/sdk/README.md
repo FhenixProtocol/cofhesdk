@@ -91,14 +91,20 @@ An encrypted input is an `external*` value, an array of them, or a struct with a
 
 What the compiler and the SDK check, and what they cannot:
 
-| The call                                              | What happens                                                             |
-| ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| `proof` is left out, or is there twice                | A compile error at `args`, and `INVALID_ARGUMENT` when called            |
-| `proof` is in a parameter that is not `bytes`         | A compile error at `args`, and `INVALID_ARGUMENT` when called            |
-| The function has no encrypted inputs in the ABI       | A compile error at `functionName`, and `INVALID_ARGUMENT` when called    |
-| Every encrypted input is an empty array               | `INVALID_ARGUMENT` when called, naming the empty parameters              |
-| `proof` is in the wrong one of two `bytes` parameters | Nothing. Both take `bytes`, so only the contract can tell                |
-| The function takes two signatures                     | Not handled. Use `encryptInputs` once for each group of encrypted inputs |
+The compiler reports a problem in one of two places. At `functionName` when the function itself cannot be handled, whatever the args; the args are then not checked, so this is the only error. At `args` when the function is fine and the args are not.
+
+| The call                                                                                          | Compile error                             | When called                                                              |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
+| The function has no encrypted inputs in the ABI                                                   | at `functionName`                         | `INVALID_ARGUMENT`                                                       |
+| The function has encrypted inputs and no `bytes` parameter for the proof                          | at `functionName`                         | `INVALID_ARGUMENT`                                                       |
+| The name is not a function of the ABI                                                             | at `functionName`, from TypeScript itself | `INVALID_ARGUMENT`                                                       |
+| `proof` is left out, or is there twice                                                            | at `args`                                 | `INVALID_ARGUMENT`                                                       |
+| A value of the wrong type, `proof` in a parameter that is not `bytes`, too few or too many values | at `args`, from TypeScript itself         | `INVALID_ARGUMENT`                                                       |
+| Every encrypted input is an empty array                                                           | none                                      | `INVALID_ARGUMENT`, naming the empty parameters                          |
+| `proof` is in the wrong one of two `bytes` parameters                                             | none                                      | Nothing. Both take `bytes`, so only the contract can tell                |
+| The function takes two signatures                                                                 | none                                      | Not handled. Use `encryptInputs` once for each group of encrypted inputs |
+
+An ABI typed as `Abi`, not written out `as const`, cannot be read by the compiler: every check then happens when the call is made.
 
 The SDK recognises an encrypted parameter only by its `internalType`. Without that field, an `externalEuint32` looks like any `bytes32`, which is why the ABI has to be the compiler's.
 

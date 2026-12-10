@@ -242,6 +242,8 @@ function _chainingPreservesBuilderState(
 import type { Account, Chain, Transport, WalletClient } from 'viem';
 import type { CofheClient } from '../core/clientTypes.js';
 import type { ArgsFromProof } from '../core/index.js';
+import type { InputProof, ProofCallProblem, ProofPlacementProblem } from '../abi/proofArg.js';
+import type { Abi } from 'abitype';
 import type { ExternalUint32Hash as CallExternalUint32Hash } from '../core/types.js';
 import type { TestABI } from '../abi/test/TestABI.js';
 
@@ -313,6 +315,59 @@ client.encryptCallArgs({
   // Not an error of its own: the args of a refused function are left unchecked.
   args: () => [5],
 });
+
+// So is a function with encrypted inputs and no `bytes` parameter: no args could hold the proof.
+// function fnMissingProofSlot(externalEuint32 amount)
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  // @ts-expect-error it has no `bytes` parameter to take the proof
+  functionName: 'fnMissingProofSlot',
+  // Not an error of its own.
+  args: () => [5n],
+});
+
+// The sentence each of the two function-level errors carries.
+type _NoEncryptedInputs = Assert<
+  Equals<
+    ProofCallProblem<typeof testAbi, 'fnNoEncryptedInputs'>,
+    `encryptCallArgs: the function "fnNoEncryptedInputs" has no encrypted parameters in this ABI. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output.`
+  >
+>;
+type _NoBytesParameter = Assert<
+  Equals<
+    ProofCallProblem<typeof testAbi, 'fnMissingProofSlot'>,
+    'encryptCallArgs: the function "fnMissingProofSlot" has no `bytes` parameter to take the proof of its encrypted inputs. Use client.encryptInputs and pass the results the way the contract takes them.'
+  >
+>;
+// A function `encryptCallArgs` handles has no function-level error, whatever is wrong with the args.
+type _Handled = Assert<Equals<ProofCallProblem<typeof testAbi, 'fnEncryptedInput'>, never>>;
+
+// The sentence each of the two args-level errors of our own carries. They are reported at `args`.
+type _ProofMissing = Assert<
+  Equals<
+    ProofPlacementProblem<readonly [5n, '0x']>,
+    'encryptCallArgs: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'
+  >
+>;
+type _ProofTwice = Assert<
+  Equals<
+    ProofPlacementProblem<readonly [5n, InputProof, InputProof]>,
+    'encryptCallArgs: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'
+  >
+>;
+// function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  functionName: 'fnTwoBytesAfterRun',
+  // @ts-expect-error the proof is in the args more than once
+  args: (proof) => [5n, proof, proof],
+});
+
+// An ABI the compiler cannot read is not refused: everything is checked when the call is made.
+declare const abiNotWrittenOut: Abi;
+client.encryptCallArgs({ address: contract, abi: abiNotWrittenOut, functionName: 'add', args: (proof) => [5n, proof] });
 
 // An overloaded name is accepted when one of its overloads has encrypted inputs.
 // function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)

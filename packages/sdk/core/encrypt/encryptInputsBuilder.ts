@@ -4,8 +4,9 @@ import {
   readCallWithProof,
   type CallArgsWithProof,
   type InputProof,
+  type IsOneName,
   type ProofCallProblem,
-  type ProofPlacedOnce,
+  type ProofPlacementProblem,
 } from '../../abi/proofArg.js';
 import type { Error as CompileError } from '../../abi/utils.js';
 import { type KeysTarget, type VerifyBatchResult, zkVerifyBatch, constructZkPoKMetadata } from './zkPackProveVerify.js';
@@ -46,8 +47,9 @@ export type EncryptCallArgs<
   address: `0x${string}`;
   abi: TAbi;
   /**
-   * The function to call. For a function with no encrypted inputs, this is a type no name matches,
-   * `['Error: <the reason>']`, so the compiler's error at this property shows the reason.
+   * The function to call. For a function `encryptCallArgs` cannot handle, whatever its args, this is
+   * a type no name matches, `['Error: <the reason>']`, so the compiler's error at this property shows
+   * the reason. See `ProofCallProblem`.
    */
   functionName: [ProofCallProblem<TAbi, TFunctionName>] extends [never]
     ? TFunctionName
@@ -58,30 +60,24 @@ export type EncryptCallArgs<
    * proof exists, with a placeholder. Pass the placeholder on as it is.
    *
    * Left unchecked when the error is at `functionName`, so that it is the only one: for a function
-   * with no encrypted inputs, and for a name that is not in the ABI.
+   * `encryptCallArgs` cannot handle, and for a name that is not in the ABI.
    *
    * @example
    * // function add(uint256 a, externalEuint32 b, bytes proof)
    * args: (proof) => [100n, 42n, proof]
    */
-  args: [ProofCallProblem<TAbi, TFunctionName>] extends [never]
-    ? IsOneName<TFunctionName> extends true
-      ? (proof: InputProof) => ProofPlacedOnce<TArgs>
-      : (proof: InputProof) => readonly unknown[]
-    : (proof: InputProof) => readonly unknown[];
+  // The check on the proof is a second type that the function must also match, not a type that the
+  // function returns. That way the compiler reports a missing or repeated proof at `args` as a whole,
+  // and still sees a list written without the `proof` parameter, `() => [5n, '0x']`, as a list of two.
+  args: ((proof: InputProof) => TArgs) &
+    ([ProofCallProblem<TAbi, TFunctionName>] extends [never]
+      ? IsOneName<TFunctionName> extends true
+        ? [ProofPlacementProblem<TArgs>] extends [never]
+          ? unknown
+          : CompileError<ProofPlacementProblem<TArgs>>
+        : unknown
+      : unknown);
 };
-
-/**
- * `false` for a union of names. For a name that is not in the ABI the compiler falls back to every
- * name the ABI has, and there is then no one function to check the args against.
- */
-type IsOneName<name extends string, all extends string = name> = [name] extends [never]
-  ? false
-  : name extends unknown
-    ? [all] extends [name]
-      ? true
-      : false
-    : never;
 
 type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams & {
   inputs: [...T];

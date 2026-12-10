@@ -35,8 +35,20 @@ export class InputProof {
 /**
  * The args of a function as the caller of `encryptCallArgs` returns them: plain values for the encrypted
  * inputs, and the proof allowed wherever the function takes `bytes`, at the top or in a struct.
+ *
+ * Any list when the error is at `functionName`: for a function `encryptCallArgs` cannot handle, and
+ * for a name that is not in the ABI. The args are then not checked, so that error is the only one.
+ * Any list, too, for an ABI typed as `Abi`, which the compiler cannot read.
  */
-export type CallArgsWithProof<
+export type CallArgsWithProof<abi extends Abi | readonly unknown[], functionName extends string> = Abi extends abi
+  ? readonly unknown[] // An ABI that is not written out: the args are checked when the call is made.
+  : [ProofCallProblem<abi, functionName>] extends [never]
+    ? IsOneName<functionName> extends true
+      ? CallArgsWithProofOf<abi, functionName>
+      : readonly unknown[]
+    : readonly unknown[];
+
+type CallArgsWithProofOf<
   abi extends Abi | readonly unknown[],
   functionName extends string,
   abiFunction extends AbiFunction = abi extends Abi ? ExtractAbiFunction<abi, functionName> : AbiFunction,
@@ -82,12 +94,16 @@ export type ArgsFromProof<abi extends Abi | readonly unknown[], functionName ext
  * How many of the args are the proof, or a struct with the proof in a field. `'unknown-until-runtime'`
  * if an arg may or may not be the proof, which is what a declared type such as `ArgsFromProof` says.
  */
-type CountProofs<
+type CountProofs<args extends readonly unknown[]> = number extends args['length']
+  ? 'unknown-until-runtime' // Not a list written out: the compiler does not know what is in it.
+  : CountProofsIn<args>;
+
+type CountProofsIn<
   args extends readonly unknown[],
   counted extends unknown[] = [],
   uncertain extends boolean = false,
 > = args extends readonly [infer arg, ...infer rest]
-  ? CountProofs<
+  ? CountProofsIn<
       rest,
       HoldsProof<arg> extends true ? [...counted, arg] : counted,
       HoldsProof<arg> extends 'maybe' ? true : uncertain
@@ -112,33 +128,77 @@ type StrongestOf<answers> =
   :                           false;
 
 /**
- * The args if the proof is in them exactly once, and otherwise a sentence for the compiler to show.
+ * What is wrong with where the proof is in the args, as a sentence for the compiler to show, or
+ * `never` if it is there exactly once.
  *
- * Each member of a union of args is judged on its own. The args are a union when the compiler could
- * not tell which function is meant, for example for a name that is not in the ABI: the error then
- * belongs at the name, and counting over the whole union would add a wrong one here.
+ * The args are a union when the name has overloads and the compiler could not tell which one is
+ * meant. They are then fine if they are fine for one of the overloads.
  */
+export type ProofPlacementProblem<args extends readonly unknown[]> =
+  true extends ProofIsPlacedOnce<args> ? never : ProofPlacementProblemOfEach<args>;
+
+type ProofIsPlacedOnce<args extends readonly unknown[]> = args extends unknown
+  ? CountProofs<args> extends 1 | 'unknown-until-runtime'
+    ? true
+    : false
+  : never;
+
 // prettier-ignore
-export type ProofPlacedOnce<args extends readonly unknown[]> = args extends unknown
-  ?   CountProofs<args> extends 1 | 'unknown-until-runtime' ? args
-    : CountProofs<args> extends 0 ? CompileError<'encryptCallArgs: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'>
-    :                               CompileError<'encryptCallArgs: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'>
+type ProofPlacementProblemOfEach<args extends readonly unknown[]> = args extends unknown
+  ? CountProofs<args> extends 0
+    ? 'encryptCallArgs: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'
+    : 'encryptCallArgs: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'
   : never;
 
 /**
- * Why `encryptCallArgs` cannot handle a function, as a sentence for the compiler to show at the function's
- * name, or `never` if it can. There is one reason: the function has no encrypted inputs. An
- * overloaded name is handled when one of its overloads has some.
+ * Why `encryptCallArgs` cannot handle a function, whatever its args, as a sentence for the compiler to
+ * show at the function's name, or `never` if it can. The reasons:
+ *
+ * - the function has no encrypted inputs;
+ * - it has some, and no `bytes` parameter to take their proof.
+ *
+ * An overloaded name is handled when one of its overloads is. For an ABI the compiler cannot read,
+ * one typed as `Abi` or as a list of unknowns, there is nothing to say until the call is made.
  */
+// prettier-ignore
 export type ProofCallProblem<
   abi extends Abi | readonly unknown[],
   functionName extends string,
   abiFunction extends AbiFunction = abi extends Abi ? ExtractAbiFunction<abi, functionName> : AbiFunction,
-> = abi extends Abi
+> = Abi extends abi ? never // An ABI that is not written out, typed as `Abi`: nothing to read until the call is made.
+  : abi extends Abi
   ? true extends (abiFunction extends unknown ? ParamsHaveExternalInput<abiFunction['inputs']> : never)
-    ? never
+    ? true extends (abiFunction extends unknown ? TakesEncryptedInputsAndProof<abiFunction['inputs']> : never)
+      ? never
+      : `encryptCallArgs: the function "${functionName}" has no \`bytes\` parameter to take the proof of its encrypted inputs. Use client.encryptInputs and pass the results the way the contract takes them.`
     : `encryptCallArgs: the function "${functionName}" has no encrypted parameters in this ABI. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output.`
   : never;
+
+type TakesEncryptedInputsAndProof<params extends readonly AbiParameter[]> =
+  ParamsHaveExternalInput<params> extends true ? HasBytesParameter<params> : false;
+
+/** Whether the proof has somewhere to go: a `bytes` parameter, or a `bytes` field of a struct. */
+type HasBytesParameter<params extends readonly AbiParameter[]> = true extends {
+  [index in keyof params]: params[index] extends { type: 'bytes' }
+    ? true
+    : params[index] extends { type: 'tuple'; components: infer fields extends readonly AbiParameter[] }
+      ? HasBytesParameter<fields>
+      : false;
+}[number]
+  ? true
+  : false;
+
+/**
+ * `false` for a union of names. For a name that is not in the ABI the compiler falls back to every
+ * name the ABI has, and there is then no one function to check the args against.
+ */
+export type IsOneName<name extends string, all extends string = name> = [name] extends [never]
+  ? false
+  : name extends unknown
+    ? [all] extends [name]
+      ? true
+      : false
+    : never;
 
 // ─── Runtime ─────────────────────────────────────────────────────────────────
 
@@ -185,6 +245,14 @@ function visitArg(param: AbiParameter, value: unknown, visitor: Visitor): unknow
   }
 
   return value;
+}
+
+/** Whether the proof has somewhere to go: a `bytes` parameter, or a `bytes` field of a struct. */
+function hasBytesParameter(params: readonly AbiParameter[]): boolean {
+  return params.some(
+    (param) =>
+      param.type === 'bytes' || (param.type === 'tuple' && 'components' in param && hasBytesParameter(param.components))
+  );
 }
 
 /** The overload the args are for: the one with as many parameters, an encrypted one first. */
@@ -236,6 +304,15 @@ export function readCallWithProof(
     );
   }
 
+  // Nowhere for the proof to go: no args could be right for this function.
+  if (!hasBytesParameter(inputs)) {
+    throw refuse(
+      `encryptCallArgs: the function "${functionName}" has no \`bytes\` parameter to take the proof of its encrypted inputs`,
+      'Use client.encryptInputs and pass the results the way the contract takes them.',
+      { functionName }
+    );
+  }
+
   const items: EncryptableItem[] = [];
   const proofSlots: AbiParameter[] = [];
   inputs.forEach((input, index) =>
@@ -248,17 +325,6 @@ export function readCallWithProof(
       proof: (param) => proofSlots.push(param),
     })
   );
-
-  // The function takes encrypted inputs, and every one of them was passed empty: an empty array of
-  // values, or an empty array of structs. There is nothing to prove, so there is no call to make.
-  if (items.length === 0) {
-    const named = encryptedParameters.map((name) => `\`${name}\``).join(', ');
-    throw refuse(
-      `encryptCallArgs: nothing to encrypt for "${functionName}": ${named} ${encryptedParameters.length === 1 ? 'is' : 'are'} empty`,
-      'Pass at least one value to encrypt. If there is nothing to send, skip the call.',
-      { functionName, emptyParameters: encryptedParameters }
-    );
-  }
 
   if (proofSlots.length !== 1) {
     throw refuse(
@@ -275,6 +341,17 @@ export function readCallWithProof(
       `encryptCallArgs: the proof is in "${slot.name ?? slot.type}" of "${functionName}", which is \`${slot.type}\`, not \`bytes\``,
       'Put the proof in the `bytes` parameter the contract verifies the inputs with.',
       { functionName, parameter: slot.name, type: slot.type }
+    );
+  }
+
+  // The function takes encrypted inputs, and every one of them was passed empty: an empty array of
+  // values, or an empty array of structs. There is nothing to prove, so there is no call to make.
+  if (items.length === 0) {
+    const named = encryptedParameters.map((name) => `\`${name}\``).join(', ');
+    throw refuse(
+      `encryptCallArgs: nothing to encrypt for "${functionName}": ${named} ${encryptedParameters.length === 1 ? 'is' : 'are'} empty`,
+      'Pass at least one value to encrypt. If there is nothing to send, skip the call.',
+      { functionName, emptyParameters: encryptedParameters }
     );
   }
 

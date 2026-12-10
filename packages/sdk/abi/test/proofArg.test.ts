@@ -8,9 +8,9 @@ import {
   type CallArgsWithProof,
   type InputProof,
   type ProofCallProblem,
-  type ProofPlacedOnce,
   type ReadCall,
 } from '../proofArg';
+import type { EncryptCallArgs } from '../../core/encrypt/encryptInputsBuilder';
 import type { Error as CompileError } from '../utils';
 import { TestABI } from './TestABI';
 
@@ -22,10 +22,7 @@ function encryptCallArgs<
 >(call: {
   abi: abi;
   functionName: [ProofCallProblem<abi, name>] extends [never] ? name : name & CompileError<ProofCallProblem<abi, name>>;
-  // Left unchecked for a refused function, so that the one error is the one at `functionName`.
-  args: [ProofCallProblem<abi, name>] extends [never]
-    ? (proof: InputProof) => ProofPlacedOnce<args>
-    : (proof: InputProof) => readonly unknown[];
+  args: EncryptCallArgs<abi, name, args>['args'];
 }): ReadCall {
   return readCallWithProof(call.abi, call.functionName, call.args);
 }
@@ -158,27 +155,37 @@ describe('what is still refused', () => {
   });
 
   it('the proof in a parameter that is not `bytes`', () => {
-    // function fnBytes32AfterEncryptedInput(externalEuint32 a, bytes32 salt)
+    // function fnProofBeforeExternals(bytes inputProof, externalEuint32 a)
     expect(() =>
       encryptCallArgs({
         abi: TestABI,
-        functionName: 'fnBytes32AfterEncryptedInput',
-        // @ts-expect-error `salt` is a bytes32: it does not take the proof
-        args: (proof) => [1n, proof],
+        functionName: 'fnProofBeforeExternals',
+        // @ts-expect-error `a` is an encrypted input: it does not take the proof
+        args: (proof) => ['0x', proof],
       })
     ).toThrow(refusal(/which is `bytes32`, not `bytes`/));
   });
 
-  it('a function with no parameter for the proof', () => {
+  it('a function with no `bytes` parameter for the proof, at `functionName`', () => {
     // function fnMissingProofSlot(externalEuint32 amount)
     expect(() =>
       encryptCallArgs({
         abi: TestABI,
+        // @ts-expect-error it has nowhere to put the proof
         functionName: 'fnMissingProofSlot',
-        // @ts-expect-error the proof is not in the args, and there is nowhere to put it
         args: () => [1n],
       })
-    ).toThrow(refusal(/the proof is not in the args/));
+    ).toThrow(refusal(/has no `bytes` parameter to take the proof/));
+
+    // function fnBytes32AfterEncryptedInput(externalEuint32 a, bytes32 salt)
+    expect(() =>
+      encryptCallArgs({
+        abi: TestABI,
+        // @ts-expect-error a bytes32 is not a `bytes`: it has nowhere to put the proof
+        functionName: 'fnBytes32AfterEncryptedInput',
+        args: (proof) => [1n, proof],
+      })
+    ).toThrow(refusal(/has no `bytes` parameter to take the proof/));
   });
 
   it('a plain value of the wrong type', () => {
