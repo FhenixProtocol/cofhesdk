@@ -57,17 +57,31 @@ export type EncryptCallArgs<
    * encrypted input, and the proof where the contract takes it. The SDK calls it once, before the
    * proof exists, with a placeholder. Pass the placeholder on as it is.
    *
-   * Left unchecked for a function with no encrypted inputs, so that the one error is the one at
-   * `functionName`.
+   * Left unchecked when the error is at `functionName`, so that it is the only one: for a function
+   * with no encrypted inputs, and for a name that is not in the ABI.
    *
    * @example
    * // function add(uint256 a, externalEuint32 b, bytes proof)
    * args: (proof) => [100n, 42n, proof]
    */
   args: [ProofCallProblem<TAbi, TFunctionName>] extends [never]
-    ? (proof: InputProof) => ProofPlacedOnce<TArgs>
+    ? IsOneName<TFunctionName> extends true
+      ? (proof: InputProof) => ProofPlacedOnce<TArgs>
+      : (proof: InputProof) => readonly unknown[]
     : (proof: InputProof) => readonly unknown[];
 };
+
+/**
+ * `false` for a union of names. For a name that is not in the ABI the compiler falls back to every
+ * name the ABI has, and there is then no one function to check the args against.
+ */
+type IsOneName<name extends string, all extends string = name> = [name] extends [never]
+  ? false
+  : name extends unknown
+    ? [all] extends [name]
+      ? true
+      : false
+    : never;
 
 type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams & {
   inputs: [...T];
