@@ -241,6 +241,7 @@ function _chainingPreservesBuilderState(
 
 import type { Account, Chain, Transport, WalletClient } from 'viem';
 import type { CofheClient } from '../core/clientTypes.js';
+import type { ArgsFromProof } from '../core/index.js';
 import type { ExternalUint32Hash as CallExternalUint32Hash } from '../core/types.js';
 import type { TestABI } from '../abi/test/TestABI.js';
 
@@ -316,6 +317,40 @@ client.encryptCallArgs({
 // An overloaded name is accepted when one of its overloads has encrypted inputs.
 // function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)
 client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: (proof) => [5n, proof] });
+
+// Args declared apart from the call, with `ArgsFromProof`.
+// function fnEncryptedInput(externalEuint32 inNumber, bytes inputProof)
+const declaredArgs: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = (proof) => [5n, proof];
+const fromDeclaredArgs = client
+  .encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: declaredArgs })
+  .execute();
+type _FromDeclaredArgs = Assert<
+  Equals<Awaited<typeof fromDeclaredArgs>, readonly [CallExternalUint32Hash, `0x${string}`]>
+>;
+
+// The declared type checks the values.
+// @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
+const _wrongValue: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = (proof) => [true, proof];
+// @ts-expect-error the function takes two arguments
+const _tooFew: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = () => [5n];
+// @ts-expect-error the proof cannot stand for an encrypted input
+const _proofAsValue: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = (proof) => [proof, proof];
+
+// ⚠ What the declared type cannot check: a `bytes` argument may be the proof or a hex string, so args
+// without the proof compile. `encryptCallArgs` throws for them when the call is made.
+const _noProof: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = () => [5n, '0x'];
+
+// `satisfies` keeps what was written, so the compiler still sees whether the proof is there.
+const exactArgs = ((proof) => [5n, proof] as const) satisfies ArgsFromProof<typeof testAbi, 'fnEncryptedInput'>;
+client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: exactArgs });
+const exactArgsWithoutProof = (() => [5n, '0x'] as const) satisfies ArgsFromProof<typeof testAbi, 'fnEncryptedInput'>;
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  functionName: 'fnEncryptedInput',
+  // @ts-expect-error the proof is not in the args
+  args: exactArgsWithoutProof,
+});
 
 // client.encryptInputs is unchanged: the hashes and the signature.
 const plainResult = client

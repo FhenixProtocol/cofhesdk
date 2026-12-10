@@ -68,6 +68,7 @@ await walletClient.writeContract({ address: contractAddress, abi, functionName: 
 ```
 
 - `args` is a function. It takes `proof` and returns every argument of the call: a plain value for each encrypted input, and `proof` in the `bytes` parameter the contract verifies the inputs with.
+- To write `args` apart from the call, declare it with `ArgsFromProof`: `const args: ArgsFromProof<typeof abi, 'setValue'> = (proof) => [[42n], proof]`. The compiler then checks the values; whether the proof is there once is checked when the call is made.
 - `abi` must be the JSON ABI from the compiler's output. The SDK finds the encrypted parameters by their `internalType` (`externalEuint32`, ...); with an ABI that has none it throws `INVALID_ARGUMENT`.
 - The called contract is the consuming contract: the one that calls `FHE.asEuint*`, and the only one the signature works for. `.setConsumingContract(other)` overrides it.
 - With ethers, spread the arguments: `contract.setValue(...args)`.

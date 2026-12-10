@@ -63,25 +63,58 @@ type AllowProof<param extends AbiParameter, arg> =
                                   ? { [name in keyof arg]: AllowProof<Extract<fields[number], { name: name }>, arg[name]> }
   :                                 arg;
 
-/** How many of the args are the proof, or a struct with the proof in a field. */
-type CountProofs<args extends readonly unknown[], counted extends unknown[] = []> = args extends readonly [
-  infer arg,
-  ...infer rest,
-]
-  ? CountProofs<rest, HoldsProof<arg> extends true ? [...counted, arg] : counted>
-  : counted['length'];
+/**
+ * The type to declare `args` with when it is written apart from the call:
+ *
+ * @example
+ * const args: ArgsFromProof<typeof abi, 'add'> = (proof) => [100n, 42n, proof];
+ * await client.encryptCallArgs({ address, abi, functionName: 'add', args }).execute();
+ *
+ * A declared type says that a `bytes` argument may be the proof, not that it is. So for args declared
+ * this way the compiler checks the values, and whether the proof is there exactly once is checked when
+ * the call is made. Args written inside the call are checked for both by the compiler.
+ */
+export type ArgsFromProof<abi extends Abi | readonly unknown[], functionName extends string> = (
+  proof: InputProof
+) => CallArgsWithProof<abi, functionName>;
 
+/**
+ * How many of the args are the proof, or a struct with the proof in a field. `'unknown-until-runtime'`
+ * if an arg may or may not be the proof, which is what a declared type such as `ArgsFromProof` says.
+ */
+type CountProofs<
+  args extends readonly unknown[],
+  counted extends unknown[] = [],
+  uncertain extends boolean = false,
+> = args extends readonly [infer arg, ...infer rest]
+  ? CountProofs<
+      rest,
+      HoldsProof<arg> extends true ? [...counted, arg] : counted,
+      HoldsProof<arg> extends 'maybe' ? true : uncertain
+    >
+  : uncertain extends true
+    ? 'unknown-until-runtime'
+    : counted['length'];
+
+/** `true` for the proof, `'maybe'` for a type the proof is one member of, `false` for anything else. */
 // prettier-ignore
 type HoldsProof<arg> =
     [arg] extends [InputProof]           ? true
+  : InputProof extends arg               ? 'maybe'
   : arg extends readonly unknown[]       ? false
-  : arg extends object                   ? (InputProof extends arg[keyof arg] ? true : false)
+  : arg extends object                   ? StrongestOf<{ [field in keyof arg]: HoldsProof<arg[field]> }[keyof arg]>
   :                                        false;
+
+// prettier-ignore
+type StrongestOf<answers> =
+    true extends answers    ? true
+  : 'maybe' extends answers ? 'maybe'
+  :                           false;
 
 /** The args if the proof is in them exactly once, and otherwise a sentence for the compiler to show. */
 // prettier-ignore
 export type ProofPlacedOnce<args extends readonly unknown[]> =
-    CountProofs<args> extends 1 ? args
+    CountProofs<args> extends 1 | 'unknown-until-runtime' ? args
   : CountProofs<args> extends 0 ? CompileError<'encryptCallArgs: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'>
   :                               CompileError<'encryptCallArgs: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'>;
 
