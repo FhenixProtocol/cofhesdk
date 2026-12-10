@@ -6,8 +6,8 @@ import '@fhenixprotocol/cofhe-contracts/FHE.sol';
 // The functions the SDK's ABI helpers are tested against. Nothing here is deployed.
 //
 // Encrypted inputs are `external*` ciphertext handles (plain bytes32-based value types).
-// The layout the SDK's `encryptCallArgs` expects, stated in the SDK README under
-// "Which functions `encryptCallArgs` handles":
+// The layout that `extractEncryptableValues` and `insertEncryptedValues` expect. Their caller leaves
+// the signature out, so they have to find its parameter:
 //   1. All encrypted inputs sit next to each other, with no other parameter between them.
 //   2. An encrypted input is an `external*` value, an array of them, or a struct with at least
 //      one inside it, however deeply nested.
@@ -16,11 +16,13 @@ import '@fhenixprotocol/cofhe-contracts/FHE.sol';
 //   5. Other parameters may come before the encrypted inputs.
 //   6. Other parameters may come after the signature.
 //
-// Each function that takes inputs sits in the contract for what `encryptCallArgs` should do with it:
+// Each function that takes inputs sits in the contract for what those helpers do with it:
 //   ExpectedLayout            handled
-//   BrokenLayoutDetectable    rejected, and the caller is sent to `encryptInputs`
+//   BrokenLayoutDetectable    rejected, with the reason
 //   BrokenLayoutUndetectable  should be rejected, but nothing in the ABI shows it
-//   NoEncryptedInputs         rejected, and the caller is sent to a plain contract write
+//   NoEncryptedInputs         nothing to encrypt
+// `client.encryptCallArgs` does not use the layout: its caller says where the signature goes, so it
+// serves every function here that has encrypted inputs and one `bytes` parameter for the signature.
 // The SDK's tests run over each contract's ABI as a whole, so a function added to one of them is
 // tested without further work. `ABITest` inherits all four and adds the outputs and events.
 //
@@ -144,8 +146,8 @@ contract ExpectedLayout {
   function fnOverloaded(externalEuint32 a, bytes memory inputProof) public {}
 }
 
-// Functions whose layout is not the expected one, in a way the ABI shows. `encryptCallArgs` rejects
-// them and names the reason. The caller encrypts with `encryptInputs` instead.
+// Functions whose layout is not the expected one, in a way the ABI shows. The helpers reject them
+// and name the reason. `encryptCallArgs` serves most of them, since its caller places the signature.
 contract BrokenLayoutDetectable {
   // A plain parameter sits between the encrypted inputs.
   function fnNonContiguousExternals(
@@ -181,8 +183,8 @@ contract BrokenLayoutDetectable {
 
 // Functions whose layout is not the expected one, in a way the ABI does not show. A signature is a
 // plain `bytes`, so the first `bytes` after the encrypted inputs is taken as the signature whether
-// or not it is one. `encryptCallArgs` accepts these and fills the wrong parameter. The tests pin that
-// behaviour so that a change to it is noticed.
+// or not it is one. The helpers accept these and fill the wrong parameter. The tests pin that
+// behaviour so that a change to it is noticed. With `encryptCallArgs` the caller chooses the parameter.
 contract BrokenLayoutUndetectable {
   // `data` sits where the signature belongs.
   function fnTwoBytesAfterRun(externalEuint32 a, bytes memory data, bytes memory inputProof) public {}
@@ -190,12 +192,9 @@ contract BrokenLayoutUndetectable {
 
 // Functions with nothing for a client to encrypt.
 //
-// This is a group of its own because the outcome differs from both of the others. `encryptCallArgs`
-// rejects these, as it does a broken layout, and the ABI shows why. But the layout is not wrong:
-// there is nothing to lay out. So the advice is different. A function with a broken layout still
-// needs encrypting, and its caller is sent to `encryptInputs`. These need no encryption at all, and
-// their caller is sent to a plain contract write. One verdict and one message for both would
-// mislead one of the two callers.
+// This is a group of its own because the outcome differs from both of the others. The layout is not
+// wrong: there is nothing to lay out, and nothing to encrypt. `encryptCallArgs` refuses these and sends
+// the caller to a plain contract write.
 //
 // It is also where an ABI without `internalType` ends up: its encrypted parameters cannot be
 // recognised, so every function in it looks like one of these.

@@ -69,13 +69,13 @@ const encryptedCounterAbi = [
   },
 ] as const;
 
-// 1) Describe the call with plain values. The signature argument is left out.
+// 1) Describe the call with plain values. `proof` stands for the signature: put it where the function takes it.
 const args = await cofheClient
   .encryptCallArgs({
     address: encryptedCounterAddress,
     abi: encryptedCounterAbi,
     functionName: 'setCount',
-    args: [[42n]],
+    args: (proof) => [[42n], proof],
   })
   .execute();
 
@@ -94,17 +94,19 @@ await publicClient.waitForTransactionReceipt({ hash });
 
 What you get back and what you can set:
 
-- **The result** is the argument list, typed from the ABI: plain arguments are unchanged, each encrypted one is its hash, and the signature fills the `bytes` slot.
-- **Mixed arguments** work the same way. For `function add(uint256 a, externalEuint32 b, bytes signature)` you pass `args: [100n, 42n]` and get `[100n, hash, signature]`.
+- **The result** is the argument list, typed from the ABI: plain arguments are unchanged, each encrypted one is its hash, and the signature is where you put `proof`.
+- **`args` is a function.** It takes `proof` and returns every argument: a plain value for each encrypted input, and `proof` in the `bytes` parameter the contract verifies the inputs with. `proof` is a placeholder that the SDK replaces with the signature, so pass it on as it is, once.
+- **Mixed arguments** work the same way. For `function add(uint256 a, externalEuint32 b, bytes signature)` you pass `args: (proof) => [100n, 42n, proof]` and get `[100n, hash, signature]`.
 - **The consuming contract** is the contract you call. If a different contract calls `FHE.asEuint*` with these inputs, name it: `.encryptCallArgs({...}).setConsumingContract(otherAddress)`.
 - **Builder options** such as `.onStep(...)` and `.setAccount(...)` are the same as for `encryptInputs`; see the [builder API](./encrypting-inputs.mdx#builder-api).
 - **With ethers** or any other way of sending, spread the arguments: `contract.setCount(...args)`.
 
 :::info
-The helpers take the `bytes` immediately after the encrypted parameters as the signature slot, so
-ERC-7984-style `*AndCall` overloads — where a `data` payload follows the proof — wire up without
-any special handling. The one layout they reject is `external*` parameters that are not adjacent to
-each other: they share a single signature, so there is no unambiguous slot to pair them with.
+You say where the signature goes, so the parameters of the function may be in any order: other
+parameters between the encrypted ones, a `data` payload after the signature as in ERC-7984-style
+`*AndCall` functions, or the signature inside a struct. One signature covers every encrypted input
+of the call, so `proof` goes in the args exactly once. A function that takes two signatures is not
+handled; use `encryptInputs` for it.
 :::
 
 ## When you need more control: `encryptInputs`

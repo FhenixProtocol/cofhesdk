@@ -1,12 +1,13 @@
 import type { Abi } from 'abitype';
+import { type CofheInputArgs } from '../../abi/encryptedInputs.js';
 import {
-  encryptedParameterNames,
-  extractEncryptableValues,
-  insertEncryptedValues,
-  type CofheInputArgs,
-  type CofheInputArgsPreTransform,
-  type EncryptCallProblem,
-} from '../../abi/encryptedInputs.js';
+  readCallWithProof,
+  type CallArgsProofAllowed,
+  type InputProof,
+  type IsOneName,
+  type ProofCallProblem,
+  type ProofPlacementProblem,
+} from '../../abi/proofArg.js';
 import type { Error as CompileError } from '../../abi/utils.js';
 import { type KeysTarget, type VerifyBatchResult, zkVerifyBatch, constructZkPoKMetadata } from './zkPackProveVerify.js';
 import {
@@ -34,49 +35,49 @@ import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { type KeysStorage } from '../keyStore.js';
 
 /**
- * A contract call for `client.encryptCallArgs`: the contract, the ABI, the function, and the arguments as
- * plain values. The signature argument is left out; the SDK adds it. Use the type for a call that you
- * build before passing it on.
+ * A contract call for `client.encryptCallArgs`: the contract, the ABI, the function, and the arguments.
+ * Use the type for a call that you build before passing it on.
  */
-export type EncryptCallArgs<TAbi extends Abi | readonly unknown[] = Abi, TFunctionName extends string = string> = {
+export type EncryptCallArgs<
+  TAbi extends Abi | readonly unknown[] = Abi,
+  TFunctionName extends string = string,
+  TArgs extends readonly unknown[] = CallArgsProofAllowed<TAbi, TFunctionName>,
+> = {
   /** The contract being called. Also the consuming contract, unless `setConsumingContract` says otherwise. */
   address: `0x${string}`;
   abi: TAbi;
   /**
-   * The function to call. For a function `encryptCallArgs` cannot handle, this is a type no name
-   * matches, `['Error: <the reason>']`, so the compiler's error at this property shows the reason.
-   * See `EncryptCallProblem`. The ABI types report an unknown parameter type the same way.
+   * The function to call. For a function `encryptCallArgs` cannot handle, whatever its args, this is
+   * a type no name matches, `['Error: <the reason>']`, so the compiler's error at this property shows
+   * the reason. See `ProofCallProblem`.
    */
-  functionName: [EncryptCallProblem<TAbi, TFunctionName>] extends [never]
+  functionName: [ProofCallProblem<TAbi, TFunctionName>] extends [never]
     ? TFunctionName
-    : TFunctionName & CompileError<EncryptCallProblem<TAbi, TFunctionName>>;
+    : TFunctionName & CompileError<ProofCallProblem<TAbi, TFunctionName>>;
   /**
-   * The arguments as plain values, without the signature.
+   * A function that takes the proof and returns every argument of the call: a plain value for each
+   * encrypted input, and the proof where the contract takes it. The SDK calls it once, before the
+   * proof exists, with a placeholder. Pass the placeholder on as it is.
    *
    * Left unchecked when the error is at `functionName`, so that it is the only one: for a function
-   * `encryptCallArgs` cannot handle, and for a name that is not in the ABI. Left unchecked, too, for
-   * an ABI typed as `Abi`, which the compiler cannot read: the call is then checked when it is made.
+   * `encryptCallArgs` cannot handle, and for a name that is not in the ABI.
+   *
+   * @example
+   * // function add(uint256 a, externalEuint32 b, bytes proof)
+   * args: (proof) => [100n, 42n, proof]
    */
-  args: [EncryptCallProblem<TAbi, TFunctionName>] extends [never]
-    ? IsOneName<TFunctionName> extends true
-      ? Abi extends TAbi
-        ? readonly unknown[]
-        : CofheInputArgsPreTransform<TAbi, TFunctionName>
-      : readonly unknown[]
-    : readonly unknown[];
+  // The check on the proof is a second type that the function must also match, not a type that the
+  // function returns. That way the compiler reports a missing or repeated proof at `args` as a whole,
+  // and still sees a list written without the `proof` parameter, `() => [5n, '0x']`, as a list of two.
+  args: ((proof: InputProof) => TArgs) &
+    ([ProofCallProblem<TAbi, TFunctionName>] extends [never]
+      ? IsOneName<TFunctionName> extends true
+        ? [ProofPlacementProblem<TAbi, TFunctionName, TArgs>] extends [never]
+          ? unknown
+          : CompileError<ProofPlacementProblem<TAbi, TFunctionName, TArgs>>
+        : unknown
+      : unknown);
 };
-
-/**
- * `false` for a union of names. For a name that is not in the ABI the compiler falls back to every
- * name the ABI has, and there is then no one function to check the args against.
- */
-type IsOneName<name extends string, all extends string = name> = [name] extends [never]
-  ? false
-  : name extends unknown
-    ? [all] extends [name]
-      ? true
-      : false
-    : never;
 
 type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams & {
   inputs: [...T];
@@ -111,8 +112,11 @@ export type EncryptInputsBuilderUnset<T extends EncryptableItem[], R = HashPlusP
 >;
 
 export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProofResult<T>> extends BaseBuilder {
-  /** Set by `forCall`: the function whose arguments this builder encrypts and returns. */
-  private call?: { abi: Abi | readonly unknown[]; functionName: string; args: unknown };
+  /** Set by `forCall`, for a builder that returns the arguments of a contract call. */
+  private call?: {
+    /** Puts each hash and the proof where the caller's args have a value to encrypt and the placeholder. */
+    place: (hashes: readonly `0x${string}`[], proof: `0x${string}`) => unknown[];
+  };
   private securityZone: number;
   private securityZoneSet: boolean;
   protected consumingContract: string | undefined;
@@ -141,39 +145,20 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
    * signature in place. The called contract is the consuming contract unless `setConsumingContract`
    * changes it. `client.encryptCallArgs` calls this.
    */
-  static forCall<const TAbi extends Abi | readonly unknown[], TFunctionName extends string>(
+  static forCall<
+    const TAbi extends Abi | readonly unknown[],
+    TFunctionName extends string,
+    const TArgs extends CallArgsProofAllowed<TAbi, TFunctionName>,
+  >(
     params: Omit<EncryptInputsBuilderParams<EncryptableItem[]>, 'inputs'>,
-    call: EncryptCallArgs<TAbi, TFunctionName>
+    call: EncryptCallArgs<TAbi, TFunctionName, TArgs>
   ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>> {
-    const inputs = extractEncryptableValues(call.abi as Abi, call.functionName, call.args as never);
-    if (inputs.length === 0) {
-      const args = Array.isArray(call.args) ? call.args : [];
-      const encryptedParameters = encryptedParameterNames(call.abi, call.functionName, args);
-      // The function takes encrypted inputs, and every one of them was passed empty: an empty array
-      // of values, or an empty array of structs. There is nothing to sign, so there is no call to make.
-      if (encryptedParameters.length > 0) {
-        const named = encryptedParameters.map((name) => `\`${name}\``).join(', ');
-        throw new CofheError({
-          code: CofheErrorCode.InvalidArgument,
-          message: `encryptCallArgs: nothing to encrypt for "${call.functionName}": ${named} ${encryptedParameters.length === 1 ? 'is' : 'are'} empty`,
-          hint: 'Pass at least one value to encrypt. If there is nothing to send, skip the call.',
-          context: { functionName: call.functionName, emptyParameters: encryptedParameters },
-        });
-      }
-      // No encrypted parameter in the ABI almost always means an ABI without `internalType`. Sending
-      // the call as it is would put plain values where the contract expects encrypted ones, so stop here.
-      throw new CofheError({
-        code: CofheErrorCode.InvalidArgument,
-        message: `encryptCallArgs: the function "${call.functionName}" has no encrypted parameters in this ABI`,
-        hint: "Pass the JSON ABI from the compiler's output: its `internalType` fields (`externalEuint32`, ...) mark the encrypted parameters. An ABI written with `parseAbi` does not have them. For a function without encrypted inputs, call `writeContract` directly.",
-        context: { functionName: call.functionName },
-      });
-    }
+    const { items, place } = readCallWithProof(call.abi, call.functionName, call.args);
     const builder = new EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>({
       ...params,
-      inputs,
+      inputs: items,
     });
-    builder.call = { abi: call.abi, functionName: call.functionName, args: call.args };
+    builder.call = { place };
     return builder.setConsumingContract(call.address);
   }
 
@@ -711,7 +696,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
     // Plain items: R is HashPlusProofResult<T>, the hashes and the signature as they are.
     if (!this.call) return encrypted as R;
     // A contract call: the hashes and the signature go into their slots in the argument list.
-    const { abi, functionName, args } = this.call;
-    return insertEncryptedValues(abi as Abi, functionName, args as never, encrypted) as R;
+    // `encrypted` is the hashes, then the proof.
+    const proof = encrypted[encrypted.length - 1];
+    return this.call.place(encrypted.slice(0, -1), proof) as R;
   }
 }

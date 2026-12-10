@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { CofheErrorCode } from '../../core/error';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Abi, AbiParameter, ExtractAbiFunction, ExtractAbiFunctionNames } from 'abitype';
@@ -7,7 +6,6 @@ import {
   insertEncryptedValues,
   locateSignatureSlot,
   type CofheInputArgsPreTransform,
-  type EncryptCallProblem,
   type SignatureLayoutProblem,
   type SignatureSlotIndex,
 } from '../encryptedInputs';
@@ -18,9 +16,12 @@ import {
   ExpectedLayoutABI,
   HandWrittenABI,
   NoEncryptedInputsABI,
-  TestABI,
 } from './TestABI';
 
+// The layout rule of `extractEncryptableValues` and `insertEncryptedValues`, whose callers leave the
+// signature out, so the helpers have to find its slot. `client.encryptCallArgs` does not use the rule: its
+// caller says where the proof goes. See proofArg.test.ts.
+//
 // One table per group of ABITest.sol. Each table is checked twice: against the type
 // `SignatureSlotIndex` and against the runtime `locateSignatureSlot`. A table has to list every
 // function of its group, so a function added to the contract fails here until it has a verdict.
@@ -30,7 +31,7 @@ type TypeVerdicts<abi extends Abi> = {
   readonly [name in ExtractAbiFunctionNames<abi>]: SignatureSlotIndex<ExtractAbiFunction<abi, name>['inputs']>;
 };
 
-/** How many args a caller of `encryptCallArgs` writes for every function of an ABI. */
+/** How many args a caller of `extractEncryptableValues` writes for every function of an ABI: all but the signature. */
 type CallerArgCounts<abi extends Abi> = {
   readonly [name in ExtractAbiFunctionNames<abi>]: CofheInputArgsPreTransform<abi, name> extends infer args extends
     readonly unknown[]
@@ -42,23 +43,6 @@ type CallerArgCounts<abi extends Abi> = {
 type AnyCallerArgs<abi extends Abi> = {
   [name in ExtractAbiFunctionNames<abi>]: CofheInputArgsPreTransform<abi, name>;
 }[ExtractAbiFunctionNames<abi>];
-
-/** What the compiler says at `functionName` for every function of an ABI. `never` means nothing. */
-type CompilerMessages<abi extends Abi> = {
-  readonly [name in ExtractAbiFunctionNames<abi>]: EncryptCallProblem<abi, name>;
-};
-
-const GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encryptcallargs-cannot-handle-a-function';
-
-/** The compiler's message for a layout that is not the expected one: why, then what to do instead. */
-type EncryptInputsInstead<
-  name extends string,
-  why extends string,
-> = `encryptCallArgs cannot handle "${name}": ${why}. Use client.encryptInputs and place the results in the args yourself. Guide: ${typeof GUIDE}`;
-
-/** The compiler's message for a function with no encrypted inputs. */
-type PlainWriteInstead<name extends string> =
-  `encryptCallArgs cannot handle "${name}": it has no encrypted inputs. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output. Guide: ${typeof GUIDE}`;
 
 /** What the runtime says about every function of an ABI. */
 function runtimeVerdicts(abi: Abi): Record<string, number | SignatureLayoutProblem> {
@@ -99,12 +83,6 @@ describe('ExpectedLayout: the signature is found', () => {
 
   it('by the runtime, at the same index', () => {
     expect(runtimeVerdicts(ExpectedLayoutABI)).toEqual(expected);
-  });
-
-  it('the compiler has nothing to say at `functionName` for any of them', () => {
-    expectTypeOf<
-      CompilerMessages<typeof ExpectedLayoutABI>[keyof CompilerMessages<typeof ExpectedLayoutABI>]
-    >().toBeNever();
   });
 
   it('the caller writes every arg but the signature', () => {
@@ -159,52 +137,19 @@ describe('BrokenLayoutDetectable: rejected, with the reason', () => {
     expect(runtimeVerdicts(BrokenLayoutDetectableABI)).toEqual(expected);
   });
 
-  it('the compiler says why at `functionName`', () => {
-    expectTypeOf<CompilerMessages<typeof BrokenLayoutDetectableABI>>().toEqualTypeOf<{
-      readonly fnNonContiguousExternals: EncryptInputsInstead<
-        'fnNonContiguousExternals',
-        'another parameter sits between two of its encrypted inputs'
-      >;
-      readonly fnTwoRunsTwoProofs: EncryptInputsInstead<
-        'fnTwoRunsTwoProofs',
-        'another parameter sits between two of its encrypted inputs'
-      >;
-      readonly fnMissingProofSlot: EncryptInputsInstead<
-        'fnMissingProofSlot',
-        'no parameter follows its encrypted inputs to take the signature'
-      >;
-      readonly fnRunFollowedByNonBytes: EncryptInputsInstead<
-        'fnRunFollowedByNonBytes',
-        'the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature'
-      >;
-      readonly fnProofBeforeExternals: EncryptInputsInstead<
-        'fnProofBeforeExternals',
-        'no parameter follows its encrypted inputs to take the signature'
-      >;
-      readonly fnBytes32AfterEncryptedInput: EncryptInputsInstead<
-        'fnBytes32AfterEncryptedInput',
-        'the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature'
-      >;
-      readonly fnSignatureInsideStruct: EncryptInputsInstead<
-        'fnSignatureInsideStruct',
-        'no parameter follows its encrypted inputs to take the signature'
-      >;
-    }>();
-  });
-
   it('no args are valid for any of them', () => {
     expectTypeOf<AnyCallerArgs<typeof BrokenLayoutDetectableABI>>().toBeNever();
   });
 
   it.each(functionNames(BrokenLayoutDetectableABI))(
-    '%s throws when its args are extracted or inserted, and the error says to use encryptInputs',
+    '%s throws when its args are extracted or inserted, and the error says what to use',
     (name) => {
       // No args have the right type, so any args serve.
       const anyArgs: never[] = [];
       const refusal = expect.objectContaining({
         code: CofheErrorCode.InvalidArgument,
-        shortMessage: expect.stringContaining(`encryptCallArgs cannot handle "${name}": `),
-        hint: 'Use client.encryptInputs and place the results in the args yourself.',
+        shortMessage: expect.stringContaining(`Cannot tell where "${name}" takes its signature: `),
+        hint: 'Use client.encryptCallArgs, where you say where the signature goes, or client.encryptInputs and place the results yourself.',
         context: expect.objectContaining({
           functionName: name,
           reason: runtimeVerdicts(BrokenLayoutDetectableABI)[name],
@@ -216,22 +161,6 @@ describe('BrokenLayoutDetectable: rejected, with the reason', () => {
       );
     }
   );
-
-  it('the guide the compiler names has that section', () => {
-    const [file, anchor] = GUIDE.split('#');
-    const guide = readFileSync(
-      new URL(`../../${file.replace('node_modules/@cofhe/sdk/', '')}`, import.meta.url),
-      'utf8'
-    );
-    const anchors = [...guide.matchAll(/^#{1,6}\s+(.+)$/gm)].map((match) =>
-      match[1]
-        .toLowerCase()
-        .replace(/[^\w\s-]/g, '')
-        .trim()
-        .replace(/\s+/g, '-')
-    );
-    expect(anchors).toContain(anchor);
-  });
 });
 
 describe('⚠ WRONG BEHAVIOUR that neither the type check nor the runtime check can catch. Passing means it is still there', () => {
@@ -246,10 +175,6 @@ describe('⚠ WRONG BEHAVIOUR that neither the type check nor the runtime check 
 
   it('still wrong: for fnTwoBytesAfterRun(a, bytes data, bytes inputProof), the type takes `data` for the signature. The real one is `inputProof`', () => {
     expectTypeOf<TypeVerdicts<typeof BrokenLayoutUndetectableABI>>().toEqualTypeOf<typeof expected>();
-  });
-
-  it('still wrong: the compiler has nothing to say at `functionName`', () => {
-    expectTypeOf<EncryptCallProblem<typeof BrokenLayoutUndetectableABI, 'fnTwoBytesAfterRun'>>().toBeNever();
   });
 
   it('still wrong: the runtime also takes `data` for the signature, not `inputProof`', () => {
@@ -283,15 +208,6 @@ describe('NoEncryptedInputs: nothing to encrypt', () => {
     expect(runtimeVerdicts(NoEncryptedInputsABI)).toEqual(expected);
   });
 
-  it('the compiler says so at `functionName`', () => {
-    expectTypeOf<CompilerMessages<typeof NoEncryptedInputsABI>>().toEqualTypeOf<{
-      readonly fnNoEncryptedInputs: PlainWriteInstead<'fnNoEncryptedInputs'>;
-      readonly fnPlainStructArray: PlainWriteInstead<'fnPlainStructArray'>;
-      readonly fnEncryptedTypeNotAnInput: PlainWriteInstead<'fnEncryptedTypeNotAnInput'>;
-      readonly fnOverloaded: PlainWriteInstead<'fnOverloaded'>;
-    }>();
-  });
-
   it('the caller writes every arg', () => {
     expectTypeOf<CallerArgCounts<typeof NoEncryptedInputsABI>>().toEqualTypeOf<{
       readonly fnNoEncryptedInputs: 1;
@@ -307,20 +223,9 @@ describe('NoEncryptedInputs: nothing to encrypt', () => {
   });
 });
 
-describe('an overloaded name', () => {
-  it('is handled when one of its overloads has the expected layout', () => {
-    // In ABITest, fnOverloaded(externalEuint32 a, bytes inputProof) and fnOverloaded(uint256 value).
-    expectTypeOf<EncryptCallProblem<typeof TestABI, 'fnOverloaded'>>().toBeNever();
-  });
-});
-
 describe('parameters that are not a known list, as in an ABI typed `Abi`', () => {
   it('the type says the layout is unknown until runtime, and claims nothing else', () => {
     expectTypeOf<SignatureSlotIndex<readonly AbiParameter[]>>().toEqualTypeOf<'unknown-until-runtime'>();
-  });
-
-  it('the compiler has nothing to say at `functionName`', () => {
-    expectTypeOf<EncryptCallProblem<Abi, string>>().toBeNever();
   });
 
   it('the caller may still write args: they are not `never`, and the runtime check decides', () => {

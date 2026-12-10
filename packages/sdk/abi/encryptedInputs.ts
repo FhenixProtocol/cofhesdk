@@ -64,7 +64,7 @@ type ExternalHashToInputMap<E extends AnyExternalHash> = E extends ExternalBoolH
 // Note: AnyExternalHash is checked before Primitive - the branded hash types are structurally
 // `0x${string}` (a subtype of `string`, which is itself a Primitive), so Primitive must not be
 // checked first or every hash would be (incorrectly) widened via LiteralToPrimitive instead.
-type EncryptedInputsToInputs<T> = T extends AnyExternalHash
+export type EncryptedInputsToInputs<T> = T extends AnyExternalHash
   ? ExternalHashToInputMap<T>
   : T extends Primitive
     ? LiteralToPrimitive<T>
@@ -128,31 +128,6 @@ export type SignatureSlotIndex<params extends readonly AbiParameter[]> =
       : SignatureIndexOrProblem<Layout<KindsOfParams<params>>>
     : never;
 
-/**
- * Why `encryptCallArgs` cannot handle a function, as a sentence, or `never` if it can. `encryptCallArgs` uses
- * it to make the compiler report the sentence at the function's name.
- *
- * An overloaded name is handled when at least one of its overloads has the expected layout.
- *
- * @example
- * // function missing(externalEuint32 amount)
- * type Problem = EncryptCallProblem<typeof abi, 'missing'>;
- * // 'encryptCallArgs cannot handle "missing": no parameter follows its encrypted inputs to take the signature'
- */
-export type EncryptCallProblem<
-  abi extends Abi | readonly unknown[],
-  functionName extends string,
-  abiFunction extends AbiFunction = abi extends Abi ? ExtractAbiFunction<abi, functionName> : AbiFunction,
-> =
-  SignatureSlotIndex<abiFunction['inputs']> extends infer slot
-    ? // Is every answer a problem? For an overloaded name there is one answer per overload.
-      [Exclude<slot, SignatureLayoutProblem>] extends [never]
-      ? slot extends SignatureLayoutProblem
-        ? LayoutProblemInWords<functionName, slot>
-        : never
-      : never
-    : never;
-
 /** What is wrong with the function, for each `SignatureLayoutProblem`. Ends a sentence that names the function. */
 const LAYOUT_PROBLEM_IN_WORDS = {
   'no-encrypted-inputs': 'it has no encrypted inputs',
@@ -162,7 +137,8 @@ const LAYOUT_PROBLEM_IN_WORDS = {
     'the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature',
 } as const satisfies Record<SignatureLayoutProblem, string>;
 
-const USE_ENCRYPT_INPUTS = 'Use client.encryptInputs and place the results in the args yourself.';
+const USE_ENCRYPT_INPUTS =
+  'Use client.encryptCallArgs, where you say where the signature goes, or client.encryptInputs and place the results yourself.';
 
 /** What to do instead, for each `SignatureLayoutProblem`. */
 const WHAT_TO_DO_INSTEAD = {
@@ -172,18 +148,6 @@ const WHAT_TO_DO_INSTEAD = {
   'no-signature-after-encrypted-inputs': USE_ENCRYPT_INPUTS,
   'not-bytes-after-encrypted-inputs': USE_ENCRYPT_INPUTS,
 } as const satisfies Record<SignatureLayoutProblem, string>;
-
-/** The section of the guide shipped with the package that covers these refusals. */
-const LAYOUT_GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encryptcallargs-cannot-handle-a-function';
-
-/**
- * A `SignatureLayoutProblem` as the compiler shows it: what is wrong with the function, what to do
- * instead, and where the guide is. Built from the same words as the error thrown at runtime.
- */
-type LayoutProblemInWords<
-  functionName extends string,
-  problem extends SignatureLayoutProblem,
-> = `encryptCallArgs cannot handle "${functionName}": ${(typeof LAYOUT_PROBLEM_IN_WORDS)[problem]}. ${(typeof WHAT_TO_DO_INSTEAD)[problem]} Guide: ${typeof LAYOUT_GUIDE}`;
 
 // Step 1. Say what kind each parameter is.
 
@@ -335,7 +299,7 @@ type ParamComponentsHaveExternalInput<param extends AbiParameter> = param extend
   ? ParamsHaveExternalInput<components>
   : false;
 
-type ParamsHaveExternalInput<params extends readonly AbiParameter[]> = params extends readonly [
+export type ParamsHaveExternalInput<params extends readonly AbiParameter[]> = params extends readonly [
   infer Head extends AbiParameter,
   ...infer Rest extends readonly AbiParameter[],
 ]
@@ -382,7 +346,7 @@ type GetArgs<
     | (Abi extends abi ? readonly unknown[] : never), // fallback if `abi` is declared as `Abi`
 > = MaybePartialBy<{ args: args_ }, readonly [] extends primitiveTypes ? 'args' : Abi extends abi ? 'args' : string>;
 
-function internalTypeIsExternalInput(internalType: string): internalType is ExternalInputInternalType {
+export function internalTypeIsExternalInput(internalType: string): internalType is ExternalInputInternalType {
   return EXTERNAL_INPUT_INTERNAL_TYPES.includes(internalType as any);
 }
 
@@ -411,23 +375,7 @@ function getInputFunction(abi: readonly unknown[], functionName: string, args: r
   return candidates[0];
 }
 
-/**
- * The names of a function's parameters that are encrypted inputs, in order. A parameter without a
- * name is given by its position, as `#2`. Empty for a function with no encrypted inputs.
- * `args` picks the overload, as it does for `extractEncryptableValues`.
- */
-export function encryptedParameterNames(
-  abi: readonly unknown[],
-  functionName: string,
-  args: readonly unknown[]
-): string[] {
-  const inputs = getInputFunction(abi, functionName, args)?.inputs ?? [];
-  return inputs.flatMap((input, index) =>
-    paramHasExternalInput(input) ? [input.name ? input.name : `#${index}`] : []
-  );
-}
-
-function paramHasExternalInput(param: AbiParameter): boolean {
+export function paramHasExternalInput(param: AbiParameter): boolean {
   const [internalTypeHead] = extractArrayParameterType(param.internalType);
   if (internalTypeHead != null && internalTypeIsExternalInput(internalTypeHead)) return true;
   if ('components' in param && Array.isArray(param.components)) {
@@ -436,7 +384,10 @@ function paramHasExternalInput(param: AbiParameter): boolean {
   return false;
 }
 
-function transformSingleExternalToEncryptable(internalType: ExternalInputInternalType, data: unknown): EncryptableItem {
+export function transformSingleExternalToEncryptable(
+  internalType: ExternalInputInternalType,
+  data: unknown
+): EncryptableItem {
   switch (internalType) {
     case 'externalEbool':
       return Encryptable.bool(data as boolean);
@@ -623,7 +574,7 @@ function findSignatureSlotIndex(inputs: readonly AbiParameter[], functionName: s
 
   throw new CofheError({
     code: CofheErrorCode.InvalidArgument,
-    message: `encryptCallArgs cannot handle "${functionName}": ${LAYOUT_PROBLEM_IN_WORDS[slot]}`,
+    message: `Cannot tell where "${functionName}" takes its signature: ${LAYOUT_PROBLEM_IN_WORDS[slot]}`,
     hint: WHAT_TO_DO_INSTEAD[slot],
     context: {
       functionName,

@@ -241,9 +241,11 @@ function _chainingPreservesBuilderState(
 
 import type { Account, Chain, Transport, WalletClient } from 'viem';
 import type { CofheClient } from '../core/clientTypes.js';
+import type { ArgsFromProof } from '../core/index.js';
+import type { InputProof, ProofCallProblem, ProofPlacementProblem } from '../abi/proofArg.js';
+import type { Abi } from 'abitype';
 import type { ExternalUint32Hash as CallExternalUint32Hash } from '../core/types.js';
 import type { TestABI } from '../abi/test/TestABI.js';
-import type { Abi } from 'abitype';
 
 declare const client: CofheClient;
 declare const testAbi: typeof TestABI;
@@ -252,7 +254,7 @@ const contract = '0x0000000000000000000000000000000000000001';
 
 // No setConsumingContract needed: the called contract is the default.
 const encryptedArgs = client
-  .encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] })
+  .encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: (proof) => [5n, proof] })
   .execute();
 type _CallArgs = Assert<Equals<Awaited<typeof encryptedArgs>, readonly [CallExternalUint32Hash, `0x${string}`]>>;
 
@@ -267,12 +269,13 @@ async function _send() {
 }
 
 // The plain value has to match the encrypted parameter's type.
-// @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
-client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [true] });
-
-// The compiler reports a problem in one of two places. At `functionName` when the function itself is
-// the problem, whatever the args: the args are then left unchecked, so that error is the only one.
-// At `args` when the function is fine and the args are not, as in the case above.
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  functionName: 'fnEncryptedInput',
+  // @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
+  args: (proof) => [true, proof],
+});
 
 // The function name has to be one of the ABI's write functions.
 client.encryptCallArgs({
@@ -280,37 +283,128 @@ client.encryptCallArgs({
   abi: testAbi,
   // @ts-expect-error no such function in the ABI
   functionName: 'fnEncryptedInpt',
-  // Not an error of its own, whatever is in the args: there is no function to check them against.
-  args: [true, 1],
+  // No second error here: without a function to check them against, the args are left unchecked.
+  args: (proof) => [5n, proof],
 });
 
-// An ABI the compiler cannot read is not refused: the call is checked when it is made.
-declare const abiNotWrittenOut: Abi;
-client.encryptCallArgs({ address: contract, abi: abiNotWrittenOut, functionName: 'add', args: [5n] });
-
-// A function encryptCallArgs cannot handle is an error at `functionName`, and the error carries the reason.
-// function fnMissingProofSlot(externalEuint32 amount)
+// The proof has to be in the args, once.
 client.encryptCallArgs({
   address: contract,
   abi: testAbi,
-  // @ts-expect-error no parameter follows its encrypted inputs to take the signature
-  functionName: 'fnMissingProofSlot',
-  // Not an error of its own: the args of a refused function are left unchecked.
-  args: [5n],
+  functionName: 'fnEncryptedInput',
+  // @ts-expect-error the proof is not in the args
+  args: () => [5n, '0x'],
 });
 
+// It goes where the function takes it, which need not be right after the encrypted inputs.
+// function fnProofBeforeExternals(bytes inputProof, externalEuint32 a)
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  functionName: 'fnProofBeforeExternals',
+  args: (proof) => [proof, 5n],
+});
+
+// A function with no encrypted inputs is an error at `functionName`, and the error carries the reason.
 // function fnNoEncryptedInputs(uint8 value)
 client.encryptCallArgs({
   address: contract,
   abi: testAbi,
-  // @ts-expect-error it has no encrypted inputs
+  // @ts-expect-error it has no encrypted parameters in this ABI
   functionName: 'fnNoEncryptedInputs',
-  args: [5],
+  // Not an error of its own: the args of a refused function are left unchecked.
+  args: () => [5],
 });
 
-// An overloaded name is accepted when one of its overloads can be handled.
+// So is a function with encrypted inputs and no `bytes` parameter: no args could hold the proof.
+// function fnMissingProofSlot(externalEuint32 amount)
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  // @ts-expect-error it has no `bytes` parameter to take the proof
+  functionName: 'fnMissingProofSlot',
+  // Not an error of its own.
+  args: () => [5n],
+});
+
+// The sentence each of the two function-level errors carries.
+type _NoEncryptedInputs = Assert<
+  Equals<
+    ProofCallProblem<typeof testAbi, 'fnNoEncryptedInputs'>,
+    `encryptCallArgs: the function "fnNoEncryptedInputs" has no encrypted parameters in this ABI. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output.`
+  >
+>;
+type _NoBytesParameter = Assert<
+  Equals<
+    ProofCallProblem<typeof testAbi, 'fnMissingProofSlot'>,
+    'encryptCallArgs: the function "fnMissingProofSlot" has no `bytes` parameter to take the proof of its encrypted inputs. Use client.encryptInputs and pass the results the way the contract takes them.'
+  >
+>;
+// A function `encryptCallArgs` handles has no function-level error, whatever is wrong with the args.
+type _Handled = Assert<Equals<ProofCallProblem<typeof testAbi, 'fnEncryptedInput'>, never>>;
+
+// The one args-level error of our own, reported at `args`: the proof left out, or written twice.
+type ProofOnceSentence =
+  'encryptCallArgs: the proof has to be in the args exactly once, in a `bytes` parameter of its own: (proof) => [100n, proof]';
+type _ProofMissing = Assert<
+  Equals<ProofPlacementProblem<typeof testAbi, 'fnEncryptedInput', readonly [5n, '0x']>, ProofOnceSentence>
+>;
+type _ProofTwice = Assert<
+  Equals<
+    ProofPlacementProblem<typeof testAbi, 'fnTwoBytesAfterRun', readonly [5n, InputProof, InputProof]>,
+    ProofOnceSentence
+  >
+>;
+type _ProofOnce = Assert<
+  Equals<ProofPlacementProblem<typeof testAbi, 'fnEncryptedInput', readonly [5n, InputProof]>, never>
+>;
+// function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  functionName: 'fnTwoBytesAfterRun',
+  // @ts-expect-error the proof is in the args more than once
+  args: (proof) => [5n, proof, proof],
+});
+
+// An ABI the compiler cannot read is not refused: everything is checked when the call is made.
+declare const abiNotWrittenOut: Abi;
+client.encryptCallArgs({ address: contract, abi: abiNotWrittenOut, functionName: 'add', args: (proof) => [5n, proof] });
+
+// An overloaded name is accepted when one of its overloads has encrypted inputs.
 // function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)
-client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: [5n] });
+client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: (proof) => [5n, proof] });
+
+// Args declared apart from the call, with `ArgsFromProof`.
+// function fnEncryptedInput(externalEuint32 inNumber, bytes inputProof)
+const declaredArgs: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = (proof) => [5n, proof];
+const fromDeclaredArgs = client
+  .encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: declaredArgs })
+  .execute();
+type _FromDeclaredArgs = Assert<
+  Equals<Awaited<typeof fromDeclaredArgs>, readonly [CallExternalUint32Hash, `0x${string}`]>
+>;
+
+// The declared type checks the values.
+// @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
+const _wrongValue: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = (proof) => [true, proof];
+// @ts-expect-error the function takes two arguments
+const _tooFew: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = () => [5n];
+// @ts-expect-error the proof cannot stand for an encrypted input
+const _proofAsValue: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = (proof) => [proof, proof];
+
+// The declared type requires the proof: the `bytes` argument is the proof and nothing else.
+// @ts-expect-error a hex string is not the proof
+const _noProof: ArgsFromProof<typeof testAbi, 'fnEncryptedInput'> = () => [5n, '0x'];
+
+// With two `bytes` parameters the proof goes in one of them, and only one.
+// function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
+const _proofLast: ArgsFromProof<typeof testAbi, 'fnTwoBytesAfterRun'> = (proof) => [5n, '0x1234', proof];
+const _proofFirst: ArgsFromProof<typeof testAbi, 'fnTwoBytesAfterRun'> = (proof) => [5n, proof, '0x1234'];
+// @ts-expect-error the proof is there twice
+const _proofTwice: ArgsFromProof<typeof testAbi, 'fnTwoBytesAfterRun'> = (proof) => [5n, proof, proof];
+// @ts-expect-error the proof is not there
+const _proofNowhere: ArgsFromProof<typeof testAbi, 'fnTwoBytesAfterRun'> = () => [5n, '0x12', '0x34'];
 
 // client.encryptInputs is unchanged: the hashes and the signature.
 const plainResult = client
