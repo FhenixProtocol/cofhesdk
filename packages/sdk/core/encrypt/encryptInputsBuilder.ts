@@ -51,13 +51,32 @@ export type EncryptCallArgs<TAbi extends Abi | readonly unknown[] = Abi, TFuncti
     ? TFunctionName
     : TFunctionName & CompileError<EncryptCallProblem<TAbi, TFunctionName>>;
   /**
-   * The arguments as plain values, without the signature. Left unchecked for a function
-   * `encryptCallArgs` cannot handle, so that the one error is the one at `functionName`.
+   * The arguments as plain values, without the signature.
+   *
+   * Left unchecked when the error is at `functionName`, so that it is the only one: for a function
+   * `encryptCallArgs` cannot handle, and for a name that is not in the ABI. Left unchecked, too, for
+   * an ABI typed as `Abi`, which the compiler cannot read: the call is then checked when it is made.
    */
   args: [EncryptCallProblem<TAbi, TFunctionName>] extends [never]
-    ? CofheInputArgsPreTransform<TAbi, TFunctionName>
+    ? IsOneName<TFunctionName> extends true
+      ? Abi extends TAbi
+        ? readonly unknown[]
+        : CofheInputArgsPreTransform<TAbi, TFunctionName>
+      : readonly unknown[]
     : readonly unknown[];
 };
+
+/**
+ * `false` for a union of names. For a name that is not in the ABI the compiler falls back to every
+ * name the ABI has, and there is then no one function to check the args against.
+ */
+type IsOneName<name extends string, all extends string = name> = [name] extends [never]
+  ? false
+  : name extends unknown
+    ? [all] extends [name]
+      ? true
+      : false
+    : never;
 
 type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams & {
   inputs: [...T];

@@ -243,6 +243,7 @@ import type { Account, Chain, Transport, WalletClient } from 'viem';
 import type { CofheClient } from '../core/clientTypes.js';
 import type { ExternalUint32Hash as CallExternalUint32Hash } from '../core/types.js';
 import type { TestABI } from '../abi/test/TestABI.js';
+import type { Abi } from 'abitype';
 
 declare const client: CofheClient;
 declare const testAbi: typeof TestABI;
@@ -269,9 +270,23 @@ async function _send() {
 // @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
 client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [true] });
 
+// The compiler reports a problem in one of two places. At `functionName` when the function itself is
+// the problem, whatever the args: the args are then left unchecked, so that error is the only one.
+// At `args` when the function is fine and the args are not, as in the case above.
+
 // The function name has to be one of the ABI's write functions.
-// @ts-expect-error no such function in the ABI
-client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInpt', args: [5n] });
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  // @ts-expect-error no such function in the ABI
+  functionName: 'fnEncryptedInpt',
+  // Not an error of its own, whatever is in the args: there is no function to check them against.
+  args: [true, 1],
+});
+
+// An ABI the compiler cannot read is not refused: the call is checked when it is made.
+declare const abiNotWrittenOut: Abi;
+client.encryptCallArgs({ address: contract, abi: abiNotWrittenOut, functionName: 'add', args: [5n] });
 
 // A function encryptCallArgs cannot handle is an error at `functionName`, and the error carries the reason.
 // function fnMissingProofSlot(externalEuint32 amount)
