@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { TestABI } from './TestABI';
-import { extractEncryptableValues, insertEncryptedValues } from 'src/encryptedInputs';
-import { Encryptable } from '@cofhe/sdk';
+import { extractEncryptableValues, insertEncryptedValues } from '../encryptedInputs';
+import { Encryptable } from '../../core/index';
+import type { Abi } from 'abitype';
 
 // Encrypted values are now just hashes (0x-prefixed hex), plus one shared signature appended
 // after all the hashes - the same shape EncryptInputsBuilder.execute() returns.
@@ -309,13 +310,17 @@ describe('signature slot follows the encrypted run, not the parameter list', () 
       typeof extractEncryptableValues<typeof TestABI, 'fnNonContiguousExternals'>
     >[2];
     expect(() => extractEncryptableValues(TestABI, 'fnNonContiguousExternals', badArgs)).toThrow(
-      /non-adjacent positions/
+      /another parameter sits between two of its encrypted inputs/
     );
   });
 
   it('rejects an encrypted input with no bytes parameter after it', () => {
-    expect(() => extractEncryptableValues(TestABI, 'fnMissingProofSlot', [1n])).toThrow(
-      /must be a plain 'bytes' parameter/
+    // The pre-transform type is `never` for this layout, so cast to reach the runtime check.
+    const badArgs = [1n] as unknown as Parameters<
+      typeof extractEncryptableValues<typeof TestABI, 'fnMissingProofSlot'>
+    >[2];
+    expect(() => extractEncryptableValues(TestABI, 'fnMissingProofSlot', badArgs)).toThrow(
+      /no parameter follows its encrypted inputs to take the signature/
     );
   });
 });
@@ -449,6 +454,16 @@ describe('overloaded functions', () => {
     const args = [42n] as const;
     expect(extractEncryptableValues(OverloadedDepositABI, 'deposit', args)).toEqual([Encryptable.uint32(42n)]);
     expect(insertEncryptedValues(OverloadedDepositABI, 'deposit', args, [createHash(1n), SIGNATURE])).toEqual([
+      createHash(1n),
+      SIGNATURE,
+    ]);
+  });
+
+  it('picks the encrypted overload when the plaintext one comes later too', () => {
+    // The same three overloads in the opposite order: the choice does not depend on position.
+    const reversed: Abi = [...OverloadedDepositABI].reverse();
+    expect(extractEncryptableValues<Abi, string>(reversed, 'deposit', [42n])).toEqual([Encryptable.uint32(42n)]);
+    expect(insertEncryptedValues<Abi, string>(reversed, 'deposit', [42n], [createHash(1n), SIGNATURE])).toEqual([
       createHash(1n),
       SIGNATURE,
     ]);

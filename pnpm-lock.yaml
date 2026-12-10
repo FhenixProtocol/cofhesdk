@@ -471,6 +471,9 @@ importers:
       '@wagmi/core':
         specifier: ^2.0.0
         version: 2.20.3(immer@10.1.1)(typescript@5.5.4)(viem@2.38.6)
+      abitype:
+        specifier: 1.2.3
+        version: 1.2.3(typescript@5.5.4)(zod@4.0.0)
       ethers:
         specifier: ^5.0.0 || ^6.0.0
         version: 6.15.0

@@ -1,7 +1,7 @@
-import { transformEncryptedReturnTypes } from 'src/encryptedReturnTypes';
+import { transformEncryptedReturnTypes } from '../encryptedReturnTypes';
 import { describe, it, expect } from 'vitest';
 import { TestABI } from './TestABI';
-import { FheTypes } from '@cofhe/sdk';
+import { FheTypes } from '../../core/index';
 
 describe('transformEncryptedReturnTypes', () => {
   it('should not transform non-encrypted return type', () => {

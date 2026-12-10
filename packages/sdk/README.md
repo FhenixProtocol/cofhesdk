@@ -56,13 +56,91 @@ function setValue(externalEuint32[] memory inValues, bytes memory signature) ext
 }
 ```
 
+`encryptCallArgs` is the way to do it. Describe the call with plain values, and it returns the arguments with the encrypted values and their signature in place:
+
+```ts
+// Plain values in. The signature argument is left out.
+const args = await client
+  .encryptCallArgs({ address: contractAddress, abi, functionName: 'setValue', args: [[42n]] })
+  .execute();
+
+await walletClient.writeContract({ address: contractAddress, abi, functionName: 'setValue', args });
+```
+
+- `abi` must be the JSON ABI from the compiler's output. The SDK finds the encrypted parameters by their `internalType` (`externalEuint32`, ...); with an ABI that has none it throws `INVALID_ARGUMENT`.
+- The called contract is the consuming contract: the one that calls `FHE.asEuint*`, and the only one the signature works for. `.setConsumingContract(other)` overrides it.
+- With ethers, spread the arguments: `contract.setValue(...args)`.
+
+### Which functions `encryptCallArgs` handles
+
+`encryptCallArgs` expects a function to take its encrypted inputs and their signature in a fixed layout:
+
+1. All encrypted inputs sit next to each other, with no other parameter between them.
+2. An encrypted input is an `external*` value, an array of them, or a struct with at least one inside it, however deeply nested. The struct may have plain fields too.
+3. The signature is one `bytes` parameter that comes right after the last encrypted input.
+4. That one signature covers every encrypted input of the call.
+5. Other parameters may come before the encrypted inputs.
+6. Other parameters may come after the signature.
+
+```solidity
+// Handled.
+function add(uint256 id, externalEuint32 a, externalEuint32 b, bytes memory signature, bool flag) external;
+
+// Not handled: `sigA` sits between the encrypted inputs, and there are two signatures.
+function addEach(externalEuint32 a, bytes memory sigA, externalEuint32 b, bytes memory sigB) external;
+```
+
+The SDK cannot check two things from an ABI:
+
+- **Which parameters are encrypted, if `internalType` is missing.** The SDK recognises an encrypted parameter only by its `internalType`. Without that field, an `externalEuint32` looks like any `bytes32`.
+- **Whether the `bytes` after the encrypted inputs is really the signature.** The SDK takes the first `bytes` after the encrypted inputs as the signature. For `f(externalEuint32 a, bytes data, bytes signature)` it would put the signature in `data`. Keep the signature right after the encrypted inputs.
+
+`encryptCallArgs` refuses any other function: the compiler reports it at `functionName`, and the same check runs when the call is made. Both say why, and what to do instead:
+
+| The function                         | Do this instead                                                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| has encrypted inputs, another layout | Use [`encryptInputs`](#when-you-need-more-control-encryptinputs) and place the results yourself |
+| has no encrypted inputs              | Call the contract directly                                                                      |
+| has an ABI without `internalType`    | Pass the JSON ABI from the compiler's output                                                    |
+
+### In the contract: verify all the encrypted inputs of a call together
+
+The one signature covers the hashes as an ordered list: every encrypted input of the call, in the order of the function's parameters. The contract has to verify that same list, in that order, in one call. A contract that verifies them one at a time, or in another order, reverts.
+
+| The function takes               | Verify with                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------ |
+| one encrypted value              | `FHE.asEuint32(a, signature)`                                                              |
+| one array of encrypted values    | `FHE.asEuint32s(values, signature)`                                                        |
+| two or more encrypted parameters | one `Impl.verifyBatchInputs(inputs, signature)`, with the inputs listed in parameter order |
+
+```solidity
+function add(externalEuint32 a, externalEuint32 b, bytes memory signature) external {
+  // Reverts: each call checks a list of one, and the signature covers both.
+  // euint32 x = FHE.asEuint32(a, signature);
+  // euint32 y = FHE.asEuint32(b, signature);
+
+  UnsignedEncryptedInput[] memory inputs = new UnsignedEncryptedInput[](2);
+  inputs[0] = UnsignedEncryptedInput(uint256(externalEuint32.unwrap(a)), 0, Utils.EUINT32_TFHE);
+  inputs[1] = UnsignedEncryptedInput(uint256(externalEuint32.unwrap(b)), 0, Utils.EUINT32_TFHE);
+  bytes32[] memory verified = Impl.verifyBatchInputs(inputs, signature);
+  euint32 x = euint32.wrap(verified[0]);
+  euint32 y = euint32.wrap(verified[1]);
+}
+```
+
+The same holds for `encryptInputs`: its signature covers the values in the order you passed them.
+
+### When you need more control: `encryptInputs`
+
+`encryptInputs` is the lower level under `encryptCallArgs`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
+
 ```ts
 import { Encryptable } from '@cofhe/sdk';
 
 // One hash per input, in order, then one signature for the whole batch.
 const [value, signature] = await client
   .encryptInputs([Encryptable.uint32(42n)])
-  .setConsumingContract(contractAddress) // the contract that calls FHE.asEuint*; the signature only works there
+  .setConsumingContract(contractAddress) // required here
   .execute();
 
 await walletClient.writeContract({

@@ -36,6 +36,7 @@ type  EncryptableUint16
 type  EncryptableUint32
 type  EncryptableUint64
 type  EncryptableUint8
+type  EncryptCallArgs
 type  EncryptedNumber
 value EncryptInputsBuilder
 type  EncryptInputsBuilderUnset
@@ -233,6 +234,26 @@ value verifyShareLabel
 value verifyShareLabels
 value viewFunctionLabel
 type  ViewFunctionLabelOptions
+
+## @cofhe/sdk/abi (abi/index.ts)
+type  Abi
+type  CofheFirstReturnFheType
+type  CofheInputArgs
+type  CofheInputArgsPreTransform
+type  CofheReturnType
+type  ContractReturnType
+type  EAddress
+type  EBool
+type  EncryptedReturnType
+type  EncryptedReturnTypeByUtype
+type  EUint128
+type  EUint16
+type  EUint32
+type  EUint64
+type  EUint8
+value extractEncryptableValues
+value insertEncryptedValues
+value transformEncryptedReturnTypes
 
 ## @cofhe/sdk/node (node/index.ts)
 value createCofheClient

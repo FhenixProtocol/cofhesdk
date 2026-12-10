@@ -1,8 +1,8 @@
 import { assertType, test } from 'vitest';
 import { TestABI } from './TestABI';
-import type { CofheReturnType, CofheReturnTypePostTransform } from 'src/encryptedReturnTypes';
-import { FheTypes } from '@cofhe/sdk';
-import type { EUint8, EUint16, EUint32, EUint64, EUint128, EBool, EAddress } from 'src/fhenixMap';
+import type { CofheReturnType, CofheReturnTypePostTransform } from '../encryptedReturnTypes';
+import { FheTypes } from '../../core/index';
+import type { EUint8, EUint16, EUint32, EUint64, EUint128, EBool, EAddress } from '../fhenixMap';
 
 const euint8: EUint8 = {
   ctHash: '0x1',

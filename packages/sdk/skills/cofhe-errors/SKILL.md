@@ -143,6 +143,32 @@ A value the SDK cannot use. The message and `hint` say which; the usual cases:
 - **`can only be selected once`** / **`cannot call … after …`**: a `decryptForTx` builder had its ACP mode chosen twice. Start a new `client.decryptForTx(...)`.
 - **`setAccessDeniedRetryTimeout(timeoutMs) expects …`**: pass milliseconds, 0 or more.
 
+#### encryptCallArgs cannot handle a function
+
+`client.encryptCallArgs` refuses a function whose parameters are not laid out as it expects. The compiler reports it at `functionName`; the same check runs when the call is made. `context.reason` says which case:
+
+| `context.reason`                      | The function                                              | Do this instead                                                        |
+| ------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `encrypted-inputs-not-adjacent`       | has another parameter between two of its encrypted inputs | `client.encryptInputs`, then place the results yourself                |
+| `no-signature-after-encrypted-inputs` | has nothing after its encrypted inputs                    | `client.encryptInputs`, then place the results yourself                |
+| `not-bytes-after-encrypted-inputs`    | has something other than `bytes` after them               | `client.encryptInputs`, then place the results yourself                |
+| `no-encrypted-inputs`                 | has no encrypted inputs in this ABI                       | Call the contract directly, or pass the ABI from the compiler's output |
+
+With `client.encryptInputs`, encrypt the values in the order the contract reads them, name the contract with `.setConsumingContract(address)`, and put each hash and the signature in the args where the function takes them:
+
+```ts
+const [a, b, signature] = await client
+  .encryptInputs([Encryptable.uint32(1n), Encryptable.uint32(2n)])
+  .setConsumingContract(address)
+  .execute();
+await walletClient.writeContract({ address, abi, functionName: 'f', args: [a, memo, b, signature] });
+```
+
+Two more refusals from `encryptCallArgs`:
+
+- **`has no encrypted parameters in this ABI`**: the ABI has no `internalType` fields, as one written with `parseAbi` does not, so no parameter can be recognised as encrypted. Pass the JSON ABI from the compiler's output.
+- **`nothing to encrypt`**: every encrypted parameter was passed empty; `context.emptyParameters` names them. Pass at least one value, or skip the call.
+
 ### ZK_PACK_FAILED
 
 The inputs could not be packed into one batch.

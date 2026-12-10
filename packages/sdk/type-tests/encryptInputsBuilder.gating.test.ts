@@ -235,3 +235,86 @@ function _chainingPreservesBuilderState(
   const stillReady = set.setAccount('0x0').setChainId(1);
   type _StillReady = Assert<Equals<'execute' extends keyof typeof stillReady ? true : false, true>>;
 }
+
+// ─── client.encryptCallArgs ───────────────────────────────────────────────────────
+// `execute()` resolves to the arguments, typed from the ABI.
+
+import type { Account, Chain, Transport, WalletClient } from 'viem';
+import type { CofheClient } from '../core/clientTypes.js';
+import type { ExternalUint32Hash as CallExternalUint32Hash } from '../core/types.js';
+import type { TestABI } from '../abi/test/TestABI.js';
+import type { Abi } from 'abitype';
+
+declare const client: CofheClient;
+declare const testAbi: typeof TestABI;
+declare const walletClient: WalletClient<Transport, Chain, Account>;
+const contract = '0x0000000000000000000000000000000000000001';
+
+// No setConsumingContract needed: the called contract is the default.
+const encryptedArgs = client
+  .encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] })
+  .execute();
+type _CallArgs = Assert<Equals<Awaited<typeof encryptedArgs>, readonly [CallExternalUint32Hash, `0x${string}`]>>;
+
+// The result is the `args` of viem's writeContract.
+async function _send() {
+  return walletClient.writeContract({
+    address: contract,
+    abi: testAbi,
+    functionName: 'fnEncryptedInput',
+    args: await encryptedArgs,
+  });
+}
+
+// The plain value has to match the encrypted parameter's type.
+// @ts-expect-error a uint32 input takes a bigint or a string, not a boolean
+client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [true] });
+
+// The compiler reports a problem in one of two places. At `functionName` when the function itself is
+// the problem, whatever the args: the args are then left unchecked, so that error is the only one.
+// At `args` when the function is fine and the args are not, as in the case above.
+
+// The function name has to be one of the ABI's write functions.
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  // @ts-expect-error no such function in the ABI
+  functionName: 'fnEncryptedInpt',
+  // Not an error of its own, whatever is in the args: there is no function to check them against.
+  args: [true, 1],
+});
+
+// An ABI the compiler cannot read is not refused: the call is checked when it is made.
+declare const abiNotWrittenOut: Abi;
+client.encryptCallArgs({ address: contract, abi: abiNotWrittenOut, functionName: 'add', args: [5n] });
+
+// A function encryptCallArgs cannot handle is an error at `functionName`, and the error carries the reason.
+// function fnMissingProofSlot(externalEuint32 amount)
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  // @ts-expect-error no parameter follows its encrypted inputs to take the signature
+  functionName: 'fnMissingProofSlot',
+  // Not an error of its own: the args of a refused function are left unchecked.
+  args: [5n],
+});
+
+// function fnNoEncryptedInputs(uint8 value)
+client.encryptCallArgs({
+  address: contract,
+  abi: testAbi,
+  // @ts-expect-error it has no encrypted inputs
+  functionName: 'fnNoEncryptedInputs',
+  args: [5],
+});
+
+// An overloaded name is accepted when one of its overloads can be handled.
+// function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)
+client.encryptCallArgs({ address: contract, abi: testAbi, functionName: 'fnOverloaded', args: [5n] });
+
+// client.encryptInputs is unchanged: the hashes and the signature.
+const plainResult = client
+  .encryptInputs([{} as EncryptableUint32])
+  .setConsumingContract(contract)
+  .execute();
+type _PlainResult = Assert<Equals<Awaited<typeof plainResult>, [ExternalUint32Hash, ExternalHashProof]>>;

@@ -226,22 +226,28 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
 
       expect(result).toBe(testValue);
     });
-    it('Decrypt for View (with acp) - should encrypt → store → decryptForView a value', async () => {
+    it('Decrypt for View (with acp) - should encryptCallArgs → store → decryptForView a value', async () => {
       await ctx.cofheClient.acp.createSelf({
         issuer: ctx.bobAccount.address,
         name: 'Decrypt View ACP',
       });
 
-      const [hash, signature] = await ctx.cofheClient
-        .encryptInputs([Encryptable.uint32(testValue)])
-        .setConsumingContract(ctx.contractAddress)
+      // encryptCallArgs: the plain value goes in, and the arguments come back with the hash and the
+      // signature in place. setValueBatch(externalEuint32[] inValues, bytes signature).
+      const setArgs = await ctx.cofheClient
+        .encryptCallArgs({
+          address: ctx.contractAddress,
+          abi: simpleTestAbi,
+          functionName: 'setValueBatch',
+          args: [[testValue]],
+        })
         .execute();
 
       const txHash = await ctx.bobWalletClient.writeContract({
         address: ctx.contractAddress,
         abi: simpleTestAbi,
         functionName: 'setValueBatch',
-        args: [[hash], signature],
+        args: setArgs,
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });
@@ -269,9 +275,13 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
     const valueToAdd = 7n;
     const expectedViewValue = testValue + valueToAdd;
     it('decrypts a freshly produced on-chain ctHash with decryptForView right after the receipt', async () => {
-      const [addendHash, addendSignature] = await ctx.cofheClient
-        .encryptInputs([Encryptable.uint32(valueToAdd)])
-        .setConsumingContract(ctx.contractAddress)
+      const addArgs = await ctx.cofheClient
+        .encryptCallArgs({
+          address: ctx.contractAddress,
+          abi: simpleTestAbi,
+          functionName: 'addValueBatch',
+          args: [[valueToAdd]],
+        })
         .execute();
 
       // This on-chain FHE op produces a fresh ctHash that decryptForView consumes next.
@@ -282,7 +292,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         address: ctx.contractAddress,
         abi: simpleTestAbi,
         functionName: 'addValueBatch',
-        args: [[addendHash], addendSignature],
+        args: addArgs,
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });
