@@ -8,7 +8,6 @@ import {
   EncryptInputsBuilder,
   type EncryptInputsBuilderUnset,
   type EncryptCall,
-  type EncryptedCall,
 } from './encrypt/encryptInputsBuilder.js';
 import { createKeysStore } from './keyStore.js';
 import { acps } from './acps.js';
@@ -27,6 +26,7 @@ import { FheTypeValueUtype, FheTypeValues } from './types.js';
 import type { EncryptableItem, FheTypes, FheTypeValue, FheTypeValueUtypeMap } from './types.js';
 import type { CofheConfig } from './config.js';
 import type { Abi } from 'abitype';
+import type { CofheInputArgs } from '../abi/encryptedInputs.js';
 import { type MocksRequestFn } from './mockClients.js';
 
 export const InitialConnectStore: CofheClientConnectionState = {
@@ -199,7 +199,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
   >(
     call: EncryptCall<TAbi, TFunctionName>
-  ): EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>> {
+  ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>> {
     return EncryptInputsBuilder.forCall(encryptBuilderParams(), call);
   }
 

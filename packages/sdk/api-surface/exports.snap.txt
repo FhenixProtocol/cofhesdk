@@ -37,7 +37,6 @@ type  EncryptableUint32
 type  EncryptableUint64
 type  EncryptableUint8
 type  EncryptCall
-type  EncryptedCall
 type  EncryptedNumber
 value EncryptInputsBuilder
 type  EncryptInputsBuilderUnset

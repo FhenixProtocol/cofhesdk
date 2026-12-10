@@ -529,7 +529,7 @@ describe('EncryptInputsBuilder', () => {
     const tokenAddress = '0xbeefbeefbeefbeefbeefbeefbeefbeefbeefbeef';
 
     // function fnBlendedInputsIncludingEncryptedInput(uint256 value, externalEuint32 inNumber, bytes inputProof)
-    it('returns the call, with the hash and the signature in its arguments', async () => {
+    it('returns the arguments, with the hash and the signature in place', async () => {
       const { inputs: _inputs, ...params } = createDefaultParams();
 
       // What the plain form returns for the same value: the hash and the signature.
@@ -539,7 +539,7 @@ describe('EncryptInputsBuilder', () => {
 
       // The caller passes the plain values: `value` and `inNumber`. No signature argument, and no
       // setConsumingContract: the called contract is the consuming contract.
-      const request = await EncryptInputsBuilder.forCall(params, {
+      const args = await EncryptInputsBuilder.forCall(params, {
         address: tokenAddress,
         abi: TestABI,
         functionName: 'fnBlendedInputsIncludingEncryptedInput',
@@ -547,14 +547,9 @@ describe('EncryptInputsBuilder', () => {
       }).execute();
 
       // The arguments are typed from the ABI: uint256, externalEuint32, bytes.
-      expectTypeOf(request.args).toEqualTypeOf<readonly [bigint, ExternalUint32Hash, `0x${string}`]>();
+      expectTypeOf(args).toEqualTypeOf<readonly [bigint, ExternalUint32Hash, `0x${string}`]>();
       // `value` is untouched; `inNumber` became its hash; the signature fills `inputProof`.
-      expect(request).toEqual({
-        address: tokenAddress,
-        abi: TestABI,
-        functionName: 'fnBlendedInputsIncludingEncryptedInput',
-        args: [500n, hash, signature],
-      });
+      expect(args).toEqual([500n, hash, signature]);
     });
 
     it('signs for another consuming contract when one is set', async () => {
@@ -578,11 +573,9 @@ describe('EncryptInputsBuilder', () => {
       const byDefault = await EncryptInputsBuilder.forCall(params, call).execute();
       const overridden = await EncryptInputsBuilder.forCall(params, call).setConsumingContract(otherContract).execute();
 
-      expect(byDefault.args[1]).toEqual(await signatureFor(tokenAddress));
-      expect(overridden.args[1]).toEqual(await signatureFor(otherContract));
-      expect(overridden.args[1]).not.toEqual(byDefault.args[1]);
-      // The call still goes to the contract it names.
-      expect(overridden.address).toBe(tokenAddress);
+      expect(byDefault[1]).toEqual(await signatureFor(tokenAddress));
+      expect(overridden[1]).toEqual(await signatureFor(otherContract));
+      expect(overridden[1]).not.toEqual(byDefault[1]);
     });
 
     it('refuses a function that has no encrypted parameters in the ABI', () => {

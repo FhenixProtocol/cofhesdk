@@ -237,7 +237,7 @@ function _chainingPreservesBuilderState(
 }
 
 // ─── client.encryptCall ───────────────────────────────────────────────────────
-// `execute()` resolves to the call, with its arguments typed from the ABI.
+// `execute()` resolves to the arguments, typed from the ABI.
 
 import type { Account, Chain, Transport, WalletClient } from 'viem';
 import type { CofheClient } from '../core/clientTypes.js';
@@ -250,14 +250,19 @@ declare const walletClient: WalletClient<Transport, Chain, Account>;
 const contract = '0x0000000000000000000000000000000000000001';
 
 // No setConsumingContract needed: the called contract is the default.
-const request = client
+const encryptedArgs = client
   .encryptCall({ address: contract, abi: testAbi, functionName: 'fnEncryptedInput', args: [5n] })
   .execute();
-type _CallArgs = Assert<Equals<Awaited<typeof request>['args'], readonly [CallExternalUint32Hash, `0x${string}`]>>;
+type _CallArgs = Assert<Equals<Awaited<typeof encryptedArgs>, readonly [CallExternalUint32Hash, `0x${string}`]>>;
 
-// The result goes into viem's writeContract as it is.
+// The result is the `args` of viem's writeContract.
 async function _send() {
-  return walletClient.writeContract(await request);
+  return walletClient.writeContract({
+    address: contract,
+    abi: testAbi,
+    functionName: 'fnEncryptedInput',
+    args: await encryptedArgs,
+  });
 }
 
 // The plain value has to match the encrypted parameter's type.

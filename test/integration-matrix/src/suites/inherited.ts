@@ -232,9 +232,9 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         name: 'Decrypt View ACP',
       });
 
-      // encryptCall: the plain value goes in, and the call comes back with the hash and the
+      // encryptCall: the plain value goes in, and the arguments come back with the hash and the
       // signature in place. setValueBatch(externalEuint32[] inValues, bytes signature).
-      const request = await ctx.cofheClient
+      const setArgs = await ctx.cofheClient
         .encryptCall({
           address: ctx.contractAddress,
           abi: simpleTestAbi,
@@ -244,7 +244,10 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
         .execute();
 
       const txHash = await ctx.bobWalletClient.writeContract({
-        ...request,
+        address: ctx.contractAddress,
+        abi: simpleTestAbi,
+        functionName: 'setValueBatch',
+        args: setArgs,
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });
@@ -272,7 +275,7 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
     const valueToAdd = 7n;
     const expectedViewValue = testValue + valueToAdd;
     it('decrypts a freshly produced on-chain ctHash with decryptForView right after the receipt', async () => {
-      const addRequest = await ctx.cofheClient
+      const addArgs = await ctx.cofheClient
         .encryptCall({
           address: ctx.contractAddress,
           abi: simpleTestAbi,
@@ -286,7 +289,10 @@ export function runInheritedSuite(chainConfig: TestChainConfig, factory: ClientF
       // usually done before the first ask, so this does not exercise that retry. The retry is covered
       // against scripted answers in packages/sdk/core/test/pollCallbacks.test.ts.
       const addTxHash = await ctx.bobWalletClient.writeContract({
-        ...addRequest,
+        address: ctx.contractAddress,
+        abi: simpleTestAbi,
+        functionName: 'addValueBatch',
+        args: addArgs,
         chain: chainConfig.viemChain,
         account: ctx.bobAccount,
       });

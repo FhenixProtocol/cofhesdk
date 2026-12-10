@@ -7,9 +7,9 @@ import {
   type EncryptInputsBuilder,
   type EncryptInputsBuilderUnset,
   type EncryptCall,
-  type EncryptedCall,
 } from './encrypt/encryptInputsBuilder.js';
 import type { Abi } from 'abitype';
+import type { CofheInputArgs } from '../abi/encryptedInputs.js';
 import { type ProvingParams } from './encrypt/provingPaths.js';
 import { type ZkBuilderAndCrsGenerator, type ProvingWorker } from './encrypt/zkPackProveVerify.js';
 import { type FheKeyDeserializer } from './fetchKeys.js';
@@ -87,7 +87,8 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
   /**
    * The way to send encrypted inputs to a contract. Pass the call (the contract, the ABI, the function
    * name) with the arguments as plain values and without the signature argument. The SDK finds the
-   * encrypted parameters in the ABI, encrypts them, and returns the call ready to send.
+   * encrypted parameters in the ABI, encrypts them, and returns the arguments ready to send: the same
+   * list, with a hash in place of each encrypted value and the signature in its position.
    *
    * `abi` must be the JSON ABI from the compiler's output: its `internalType` fields mark the encrypted
    * parameters.
@@ -96,10 +97,10 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    * with these inputs, name it with `.setConsumingContract(...)`.
    *
    * @example
-   * const request = await client
+   * const args = await client
    *   .encryptCall({ address, abi, functionName: 'add', args: [100n, 42n] })
    *   .execute();
-   * await walletClient.writeContract(request);
+   * await walletClient.writeContract({ address, abi, functionName: 'add', args });
    *
    * @throws {CofheError} `INVALID_ARGUMENT` when the function has no encrypted parameters in the ABI,
    * or a value does not fit its type. Otherwise as `encryptInputs`.
@@ -109,7 +110,7 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
     TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
   >(
     call: EncryptCall<TAbi, TFunctionName>
-  ): EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>>;
+  ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>;
   /**
    * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
    */

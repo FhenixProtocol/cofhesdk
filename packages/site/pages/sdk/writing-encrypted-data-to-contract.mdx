@@ -7,7 +7,7 @@ description: Send encrypted inputs to on-chain functions
 
 This page covers the “encrypt → write tx” flow: you have plain values, and a contract function that takes some of them encrypted.
 
-The way to do it is `client.encryptCall`. You describe the contract call with plain values, and it returns the same call with the encrypted values and their signature in place, ready to send. The SDK reads the ABI to see which arguments are encrypted, so you do not choose an encrypted type or place the signature yourself.
+The way to do it is `client.encryptCall`. You describe the contract call with plain values, and it returns the arguments with the encrypted values and their signature in place, ready to send. The SDK reads the ABI to see which arguments are encrypted, so you do not choose an encrypted type or place the signature yourself.
 
 The flow is as follows:
 
@@ -70,7 +70,7 @@ const encryptedCounterAbi = [
 ] as const;
 
 // 1) Describe the call with plain values. The signature argument is left out.
-const request = await cofheClient
+const args = await cofheClient
   .encryptCall({
     address: encryptedCounterAddress,
     abi: encryptedCounterAbi,
@@ -79,8 +79,13 @@ const request = await cofheClient
   })
   .execute();
 
-// 2) Send it. `request.args` now holds the hash of 42 and the signature.
-const hash = await walletClient.writeContract(request);
+// 2) Send them. `args` now holds the hash of 42 and the signature.
+const hash = await walletClient.writeContract({
+  address: encryptedCounterAddress,
+  abi: encryptedCounterAbi,
+  functionName: 'setCount',
+  args,
+});
 
 await publicClient.waitForTransactionReceipt({ hash });
 ```
@@ -89,11 +94,11 @@ await publicClient.waitForTransactionReceipt({ hash });
 
 What you get back and what you can set:
 
-- **The result** is `{ address, abi, functionName, args }`. `args` is typed from the ABI: plain arguments are unchanged, each encrypted one is its hash, and the signature fills the `bytes` slot.
+- **The result** is the argument list, typed from the ABI: plain arguments are unchanged, each encrypted one is its hash, and the signature fills the `bytes` slot.
 - **Mixed arguments** work the same way. For `function add(uint256 a, externalEuint32 b, bytes signature)` you pass `args: [100n, 42n]` and get `[100n, hash, signature]`.
 - **The consuming contract** is the contract you call. If a different contract calls `FHE.asEuint*` with these inputs, name it: `.encryptCall({...}).setConsumingContract(otherAddress)`.
 - **Builder options** such as `.onStep(...)` and `.setAccount(...)` are the same as for `encryptInputs`; see the [builder API](./encrypting-inputs.mdx#builder-api).
-- **With ethers** or any other way of sending, spread the arguments: `contract.setCount(...request.args)`.
+- **With ethers** or any other way of sending, spread the arguments: `contract.setCount(...args)`.
 
 :::info
 The helpers take the `bytes` immediately after the encrypted parameters as the signature slot, so
