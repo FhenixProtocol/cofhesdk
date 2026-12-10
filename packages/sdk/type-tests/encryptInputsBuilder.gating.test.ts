@@ -281,7 +281,7 @@ client.encryptCallArgs({
   abi: testAbi,
   // @ts-expect-error no such function in the ABI
   functionName: 'fnEncryptedInpt',
-  // @ts-expect-error with an unknown function, the args cannot be checked either
+  // No second error here: the args are fine for a function the ABI does have.
   args: (proof) => [5n, proof],
 });
 

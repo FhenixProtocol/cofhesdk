@@ -111,12 +111,19 @@ type StrongestOf<answers> =
   : 'maybe' extends answers ? 'maybe'
   :                           false;
 
-/** The args if the proof is in them exactly once, and otherwise a sentence for the compiler to show. */
+/**
+ * The args if the proof is in them exactly once, and otherwise a sentence for the compiler to show.
+ *
+ * Each member of a union of args is judged on its own. The args are a union when the compiler could
+ * not tell which function is meant, for example for a name that is not in the ABI: the error then
+ * belongs at the name, and counting over the whole union would add a wrong one here.
+ */
 // prettier-ignore
-export type ProofPlacedOnce<args extends readonly unknown[]> =
-    CountProofs<args> extends 1 | 'unknown-until-runtime' ? args
-  : CountProofs<args> extends 0 ? CompileError<'encryptCallArgs: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'>
-  :                               CompileError<'encryptCallArgs: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'>;
+export type ProofPlacedOnce<args extends readonly unknown[]> = args extends unknown
+  ?   CountProofs<args> extends 1 | 'unknown-until-runtime' ? args
+    : CountProofs<args> extends 0 ? CompileError<'encryptCallArgs: the proof is not in the args. Put it where the function takes it: (proof) => [100n, proof]'>
+    :                               CompileError<'encryptCallArgs: the proof is in the args more than once. One proof covers all the encrypted inputs of a call.'>
+  : never;
 
 /**
  * Why `encryptCallArgs` cannot handle a function, as a sentence for the compiler to show at the function's
