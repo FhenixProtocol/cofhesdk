@@ -69,17 +69,6 @@ export type EncryptCall<
     : (proof: InputProof) => readonly unknown[];
 };
 
-/**
- * What `client.encryptCall(...).execute()` resolves to: the same call, with the encrypted values and
- * the signature in `args`. Pass it to `writeContract` as it is.
- */
-export type EncryptedCall<TAbi extends Abi | readonly unknown[] = Abi, TFunctionName extends string = string> = {
-  address: `0x${string}`;
-  abi: TAbi;
-  functionName: TFunctionName;
-  args: CofheInputArgs<TAbi, TFunctionName>;
-};
-
 type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams & {
   inputs: [...T];
   securityZone?: number;
@@ -113,11 +102,8 @@ export type EncryptInputsBuilderUnset<T extends EncryptableItem[], R = HashPlusP
 >;
 
 export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProofResult<T>> extends BaseBuilder {
-  /** Set by `forCall`: the contract call whose arguments this builder encrypts and returns. */
+  /** Set by `forCall`, for a builder that returns the arguments of a contract call. */
   private call?: {
-    address: `0x${string}`;
-    abi: Abi | readonly unknown[];
-    functionName: string;
     /** Puts each hash and the proof where the caller's args have a value to encrypt and the placeholder. */
     place: (hashes: readonly `0x${string}`[], proof: `0x${string}`) => unknown[];
   };
@@ -145,8 +131,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
 
   /**
    * The builder for a contract call. The ABI says which arguments are encrypted: their plain values
-   * become the items to encrypt, and `execute()` resolves to the call with the hashes and the signature
-   * in its arguments. The called contract is the consuming contract unless `setConsumingContract`
+   * become the items to encrypt, and `execute()` resolves to the arguments with the hashes and the
+   * signature in place. The called contract is the consuming contract unless `setConsumingContract`
    * changes it. `client.encryptCall` calls this.
    */
   static forCall<
@@ -156,13 +142,13 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
   >(
     params: Omit<EncryptInputsBuilderParams<EncryptableItem[]>, 'inputs'>,
     call: EncryptCall<TAbi, TFunctionName, TArgs>
-  ): EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>> {
+  ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>> {
     const { items, place } = readCallWithProof(call.abi, call.functionName, call.args);
-    const builder = new EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>>({
+    const builder = new EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>({
       ...params,
       inputs: items,
     });
-    builder.call = { address: call.address, abi: call.abi, functionName: call.functionName, place };
+    builder.call = { place };
     return builder.setConsumingContract(call.address);
   }
 
@@ -700,9 +686,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProof
     // Plain items: R is HashPlusProofResult<T>, the hashes and the signature as they are.
     if (!this.call) return encrypted as R;
     // A contract call: the hashes and the signature go into their slots in the argument list.
-    const { address, abi, functionName, place } = this.call;
     // `encrypted` is the hashes, then the proof.
     const proof = encrypted[encrypted.length - 1];
-    return { address, abi, functionName, args: place(encrypted.slice(0, -1), proof) } as R;
+    return this.call.place(encrypted.slice(0, -1), proof) as R;
   }
 }

@@ -56,21 +56,21 @@ function setValue(externalEuint32[] memory inValues, bytes memory signature) ext
 }
 ```
 
-`encryptCall` is the way to do it. Describe the call with plain values, and it returns the same call with the encrypted values and their signature in place:
+`encryptCall` is the way to do it. Describe the call with plain values, and it returns the arguments with the encrypted values and their signature in place:
 
 ```ts
 // Plain values in. `proof` stands for the signature: put it where the function takes it.
-const request = await client
+const args = await client
   .encryptCall({ address: contractAddress, abi, functionName: 'setValue', args: (proof) => [[42n], proof] })
   .execute();
 
-await walletClient.writeContract(request); // { address, abi, functionName, args }
+await walletClient.writeContract({ address: contractAddress, abi, functionName: 'setValue', args });
 ```
 
 - `args` is a function. It takes `proof` and returns every argument of the call: a plain value for each encrypted input, and `proof` in the `bytes` parameter the contract verifies the inputs with.
 - `abi` must be the JSON ABI from the compiler's output. The SDK finds the encrypted parameters by their `internalType` (`externalEuint32`, ...); with an ABI that has none it throws `INVALID_ARGUMENT`.
 - The called contract is the consuming contract: the one that calls `FHE.asEuint*`, and the only one the signature works for. `.setConsumingContract(other)` overrides it.
-- With ethers, spread the arguments: `contract.setValue(...request.args)`.
+- With ethers, spread the arguments: `contract.setValue(...args)`.
 
 ### Which functions `encryptCall` handles
 

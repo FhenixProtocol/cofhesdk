@@ -8,9 +8,9 @@ import {
   type EncryptInputsBuilder,
   type EncryptInputsBuilderUnset,
   type EncryptCall,
-  type EncryptedCall,
 } from './encrypt/encryptInputsBuilder.js';
 import type { Abi } from 'abitype';
+import type { CofheInputArgs } from '../abi/encryptedInputs.js';
 import { type ProvingParams } from './encrypt/provingPaths.js';
 import { type ZkBuilderAndCrsGenerator, type ProvingWorker } from './encrypt/zkPackProveVerify.js';
 import { type FheKeyDeserializer } from './fetchKeys.js';
@@ -89,7 +89,8 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    * The way to send encrypted inputs to a contract. Pass the call (the contract, the ABI, the function
    * name) and `args`, a function that takes the proof and returns every argument: a plain value for
    * each encrypted input, and the proof where the contract takes it. The SDK finds the encrypted
-   * parameters in the ABI, encrypts them, and returns the call ready to send.
+   * parameters in the ABI, encrypts them, and returns the arguments ready to send: the same list, with a
+   * hash in place of each encrypted value and the signature in place of the proof.
    *
    * `abi` must be the JSON ABI from the compiler's output: its `internalType` fields mark the encrypted
    * parameters.
@@ -98,10 +99,10 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    * with these inputs, name it with `.setConsumingContract(...)`.
    *
    * @example
-   * const request = await client
+   * const args = await client
    *   .encryptCall({ address, abi, functionName: 'add', args: (proof) => [100n, 42n, proof] })
    *   .execute();
-   * await walletClient.writeContract(request);
+   * await walletClient.writeContract({ address, abi, functionName: 'add', args });
    *
    * @throws {CofheError} `INVALID_ARGUMENT` when the function has no encrypted parameters in the ABI,
    * the proof is not in the args exactly once in a `bytes` parameter, there is nothing to encrypt, or a
@@ -113,7 +114,7 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
     const TArgs extends CallArgsWithProof<TAbi, TFunctionName>,
   >(
     call: EncryptCall<TAbi, TFunctionName, TArgs>
-  ): EncryptInputsBuilder<EncryptableItem[], EncryptedCall<TAbi, TFunctionName>>;
+  ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>;
   /**
    * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
    */
