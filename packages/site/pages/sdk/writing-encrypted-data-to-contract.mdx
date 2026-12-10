@@ -13,7 +13,7 @@ The flow is as follows:
 
 1. Ensure your contract function accepts `external*` handles, followed by a `bytes` parameter carrying the shared signature.
 2. Pass the call, with plain values, to `encryptCall`.
-3. Send the call it returns.
+3. Send the call with the arguments it returns.
 
 If you need the encrypted values themselves and not a call, see [When you need more control: `encryptInputs`](#when-you-need-more-control-encryptinputs).
 
