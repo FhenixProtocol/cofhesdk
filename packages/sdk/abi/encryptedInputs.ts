@@ -45,21 +45,32 @@ export type CofheInputArgs<abi extends Abi | readonly unknown[] = Abi, functionN
   functionName
 >['args'];
 
-type ExternalHashToInputMap<E extends AnyExternalHash> = E extends ExternalBoolHash
-  ? EncryptableBool['data']
-  : E extends ExternalUint8Hash
-    ? EncryptableUint8['data']
-    : E extends ExternalUint16Hash
-      ? EncryptableUint16['data']
-      : E extends ExternalUint32Hash
-        ? EncryptableUint32['data']
-        : E extends ExternalUint64Hash
-          ? EncryptableUint64['data']
-          : E extends ExternalUint128Hash
-            ? EncryptableUint128['data']
-            : E extends ExternalAddressHash
-              ? EncryptableAddress['data']
-              : never;
+/**
+ * What a caller writes for an encrypted input of each type. Each has a name of its own so that the
+ * compiler's message says which encrypted type a wrong value was for:
+ * `Type 'boolean' is not assignable to type 'ExternalEuint32Input<string, bigint>'`.
+ *
+ * The two type parameters are there only to be printed. The compiler keeps the name of a type in its
+ * messages when the type is a union written out under that name, and prints what the name was given.
+ */
+export type ExternalEuint8Input<a = string, b = bigint> = a | b;
+export type ExternalEuint16Input<a = string, b = bigint> = a | b;
+export type ExternalEuint32Input<a = string, b = bigint> = a | b;
+export type ExternalEuint64Input<a = string, b = bigint> = a | b;
+export type ExternalEuint128Input<a = string, b = bigint> = a | b;
+export type ExternalEaddressInput<a = string, b = bigint> = a | b;
+export type ExternalEboolInput = EncryptableBool['data'];
+
+// prettier-ignore
+type ExternalHashToInputMap<E extends AnyExternalHash> =
+    E extends ExternalBoolHash    ? ExternalEboolInput
+  : E extends ExternalUint8Hash   ? ExternalEuint8Input
+  : E extends ExternalUint16Hash  ? ExternalEuint16Input
+  : E extends ExternalUint32Hash  ? ExternalEuint32Input
+  : E extends ExternalUint64Hash  ? ExternalEuint64Input
+  : E extends ExternalUint128Hash ? ExternalEuint128Input
+  : E extends ExternalAddressHash ? ExternalEaddressInput
+  :                                 never;
 
 // Note: AnyExternalHash is checked before Primitive - the branded hash types are structurally
 // `0x${string}` (a subtype of `string`, which is itself a Primitive), so Primitive must not be
