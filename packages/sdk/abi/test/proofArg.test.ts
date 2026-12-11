@@ -218,6 +218,37 @@ describe('what is still refused', () => {
   });
 });
 
+describe('a function that needs `client.encryptInputs` is told so when the call is made', () => {
+  // Encrypted inputs, and no `bytes` parameter of its own for their proof: no args could be right.
+  it.each([
+    ['fnMissingProofSlot', () => [1n]],
+    ['fnRunFollowedByNonBytes', () => [1n, 2n]],
+    ['fnBytes32AfterEncryptedInput', () => [1n, HASH_1]],
+    ['fnSignatureInsideStruct', () => [{ a: 1n, signature: PROOF }]],
+  ])('%s', (functionName, args) => {
+    expect(() => readCallWithProof(TestABI, functionName, args)).toThrow(
+      expect.objectContaining({
+        code: CofheErrorCode.InvalidArgument,
+        hint: expect.stringContaining('Use client.encryptInputs'),
+      })
+    );
+  });
+
+  // Nothing to encrypt: `client.encryptInputs` would not help, and the error does not name it.
+  it.each([
+    ['fnNoEncryptedInputs', () => [5]],
+    ['fnPlainStructArray', () => [[]]],
+    ['fnEncryptedTypeNotAnInput', () => [HASH_1]],
+  ])('not %s', (functionName, args) => {
+    expect(() => readCallWithProof(TestABI, functionName, args)).toThrow(
+      expect.objectContaining({
+        code: CofheErrorCode.InvalidArgument,
+        hint: expect.not.stringContaining('client.encryptInputs'),
+      })
+    );
+  });
+});
+
 describe('the args type', () => {
   it('requires the proof where the function has one `bytes` parameter', () => {
     // function fnEncryptedInput(externalEuint32 inNumber, bytes inputProof)
