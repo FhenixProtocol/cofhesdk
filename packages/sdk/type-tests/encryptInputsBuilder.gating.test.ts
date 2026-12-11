@@ -237,7 +237,7 @@ function _chainingPreservesBuilderState(
 }
 
 // ─── client.encryptInputs ─────────────────────────────────────────────────────────
-// The cases of `client.encryptCallArgs` are in `encryptCallArgs.gating.test.ts`.
+// The cases of `client.encryptCallArgs` are in the `encryptCallArgs` folder.
 
 import type { CofheClient } from '../core/clientTypes.js';
 
