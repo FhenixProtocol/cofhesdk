@@ -140,7 +140,7 @@ import { Encryptable } from '@cofhe/sdk';
 // One hash per input, in order, then one signature for the whole batch.
 const [value, signature] = await client
   .encryptInputs([Encryptable.uint32(42n)])
-  .setConsumingContract(contractAddress) // required here
+  .setConsumingContract(contractAddress) // required here: the contract that calls FHE.asEuint*; the signature only works there
   .execute();
 
 await walletClient.writeContract({
