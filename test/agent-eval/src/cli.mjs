@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { runAgent } from './agent.mjs';
 import { buildReport, latestResultsDir } from './report.mjs';
-import { TASKS, taskById } from './tasks.mjs';
+import { TASKS, tasksOf } from './tasks.mjs';
 import { EVAL_HOME, PACKAGE_ROOT, RESULTS_ROOT, log } from './util.mjs';
 import { WORKTREE, packVariant } from './variants.mjs';
-import { checkTask, prepareBase, startWorkspace } from './workspace.mjs';
+import { existsSync } from 'node:fs';
+import { checkTask, prepareBase, startWorkspace, typeCheck } from './workspace.mjs';
 
 const { positionals, values: flags } = parseArgs({
   allowPositionals: true,
@@ -30,10 +31,12 @@ const refs = flags.refs
   .split(',')
   .map((ref) => ref.trim())
   .filter(Boolean);
-const tasks = flags.tasks ? flags.tasks.split(',').map((id) => taskById(id.trim())) : TASKS;
+const tasks = flags.tasks ? flags.tasks.split(',').flatMap((id) => tasksOf(id.trim())) : TASKS;
 
 const stubOf = (task) => join(PACKAGE_ROOT, 'tasks', task.id, 'stub.ts');
 const referenceOf = (task) => join(PACKAGE_ROOT, 'tasks', task.id, 'reference.ts');
+/** A second solution, with `encryptCallArgs`, for the functions it serves. */
+const callArgsReferenceOf = (task) => join(PACKAGE_ROOT, 'tasks', task.id, 'reference.encryptCallArgs.ts');
 const scriptIn = (workspace, task) => join(workspace.directory, 'scripts', task.script);
 
 async function packAll() {
@@ -62,10 +65,28 @@ async function verify() {
         copyFileSync(referenceOf(task), scriptIn(workspace, task));
         const reference = await checkTask(workspace, task, stub.nextSnapshot, 2);
 
-        const ok = !stub.pass && reference.pass;
+        let ok = !stub.pass && reference.pass;
+        let extra = '';
+        if (task.expectedApi) {
+          // The project must type-check with a solution in place: the agent is told it can run tsc.
+          const types = await typeCheck(workspace);
+          ok &&= types.ok;
+          extra += `, type check ${types.ok ? 'clean' : 'FAILS'}`;
+          if (!types.ok) console.log(types.output.split('\n').slice(0, 15).join('\n'));
+
+          if (existsSync(callArgsReferenceOf(task))) {
+            copyFileSync(callArgsReferenceOf(task), scriptIn(workspace, task));
+            const second = await checkTask(workspace, task, reference.nextSnapshot, 3);
+            const secondTypes = await typeCheck(workspace);
+            ok &&= second.pass && secondTypes.ok;
+            extra += `, encryptCallArgs solution ${second.pass ? 'passes' : `FAILS: ${second.reason}`}${secondTypes.ok ? '' : ' (type check FAILS)'}`;
+            if (!second.pass) console.log(second.scriptTail);
+            if (!secondTypes.ok) console.log(secondTypes.output.split('\n').slice(0, 15).join('\n'));
+          }
+        }
         if (!ok) broken += 1;
         log(
-          `${ok ? 'ok  ' : 'FAIL'} ${variant.name} · ${task.id}: stub ${stub.pass ? 'PASSED (must fail)' : 'fails'}, reference ${reference.pass ? 'passes' : `FAILS: ${reference.reason}`}`
+          `${ok ? 'ok  ' : 'FAIL'} ${variant.name} · ${task.id}: stub ${stub.pass ? 'PASSED (must fail)' : 'fails'}, reference ${reference.pass ? 'passes' : `FAILS: ${reference.reason}`}${extra}`
         );
         if (!reference.pass) console.log(reference.scriptTail);
       } finally {

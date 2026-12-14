@@ -30,6 +30,8 @@ const README_HEADINGS = [
   'Client SDK for the Fhenix CoFHE coprocessor',
   '## Which entrypoint',
   '## Encrypt inputs and send them to a contract',
+  '### Which functions `encryptCallArgs` handles',
+  '### When you need more control: `encryptInputs`',
   '## Decrypt for display',
   '## Decrypt to publish on chain',
   '## Two call forms',
@@ -57,10 +59,36 @@ const SIGNAL_KEYS = [...Object.keys(RAN_INTO), ...Object.keys(OPENED_BY_CONTENT)
 /** A tool call that only reads documentation or declarations: its output is not something that happened. */
 const isReadingDocs = (input) => /README\.md|SKILL\.md|CHANGELOG\.md|\.d\.(ts|mts|cts)/.test(input);
 
+/** Which of the two encrypt functions a piece of code calls. */
+export const apiCalledIn = (code) => {
+  const callArgs = /\.encryptCallArgs\s*\(/.test(code);
+  const inputs = /\.encryptInputs\s*\(/.test(code);
+  if (callArgs && inputs) return 'both';
+  if (callArgs) return 'encryptCallArgs';
+  return inputs ? 'encryptInputs' : 'none';
+};
+
+/** The sentence the SDK ends with when a function needs `encryptInputs`, at compile time and when called. */
+const TOLD_TO_USE_ENCRYPT_INPUTS = 'Use client.encryptInputs';
+const REVERTED = /execution reverted|reverted with|ContractFunctionExecutionError|ContractFunctionRevertedError/;
+
 /**
  * Reduces a stream of CLI events to the metrics of a run. Also used to re-score a saved transcript.
+ *
+ * With `script`, the name of the file the task is solved in, it also keeps `timeline`: in order,
+ * every version of that file the agent wrote, with the encrypt function it calls, and every failure
+ * the agent saw (a compiler error, a CofheError, a revert). The report reads the stage at which the
+ * agent settled on a function from it.
  */
-export function createTranscriptReader() {
+export function createTranscriptReader({ script } = {}) {
+  const timeline = [];
+  let scriptText;
+  const wroteScript = (text, tracked) => {
+    if (tracked) scriptText = text;
+    timeline.push({ kind: 'wrote', api: apiCalledIn(text) });
+  };
+  const isScript = (path) => typeof path === 'string' && !!script && path.endsWith(`scripts/${script}`);
+
   const metrics = {
     finished: false,
     stopReason: 'unknown',
@@ -84,6 +112,24 @@ export function createTranscriptReader() {
         metrics.toolCalls += 1;
         const input = JSON.stringify(block.input ?? {});
         if (isReadingDocs(input)) docReads.add(block.id);
+        if (OPENED_BY_COMMAND.openedTypes(input)) timeline.push({ kind: 'opened', what: 'types' });
+        if (/EvalPayments\.sol|EvalVault\.sol/.test(input)) timeline.push({ kind: 'opened', what: 'contract' });
+
+        if (block.name === 'Write' && isScript(block.input?.file_path)) wroteScript(block.input.content ?? '', true);
+        if (block.name === 'Edit' && isScript(block.input?.file_path)) {
+          const { old_string: before = '', new_string: after = '', replace_all: all } = block.input;
+          if (scriptText === undefined) wroteScript(after, false);
+          else wroteScript(all ? scriptText.split(before).join(after) : scriptText.replace(before, () => after), true);
+        }
+        // A script written from the shell: a heredoc or a redirect into the file.
+        const command = block.name === 'Bash' ? block.input?.command ?? '' : '';
+        if (
+          script &&
+          command.includes(`scripts/${script}`) &&
+          />|tee |sed -i/.test(command) &&
+          apiCalledIn(command) !== 'none'
+        )
+          wroteScript(command, false);
         for (const [key, test] of Object.entries(OPENED_BY_COMMAND)) if (test(input)) metrics[key] += 1;
       }
     }
@@ -94,8 +140,15 @@ export function createTranscriptReader() {
         if (block.is_error) metrics.toolErrors += 1;
         const text = typeof block.content === 'string' ? block.content : JSON.stringify(block.content ?? '');
         for (const [key, test] of Object.entries(OPENED_BY_CONTENT)) if (test(text)) metrics[key] += 1;
+        if (OPENED_BY_CONTENT.openedReadme(text)) timeline.push({ kind: 'opened', what: 'README' });
+        if (OPENED_BY_CONTENT.openedErrorGuide(text)) timeline.push({ kind: 'opened', what: 'error guide' });
         if (docReads.has(block.tool_use_id)) continue;
         for (const [key, test] of Object.entries(RAN_INTO)) if (test(text)) metrics[key] += 1;
+
+        const told = text.includes(TOLD_TO_USE_ENCRYPT_INPUTS);
+        if (RAN_INTO.sawTypeError(text)) timeline.push({ kind: 'failed', at: 'compile error', told });
+        else if (RAN_INTO.sawCofheError(text)) timeline.push({ kind: 'failed', at: 'runtime error', told });
+        else if (REVERTED.test(text)) timeline.push({ kind: 'failed', at: 'contract revert', told: false });
       }
     }
 
@@ -108,7 +161,45 @@ export function createTranscriptReader() {
     }
   };
 
-  return { metrics, onEvent };
+  return { metrics, onEvent, timeline };
+}
+
+/**
+ * What the agent chose, read from the timeline of a run.
+ *
+ * - `first`: the encrypt function in the first version of the script that calls one.
+ * - `final`: the one in the script the harness checked (`finalScript`), or in the last version written.
+ * - `settledAt`: what the agent had last seen fail before it wrote the first version that already
+ *   calls the final function and never went back. `'before any failure'` means it chose from what it
+ *   read: `readBefore` lists that. `'never'` means the script calls neither function.
+ * - `told`: whether the SDK's "Use client.encryptInputs" sentence reached the agent before it settled.
+ */
+export function choiceFrom(timeline, finalScript) {
+  const versions = timeline
+    .map((entry, index) => ({ ...entry, index }))
+    .filter((e) => e.kind === 'wrote' && e.api !== 'none');
+  const first = versions[0]?.api ?? 'none';
+  const final = finalScript === undefined ? versions.at(-1)?.api ?? 'none' : apiCalledIn(finalScript);
+  // A script that calls neither function, having never tried one: a direct call to the contract.
+  if (final === 'none' && versions.length === 0)
+    return { first, final, settledAt: 'before any failure', told: false, readBefore: [], switches: 0 };
+  if (final === 'none' || versions.length === 0)
+    return { first, final, settledAt: 'never', told: false, readBefore: [], switches: 0 };
+
+  // The start of the last unbroken run of versions that call the final function.
+  let settled = versions.length - 1;
+  while (settled > 0 && versions[settled - 1].api === versions[settled].api) settled -= 1;
+  const before = timeline.slice(0, versions[settled].index);
+  const failures = before.filter((entry) => entry.kind === 'failed');
+
+  return {
+    first,
+    final,
+    settledAt: failures.at(-1)?.at ?? 'before any failure',
+    told: failures.some((entry) => entry.told),
+    readBefore: [...new Set(before.filter((entry) => entry.kind === 'opened').map((entry) => entry.what))],
+    switches: versions.filter((version, at) => at > 0 && version.api !== versions[at - 1].api).length,
+  };
 }
 
 /**

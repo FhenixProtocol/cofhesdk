@@ -22,7 +22,7 @@ Flags:
 | Flag              | Default     |                                                                                         |
 | ----------------- | ----------- | --------------------------------------------------------------------------------------- |
 | `--refs a,b`      | `WORKTREE`  | Git refs to compare. `WORKTREE` is this checkout as it is, uncommitted changes included |
-| `--tasks x,y`     | all         | Task ids, see `src/tasks.mjs`                                                           |
+| `--tasks x,y`     | all         | Task ids, see `src/tasks.mjs`. `@api-choice` stands for every task of that group        |
 | `--trials n`      | `1`         | Runs per task and version. Use 5 or more to compare versions                            |
 | `--model m`       | CLI default | Passed to `claude --model`                                                              |
 | `--budget usd`    | `3`         | Spending cap per run. A run that hits it counts as not finished                         |
@@ -53,6 +53,38 @@ The check reads the chain directly, including the mocks' plaintext store, and ne
 | `batch-inputs`  | Encrypt two `uint64` in one batch and a `bool` in another | Plaintexts of `rangeMin`, `rangeMax`, `enabled`                             |
 
 Prompts name no SDK function. Finding the API is what is measured.
+
+### Which encrypt function: `@api-choice`
+
+Six more tasks ask one question: is it clear to an agent when to use `client.encryptCallArgs` and when `client.encryptInputs`, and at what point does it find out? Each task is one function of `fixture/contracts/EvalPayments.sol`. The functions differ only in where they take their encrypted inputs and the signature.
+
+| Id              | Contract function                                                                                 | The SDK's rule points to |
+| --------------- | ------------------------------------------------------------------------------------------------- | ------------------------ |
+| `pay`           | `pay(address to, externalEuint64 amount, bytes signature)`                                        | `encryptCallArgs`        |
+| `pay-with-fee`  | `payWithFee(externalEuint64 amount, externalEuint64 fee, bytes signature, uint256 id)`            | `encryptCallArgs`        |
+| `pay-and-call`  | `payAndCall(address to, externalEuint64 amount, bytes signature, bytes callData)`                 | `encryptCallArgs`        |
+| `pay-split`     | `paySplit(externalEuint64 amount, address to, externalEuint64 fee, bytes signature)`              | `encryptInputs`          |
+| `pay-each`      | `payEach(externalEuint64 amount, bytes amountSignature, externalEuint64 fee, bytes feeSignature)` | `encryptInputs`          |
+| `pay-with-memo` | `payWithMemo(externalEuint64 amount, bytes note, bytes signature)`                                | `encryptInputs`          |
+
+- `pay-split` and `pay-each` are refused by `encryptCallArgs` with a sentence that names `encryptInputs`, by the compiler and again when the call is made.
+- `pay-with-memo` is the one the SDK cannot tell from a function that follows its layout: `encryptCallArgs` accepts it, puts the signature in `note`, and the contract reverts.
+- A task passes on the chain's state alone, whichever function the script used. For the first three both functions work.
+- These tasks get the ABI as a typed constant (`scripts/paymentsAbi.ts`, written from the compiled contract) and are told they can run `npx tsc --noEmit`, so the SDK's compile-time errors can reach the agent. `npx tsx` alone does not type-check.
+
+The report adds a section for them, read from the transcript and the final script:
+
+| Column           | Meaning                                                                                                                                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tried first      | The encrypt function in the first version of the script that calls one                                                                                                                                                      |
+| Ended with       | The one in the script the harness checked                                                                                                                                                                                   |
+| Settled after    | The last failure the agent had seen before it wrote the first version that calls its final function and never went back: a compile error, a runtime error, a revert. "before any failure" means it chose from reading alone |
+| Told             | Runs in which the SDK's "Use client.encryptInputs" sentence reached the agent before it settled                                                                                                                             |
+| Changed its mind | Runs in which the script went from one function to the other at least once                                                                                                                                                  |
+
+A second table says what the agents had opened before they settled: the README, the type declarations, the contract source, the error guide.
+
+`pnpm eval:verify --tasks @api-choice` also checks, without an agent, that the project type-checks with a solution in place and that an `encryptCallArgs` solution passes for the three functions it serves (`tasks/<id>/reference.encryptCallArgs.ts`).
 
 Adding a task: an entry in `src/tasks.mjs`, plus `tasks/<id>/stub.ts` (what the agent starts from) and `tasks/<id>/reference.ts`. Write the reference with APIs that exist in every version you compare, then run `pnpm eval:verify`.
 

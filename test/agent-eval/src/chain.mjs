@@ -36,6 +36,7 @@ export function connectChain(rpcUrl) {
   const testClient = createTestClient({ chain, transport, mode: 'hardhat' });
 
   let vault;
+  let payments;
 
   return {
     rpcUrl,
@@ -57,6 +58,15 @@ export function connectChain(rpcUrl) {
       vault = { address: receipt.contractAddress, abi: artifact.abi };
       return vault.address;
     },
+
+    async deployPayments(artifact) {
+      const hash = await walletClient.deployContract({ abi: artifact.abi, bytecode: artifact.bytecode });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      payments = { address: receipt.contractAddress, abi: artifact.abi };
+      return payments.address;
+    },
+
+    readPayments: (functionName, args = []) => publicClient.readContract({ ...payments, functionName, args }),
 
     readVault: (functionName, args = []) => publicClient.readContract({ ...vault, functionName, args }),
 

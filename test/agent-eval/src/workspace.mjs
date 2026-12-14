@@ -9,6 +9,7 @@ import { EVAL_HOME, PACKAGE_ROOT, log, run, runOrThrow } from './util.mjs';
 
 const FIXTURE = join(PACKAGE_ROOT, 'fixture');
 const VAULT_ARTIFACT = 'artifacts/contracts/EvalVault.sol/EvalVault.json';
+const PAYMENTS_ARTIFACT = 'artifacts/contracts/EvalPayments.sol/EvalPayments.json';
 
 const freePort = () =>
   new Promise((resolve, reject) => {
@@ -49,6 +50,14 @@ export async function prepareBase(variant) {
   // --ignore-workspace: never let a pnpm-workspace.yaml further up claim this project.
   await runOrThrow('pnpm', ['install', '--ignore-workspace', '--prefer-offline'], { cwd: base });
   await runOrThrow('npx', ['hardhat', 'compile'], { cwd: base });
+
+  // The payments ABI as a typed constant, the way an app's own tooling would give it. With it the
+  // compiler can read the functions, so the SDK's compile-time checks are part of what is measured.
+  const payments = JSON.parse(readFileSync(join(base, PAYMENTS_ARTIFACT), 'utf8'));
+  writeFileSync(
+    join(base, 'scripts/paymentsAbi.ts'),
+    `// ABI of contracts/EvalPayments.sol, written from the compiled contract. Provided: do not change.\nexport const paymentsAbi = ${JSON.stringify(payments.abi, null, 2)} as const;\n`
+  );
 
   writeFileSync(stamp, identity);
   return base;
@@ -96,9 +105,12 @@ export async function startWorkspace(base, directory) {
 
     const artifact = JSON.parse(readFileSync(join(directory, VAULT_ARTIFACT), 'utf8'));
     const vaultAddress = await chain.deployVault(artifact);
+    const paymentsAddress = await chain.deployPayments(
+      JSON.parse(readFileSync(join(directory, PAYMENTS_ARTIFACT), 'utf8'))
+    );
     writeFileSync(
       join(directory, 'eval-env.json'),
-      JSON.stringify({ rpcUrl, chainId: 31337, privateKey: ACCOUNT_KEY, vaultAddress }, null, 2)
+      JSON.stringify({ rpcUrl, chainId: 31337, privateKey: ACCOUNT_KEY, vaultAddress, paymentsAddress }, null, 2)
     );
 
     return { directory, chain, stop };
@@ -106,6 +118,12 @@ export async function startWorkspace(base, directory) {
     stop();
     throw error;
   }
+}
+
+/** Type-checks the project the way the prompt says to. */
+export async function typeCheck(workspace) {
+  const result = await run('npx', ['tsc', '--noEmit'], { cwd: workspace.directory, timeoutMs: 180_000 });
+  return { ok: result.code === 0, output: `${result.stdout}\n${result.stderr}`.trim() };
 }
 
 /** Runs the task's script the way the prompt says to, and reports what it printed. */
