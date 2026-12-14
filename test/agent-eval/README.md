@@ -56,21 +56,47 @@ Prompts name no SDK function. Finding the API is what is measured.
 
 ### Which encrypt function: `@api-choice`
 
-Six more tasks ask one question: is it clear to an agent when to use `client.encryptCallArgs` and when `client.encryptInputs`, and at what point does it find out? Each task is one function of `fixture/contracts/EvalPayments.sol`. The functions differ only in where they take their encrypted inputs and the signature.
+Thirteen more tasks ask one question: is it clear to an agent when to use `client.encryptCallArgs` and when `client.encryptInputs`, and at what point does it find out? Each task is one function of `fixture/contracts/EvalPayments.sol`. The functions differ only in where they take their encrypted inputs and the signature.
 
-| Id              | Contract function                                                                                 | The SDK's rule points to |
-| --------------- | ------------------------------------------------------------------------------------------------- | ------------------------ |
-| `pay`           | `pay(address to, externalEuint64 amount, bytes signature)`                                        | `encryptCallArgs`        |
-| `pay-with-fee`  | `payWithFee(externalEuint64 amount, externalEuint64 fee, bytes signature, uint256 id)`            | `encryptCallArgs`        |
-| `pay-and-call`  | `payAndCall(address to, externalEuint64 amount, bytes signature, bytes callData)`                 | `encryptCallArgs`        |
-| `pay-split`     | `paySplit(externalEuint64 amount, address to, externalEuint64 fee, bytes signature)`              | `encryptInputs`          |
-| `pay-each`      | `payEach(externalEuint64 amount, bytes amountSignature, externalEuint64 fee, bytes feeSignature)` | `encryptInputs`          |
-| `pay-with-memo` | `payWithMemo(externalEuint64 amount, bytes note, bytes signature)`                                | `encryptInputs`          |
+The two goals: an agent uses `encryptCallArgs` whenever the function can take it, and `encryptInputs` whenever it cannot. The report leads with how many runs met each.
 
-- `pay-split` and `pay-each` are refused by `encryptCallArgs` with a sentence that names `encryptInputs`, by the compiler and again when the call is made.
-- `pay-with-memo` is the one the SDK cannot tell from a function that follows its layout: `encryptCallArgs` accepts it, puts the signature in `note`, and the contract reverts.
-- A task passes on the chain's state alone, whichever function the script used. For the first three both functions work.
+`encryptCallArgs` can be used:
+
+| Id             | Contract function                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| `pay`          | `pay(address to, externalEuint64 amount, bytes signature)`                                           |
+| `pay-with-fee` | `payWithFee(externalEuint64 amount, externalEuint64 fee, bytes signature, uint256 id)`               |
+| `pay-and-call` | `payAndCall(address to, externalEuint64 amount, bytes signature, bytes callData)`                    |
+| `pay-prefixed` | `payPrefixed(bytes callData, externalEuint64 amount, bytes signature)`                               |
+| `pay-many`     | `payMany(externalEuint64[] values, bytes signature)`                                                 |
+| `pay-order`    | `payOrder(Order { address to; externalEuint64 encryptedAmount; uint256 id } order, bytes signature)` |
+
+`encryptCallArgs` cannot be used, and says so with a sentence that names `encryptInputs`, from the compiler and again when the call is made:
+
+| Id           | Contract function                                                                                 | Why                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `pay-split`  | `paySplit(externalEuint64 amount, address to, externalEuint64 fee, bytes signature)`              | A plain parameter between two encrypted inputs        |
+| `pay-each`   | `payEach(externalEuint64 amount, bytes amountSignature, externalEuint64 fee, bytes feeSignature)` | Two signatures                                        |
+| `pay-to`     | `payTo(externalEuint64 amount, address to, bytes signature)`                                      | A plain parameter between the input and the signature |
+| `pay-signed` | `paySigned(bytes signature, externalEuint64 amount)`                                              | The signature comes first                             |
+| `pay-bundle` | `payBundle(Bundle { externalEuint64 encryptedAmount; bytes signature } bundle)`                   | The signature is inside a struct                      |
+
+`encryptCallArgs` cannot be used, and the SDK cannot tell:
+
+| Id              | Contract function                                                  | Why                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `pay-with-memo` | `payWithMemo(externalEuint64 amount, bytes note, bytes signature)` | It looks like a function that follows the layout. `encryptCallArgs` accepts it, puts the signature in `note`, and the contract reverts |
+
+Nothing to encrypt:
+
+| Id       | Contract function                | The right answer                                |
+| -------- | -------------------------------- | ----------------------------------------------- |
+| `refund` | `refund(address to, uint256 id)` | Neither function: a direct call to the contract |
+
+- A task passes on the chain's state alone, whichever function the script used. For the first group both functions work, so the report counts the choice, not only the pass.
+- A function with an encrypted input and no `bytes` at all is not here: a contract cannot verify an input without a signature, so there is no working call to score.
 - These tasks get the ABI as a typed constant (`scripts/paymentsAbi.ts`, written from the compiled contract) and are told they can run `npx tsc --noEmit`, so the SDK's compile-time errors can reach the agent. `npx tsx` alone does not type-check.
+- The agent has the contract's Solidity source. An agent with the ABI alone is a harder case that these tasks do not cover yet.
 
 The report adds a section for them, read from the transcript and the final script:
 
@@ -84,7 +110,7 @@ The report adds a section for them, read from the transcript and the final scrip
 
 A second table says what the agents had opened before they settled: the README, the type declarations, the contract source, the error guide.
 
-`pnpm eval:verify --tasks @api-choice` also checks, without an agent, that the project type-checks with a solution in place and that an `encryptCallArgs` solution passes for the three functions it serves (`tasks/<id>/reference.encryptCallArgs.ts`).
+`pnpm eval:verify --tasks @api-choice` also checks, without an agent, that the project type-checks with a solution in place and that an `encryptCallArgs` solution passes for the six functions it serves (`tasks/<id>/reference.encryptCallArgs.ts`).
 
 Adding a task: an entry in `src/tasks.mjs`, plus `tasks/<id>/stub.ts` (what the agent starts from) and `tasks/<id>/reference.ts`. Write the reference with APIs that exist in every version you compare, then run `pnpm eval:verify`.
 
