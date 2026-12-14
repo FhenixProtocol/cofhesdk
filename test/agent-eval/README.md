@@ -27,6 +27,7 @@ Flags:
 | `--agent a`       | `claude`    | The agent CLI: `claude` or `codex`. See "Agents" below                                  |
 | `--model m`       | CLI default | Passed to the CLI's `--model`                                                           |
 | `--effort e`      | CLI default | `codex` only: its reasoning effort, `low`, `medium`, `high` or `xhigh`                  |
+| `--abi-only`      | off         | `@api-choice` tasks: the agent gets the contract's ABI and not its Solidity source      |
 | `--budget usd`    | `3`         | Spending cap per run, `claude` only. A run that hits it counts as not finished          |
 | `--timeout s`     | `1200`      | Wall-clock cap per run                                                                  |
 | `--concurrency n` | `1`         | Runs in parallel. Each has its own chain                                                |

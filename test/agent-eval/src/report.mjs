@@ -101,6 +101,7 @@ export function buildReport(directory) {
     `- Runs: ${runs.length} (${tasks.length} tasks x ${variants.length} versions x ${meta.trials ?? '?'} trials)`
   );
   lines.push(`- Agent: ${meta.agent ?? 'claude'}`);
+  if (meta.abiOnly) lines.push('- ABI only: the agents had no Solidity source of the payments contract');
   lines.push(`- Model: ${[...new Set(runs.map((run) => run.agent.model).filter(Boolean))].join(', ') || 'unknown'}`);
   for (const variant of meta.variants ?? [])
     lines.push(`- Version \`${variant.name}\`: ${variant.ref} at ${variant.commit.slice(0, 8)}`);

@@ -152,3 +152,23 @@ export async function checkTask(workspace, task, cleanSnapshot, attempt) {
 
   return { ...verdict, scriptTail: tail, nextSnapshot };
 }
+
+/**
+ * Takes the payments contract's Solidity out of a workspace, for `--abi-only`: the source file, the
+ * compiler's build info (which holds the source) and the generated types. The ABI stays, in
+ * `scripts/paymentsAbi.ts`, and so does the vault's artifact, which `scripts/env.ts` reads.
+ */
+export function hidePaymentsSource(directory) {
+  for (const path of [
+    'contracts/EvalPayments.sol',
+    'artifacts/contracts/EvalPayments.sol',
+    'artifacts/build-info',
+    'cache',
+    'typechain-types',
+  ])
+    rmSync(join(directory, path), { recursive: true, force: true });
+  for (const file of ['scripts/env.ts', 'scripts/paymentsAbi.ts']) {
+    const path = join(directory, file);
+    writeFileSync(path, readFileSync(path, 'utf8').replaceAll('contracts/EvalPayments.sol', 'the payments contract'));
+  }
+}

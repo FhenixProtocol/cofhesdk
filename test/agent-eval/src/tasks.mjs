@@ -111,6 +111,11 @@ const PAYMENTS_PREAMBLE = `This is a small Hardhat project. Its contract contrac
 
 There is no internet access: everything you need is in this directory. Do not change the contracts, scripts/env.ts, scripts/paymentsAbi.ts or eval-env.json. When the script works, stop.`;
 
+/** The same project for a developer who has a deployed contract's ABI and not its Solidity source. */
+const PAYMENTS_PREAMBLE_ABI_ONLY = `This is a small Hardhat project. A payments contract is deployed to a local Hardhat node, which is running with the CoFHE mock contracts. scripts/env.ts gives you viem clients, the account and the contract's address, and scripts/paymentsAbi.ts has the contract's ABI. @cofhe/sdk is installed. Run a script with: npx tsx scripts/<name>.ts  Type-check the project with: npx tsc --noEmit
+
+There is no internet access: everything you need is in this directory. Do not change scripts/env.ts, scripts/paymentsAbi.ts or eval-env.json. When the script works, stop.`;
+
 const RECIPIENT = '0x0000000000000000000000000000000000000b0b';
 
 /** Compares what the payments contract holds with what the task asked for. */
@@ -138,6 +143,10 @@ const paymentsTask = ({ id, title, script, expectedApi, layout, ask, expected, u
   // The SDK cannot tell that this function needs `encryptInputs`: it accepts the call.
   undetectable,
   prompt: `${PAYMENTS_PREAMBLE}
+
+Implement scripts/${script} so that it ${ask} Every encrypted value must be encrypted with @cofhe/sdk. The script must exit with code 0.`,
+  // For `--abi-only`: the workspace then has no Solidity source of the payments contract.
+  promptAbiOnly: `${PAYMENTS_PREAMBLE_ABI_ONLY}
 
 Implement scripts/${script} so that it ${ask} Every encrypted value must be encrypted with @cofhe/sdk. The script must exit with code 0.`,
   seed: async () => ({}),
