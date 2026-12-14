@@ -18,9 +18,9 @@ import {
   NoEncryptedInputsABI,
 } from './TestABI';
 
-// The layout rule of `extractEncryptableValues` and `insertEncryptedValues`, whose callers leave the
-// signature out, so the helpers have to find its slot. `client.encryptCallArgs` does not use the rule: its
-// caller says where the proof goes. See proofArg.test.ts.
+// The layout rule: where a function takes the signature of its encrypted inputs. `client.encryptCallArgs`
+// follows it, and so do `extractEncryptableValues` and `insertEncryptedValues`, whose callers leave the
+// signature out. For the args of `encryptCallArgs` see proofArg.test.ts.
 //
 // One table per group of ABITest.sol. Each table is checked twice: against the type
 // `SignatureSlotIndex` and against the runtime `locateSignatureSlot`. A table has to list every
@@ -149,7 +149,7 @@ describe('BrokenLayoutDetectable: rejected, with the reason', () => {
       const refusal = expect.objectContaining({
         code: CofheErrorCode.InvalidArgument,
         shortMessage: expect.stringContaining(`Cannot tell where "${name}" takes its signature: `),
-        hint: 'Use client.encryptCallArgs, where you say where the signature goes, or client.encryptInputs and place the results yourself.',
+        hint: 'Use client.encryptInputs and pass the results the way the contract takes them.',
         context: expect.objectContaining({
           functionName: name,
           reason: runtimeVerdicts(BrokenLayoutDetectableABI)[name],

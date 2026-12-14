@@ -9,7 +9,7 @@ import type {
 } from '../../core/types.js';
 import { abi, address, client, to, walletClient, type Assert, type Equals, type Hex } from './setup.js';
 
-// ─── Accepted: where the encrypted inputs and the proof may sit ───
+// ─── Accepted: the expected layout, and what may sit around it ───
 
 // Plain parameters before the encrypted inputs and after the proof.
 // function fnMixedStructThenExtra(uint64 value, MixedEncrypted mixed, bytes inputProof, bool flag)
@@ -21,23 +21,8 @@ client.encryptCallArgs({
   args: (proof) => [100n, 2n, proof, 'memo'],
 });
 
-// A plain parameter between two encrypted inputs.
-// function fnNonContiguousExternals(externalEuint32 a, address to, externalEuint32 b, bytes signature)
-const apart = client
-  .encryptCallArgs({ address, abi, functionName: 'fnNonContiguousExternals', args: (proof) => [1n, to, 2n, proof] })
-  .execute();
-type _Apart = Assert<Equals<Awaited<typeof apart>, readonly [ExternalUint32Hash, Hex, ExternalUint32Hash, Hex]>>;
-
-// The proof before the encrypted input.
-// function fnProofBeforeExternals(bytes inputProof, externalEuint32 a)
-const proofFirst = client
-  .encryptCallArgs({ address, abi, functionName: 'fnProofBeforeExternals', args: (proof) => [proof, 5n] })
-  .execute();
-type _ProofFirst = Assert<Equals<Awaited<typeof proofFirst>, readonly [Hex, ExternalUint32Hash]>>;
-
-// Two `bytes` parameters: the caller says which one takes the proof.
-// function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
-client.encryptCallArgs({ address, abi, functionName: 'fnTwoBytesAfterRun', args: (proof) => [5n, '0x1234', proof] });
+// Another `bytes` parameter, after the proof or before the encrypted inputs: it takes a hex string,
+// and the proof goes in the `bytes` right after the encrypted inputs.
 // function fnProofNotLast(address to, externalEuint64 encryptedAmount, bytes inputProof, bytes data)
 client.encryptCallArgs({ address, abi, functionName: 'fnProofNotLast', args: (proof) => [to, 5n, proof, '0x1234'] });
 // function fnBytesBeforeEncryptedInput(bytes data, externalEuint32 a, bytes inputProof)

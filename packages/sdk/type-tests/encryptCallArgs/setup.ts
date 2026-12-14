@@ -10,7 +10,7 @@ import type { TestABI } from '../../abi/test/TestABI.js';
 //   everyFunction.test.ts          every function of the test contract, and what the caller is told
 //   refusedAtFunctionName.test.ts  the function cannot be handled: use `client.encryptInputs`, or nothing to encrypt
 //   refusedAtArgs.test.ts          the function is fine and the args are not: the proof, the values
-//   accepted.test.ts               where inputs and proof may sit, the forms of an input, the result of `execute()`
+//   accepted.test.ts               the expected layout, the forms of an input, the result of `execute()`
 //   notChecked.test.ts             what compiles and is left to the call, or to the contract
 //   declaredArgs.test.ts           args written apart from the call, with `ArgsFromProof`
 //   builder.test.ts                the builder that comes back

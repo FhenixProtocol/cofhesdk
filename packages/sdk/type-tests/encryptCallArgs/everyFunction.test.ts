@@ -28,7 +28,7 @@ type ToldAboutEach<abi extends Abi> = {
   [functionName in ExtractAbiFunctionNames<abi, 'nonpayable' | 'payable'>]: ToldAbout<abi, functionName>;
 };
 
-// The layout the older helpers expect. All handled.
+// The expected layout. All handled.
 type _ExpectedLayout = Assert<
   Equals<
     ToldAboutEach<typeof ExpectedLayoutABI>,
@@ -53,24 +53,21 @@ type _ExpectedLayout = Assert<
   >
 >;
 
-// Another layout, in a way the ABI shows. The function decides: with a `bytes` parameter of its own
-// the caller can place the proof, and without one the caller is sent to `client.encryptInputs`.
+// Another layout, in a way the ABI shows. All refused, and the caller is sent to `client.encryptInputs`.
 type _BrokenLayoutDetectable = Assert<
   Equals<
     ToldAboutEach<typeof BrokenLayoutDetectableABI>,
     {
       // function fnNonContiguousExternals(externalEuint32 a, address to, externalEuint32 b, bytes signature)
-      fnNonContiguousExternals: 'handled';
-      // function fnProofBeforeExternals(bytes inputProof, externalEuint32 a)
-      fnProofBeforeExternals: 'handled';
-      // ⚠ function fnTwoRunsTwoProofs(externalEuint32 a, bytes proofA, externalEuint32 b, bytes proofB)
-      // It needs two proofs, which `encryptCallArgs` cannot give. The ABI does not show that the second
-      // `bytes` is a proof and not ordinary data, so the function is not refused: see `notChecked.test.ts`.
-      fnTwoRunsTwoProofs: 'handled';
+      fnNonContiguousExternals: 'use client.encryptInputs';
+      // function fnTwoRunsTwoProofs(externalEuint32 a, bytes proofA, externalEuint32 b, bytes proofB)
+      fnTwoRunsTwoProofs: 'use client.encryptInputs';
       // function fnMissingProofSlot(externalEuint32 amount)
       fnMissingProofSlot: 'use client.encryptInputs';
       // function fnRunFollowedByNonBytes(externalEuint32 a, uint256 value)
       fnRunFollowedByNonBytes: 'use client.encryptInputs';
+      // function fnProofBeforeExternals(bytes inputProof, externalEuint32 a)
+      fnProofBeforeExternals: 'use client.encryptInputs';
       // function fnBytes32AfterEncryptedInput(externalEuint32 a, bytes32 salt)
       fnBytes32AfterEncryptedInput: 'use client.encryptInputs';
       // function fnSignatureInsideStruct(SignatureInside bundle), the `bytes` being a field of the struct
@@ -79,7 +76,8 @@ type _BrokenLayoutDetectable = Assert<
   >
 >;
 
-// Another layout, in a way the ABI does not show. Handled: the caller says which `bytes` is the proof.
+// ⚠ Another layout, in a way the ABI does not show. Handled, and the proof goes in the first `bytes`
+// after the encrypted input, which here is `data`: see `notChecked.test.ts`.
 type _BrokenLayoutUndetectable = Assert<
   Equals<ToldAboutEach<typeof BrokenLayoutUndetectableABI>, { fnTwoBytesAfterRun: 'handled' }>
 >;

@@ -1,20 +1,23 @@
 // The args of `client.encryptCallArgs`: a function that takes the proof and returns every argument, with
-// the proof where the contract takes it.
+// the proof in the `bytes` parameter right after the encrypted inputs.
 //
 //   args: (proof) => [100n, 50n, proof, true]
 //
-// The caller says where the proof goes, so the SDK does not look for the slot. What it checks: the
-// function has encrypted inputs, and the proof is placed once, in a `bytes` slot.
+// The proof has one place: the `bytes` parameter right after the encrypted inputs, the layout stated in
+// the README under "Which functions `encryptCallArgs` handles". The caller writes the proof there, and
+// the SDK checks that it is there and nowhere else. A function with another layout is refused.
 import type { Abi, AbiFunction, AbiParameter, ExtractAbiFunction } from 'abitype';
 import { CofheError, CofheErrorCode } from '../core/error.js';
 import type { EncryptableItem } from '../core/types.js';
 import {
   internalTypeIsExternalInput,
+  locateSignatureSlot,
   paramHasExternalInput,
   transformSingleExternalToEncryptable,
   type CofheInputArgs,
   type EncryptedInputsToInputs,
-  type ParamsHaveExternalInput,
+  type SignatureLayoutProblem,
+  type SignatureSlotIndex,
 } from './encryptedInputs';
 import { extractArrayParameterType, isAbiFunction, tupleComponentsAreNamed, type Error as CompileError } from './utils';
 
@@ -34,12 +37,10 @@ export class InputProof {
 
 /**
  * The args of a function as the caller of `encryptCallArgs` returns them: a plain value for each
- * encrypted input, and the proof in one `bytes` parameter.
+ * encrypted input, and the proof in the `bytes` parameter right after the encrypted inputs.
  *
- * The proof is required, not merely allowed: the `bytes` position accepts the proof and nothing else.
- * For a function with several `bytes` parameters the type is one list per candidate, with the proof
- * in that one and hex strings in the others, so the proof cannot be left out or written twice.
- * The proof has to be a parameter of its own; a `bytes` field of a struct does not take it.
+ * The proof is required, not merely allowed: that position accepts the proof and nothing else, and
+ * no other position accepts the proof. Another `bytes` parameter of the function takes a hex string.
  *
  * Any list when the error is at `functionName`: for a function `encryptCallArgs` cannot handle, and
  * for a name that is not in the ABI. The args are then not checked, so that error is the only one.
@@ -55,9 +56,9 @@ export type CallArgsWithProof<abi extends Abi | readonly unknown[], functionName
     : readonly unknown[];
 
 /**
- * The same list with the proof allowed in every `bytes` parameter, not required in one. It is what
- * the compiler holds the args written inside a call against while it works out what was written;
- * `ProofPlacementProblem` then says whether the proof is in them once.
+ * The same list with the proof allowed in its parameter beside a hex string, not required there. It
+ * is what the compiler holds the args written inside a call against while it works out what was
+ * written; `ProofPlacementProblem` then says whether the proof is there.
  */
 export type CallArgsProofAllowed<abi extends Abi | readonly unknown[], functionName extends string> =
   ArgsAreChecked<abi, functionName> extends true
@@ -77,48 +78,39 @@ type ArgsOfEachOverload<
   proof extends 'proof-required' | 'proof-allowed',
   abiFunction extends AbiFunction = abi extends Abi ? ExtractAbiFunction<abi, functionName> : AbiFunction,
 > = abiFunction extends unknown
-  ? EncryptedInputsToInputs<CofheInputArgs<abi, functionName>> extends infer plainArgs
-    ? AsList<
-        proof extends 'proof-required'
-          ? ProofInOneBytes<abiFunction['inputs'], plainArgs>
-          : ProofInAnyBytes<abiFunction['inputs'], plainArgs>
-      >
-    : never
+  ? SignatureSlotIndex<abiFunction['inputs']> extends infer slot extends number
+    ? EncryptedInputsToInputs<CofheInputArgs<abi, functionName>> extends infer plainArgs
+      ? AsList<ProofAt<plainArgs, slot, proof>>
+      : never
+    : // An overload with another layout, or with nothing to encrypt, has no args here.
+      never
   : never;
 
 /** Tells the compiler the args are a list, which it cannot see through the types above. */
 type AsList<args> = args extends readonly unknown[] ? args : readonly unknown[];
 
 /**
- * One list for each `bytes` parameter: the proof there, and the other args as they are.
- * `before` collects the args already passed, so that each list is the whole of them.
+ * The args with the proof at `slot`: in place of the hex string, or allowed beside it. `before`
+ * counts the args already passed. A list too short to have that position, which is the args of
+ * another overload, gives `never`.
  */
-type ProofInOneBytes<
-  params extends readonly AbiParameter[],
+type ProofAt<
   args,
+  slot extends number,
+  proof extends 'proof-required' | 'proof-allowed',
   before extends readonly unknown[] = [],
-> = params extends readonly [infer param extends AbiParameter, ...infer restParams extends readonly AbiParameter[]]
-  ? args extends readonly [infer arg, ...infer restArgs]
-    ?
-        | (param['type'] extends 'bytes' ? readonly [...before, InputProof, ...restArgs] : never)
-        | ProofInOneBytes<restParams, restArgs, [...before, arg]>
-    : never
+> = args extends readonly [infer arg, ...infer restArgs]
+  ? before['length'] extends slot
+    ? readonly [proof extends 'proof-required' ? InputProof : arg | InputProof, ...restArgs]
+    : ProofAt<restArgs, slot, proof, [...before, arg]> extends infer rest extends readonly unknown[]
+      ? readonly [arg, ...rest]
+      : never
   : never;
-
-/** The args, with the proof allowed in each `bytes` parameter beside a hex string. */
-type ProofInAnyBytes<params extends readonly AbiParameter[], args> = params extends readonly [
-  infer param extends AbiParameter,
-  ...infer restParams extends readonly AbiParameter[],
-]
-  ? args extends readonly [infer arg, ...infer restArgs]
-    ? readonly [param['type'] extends 'bytes' ? arg | InputProof : arg, ...ProofInAnyBytes<restParams, restArgs>]
-    : args
-  : args;
 
 /**
  * The type to declare `args` with when it is written apart from the call. The compiler checks args
  * declared this way as fully as args written inside the call: the values, and that the proof is
- * there once.
+ * in its place.
  *
  * @example
  * const args: ArgsFromProof<typeof abi, 'add'> = (proof) => [100n, 42n, proof];
@@ -143,14 +135,14 @@ export type ProofPlacementProblem<
   ? never
   : [CallArgsProofAllowed<abi, functionName>] extends [args]
     ? never
-    : 'encryptCallArgs: the proof has to be in the args exactly once, in a `bytes` parameter of its own: (proof) => [100n, proof]';
+    : 'encryptCallArgs: the proof has to be in the args, in the `bytes` parameter right after the encrypted inputs: (proof) => [100n, proof]';
 
 /**
  * Why `encryptCallArgs` cannot handle a function, whatever its args, as a sentence for the compiler to
  * show at the function's name, or `never` if it can. The reasons:
  *
  * - the function has no encrypted inputs;
- * - it has some, and no `bytes` parameter to take their proof.
+ * - it has some, and its layout is not the expected one: see `SignatureLayoutProblem`.
  *
  * An overloaded name is handled when one of its overloads is. For an ABI the compiler cannot read,
  * one typed as `Abi` or as a list of unknowns, there is nothing to say until the call is made.
@@ -162,22 +154,45 @@ export type ProofCallProblem<
   abiFunction extends AbiFunction = abi extends Abi ? ExtractAbiFunction<abi, functionName> : AbiFunction,
 > = Abi extends abi ? never // An ABI that is not written out, typed as `Abi`: nothing to read until the call is made.
   : abi extends Abi
-  ? true extends (abiFunction extends unknown ? ParamsHaveExternalInput<abiFunction['inputs']> : never)
-    ? true extends (abiFunction extends unknown ? TakesEncryptedInputsAndProof<abiFunction['inputs']> : never)
-      ? never
-      : `encryptCallArgs: the function "${functionName}" has no \`bytes\` parameter to take the proof of its encrypted inputs. Use client.encryptInputs and pass the results the way the contract takes them.`
-    : `encryptCallArgs: the function "${functionName}" has no encrypted parameters in this ABI. Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output.`
+  ? (abiFunction extends unknown ? SignatureSlotIndex<abiFunction['inputs']> : never) extends infer slots
+    ? [Extract<slots, number | 'unknown-until-runtime'>] extends [never]
+      ? LayoutProblemSentence<functionName, WorstOf<Extract<slots, SignatureLayoutProblem>>>
+      : never
+    : never
   : never;
 
-type TakesEncryptedInputsAndProof<params extends readonly AbiParameter[]> =
-  ParamsHaveExternalInput<params> extends true ? HasBytesParameter<params> : false;
+/** One problem for a name with several overloads: a layout problem before "nothing to encrypt". */
+// prettier-ignore
+type WorstOf<problems extends SignatureLayoutProblem> =
+    'encrypted-inputs-not-adjacent' extends problems       ? 'encrypted-inputs-not-adjacent'
+  : 'no-signature-after-encrypted-inputs' extends problems ? 'no-signature-after-encrypted-inputs'
+  : 'not-bytes-after-encrypted-inputs' extends problems    ? 'not-bytes-after-encrypted-inputs'
+  :                                                          'no-encrypted-inputs';
 
-/** Whether the proof has somewhere to go: a `bytes` parameter of its own. */
-type HasBytesParameter<params extends readonly AbiParameter[]> = true extends {
-  [index in keyof params]: params[index] extends { type: 'bytes' } ? true : false;
-}[number]
-  ? true
-  : false;
+type LayoutProblemSentence<
+  functionName extends string,
+  problem extends SignatureLayoutProblem,
+> = `encryptCallArgs: the function "${functionName}" ${(typeof PROBLEM_IN_WORDS)[problem]}. ${(typeof WHAT_TO_DO_INSTEAD)[problem]}`;
+
+/** What is wrong with the function, for each `SignatureLayoutProblem`. Follows the function's name. */
+const PROBLEM_IN_WORDS = {
+  'no-encrypted-inputs': 'has no encrypted parameters in this ABI',
+  'encrypted-inputs-not-adjacent': 'has another parameter between two of its encrypted inputs',
+  'no-signature-after-encrypted-inputs': 'has no parameter after its encrypted inputs to take their proof',
+  'not-bytes-after-encrypted-inputs':
+    'has a parameter that is not `bytes` right after its encrypted inputs, where their proof goes',
+} as const satisfies Record<SignatureLayoutProblem, string>;
+
+const USE_ENCRYPT_INPUTS = 'Use client.encryptInputs and pass the results the way the contract takes them.';
+
+/** What to do instead, for each `SignatureLayoutProblem`. */
+const WHAT_TO_DO_INSTEAD = {
+  'no-encrypted-inputs':
+    "Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output.",
+  'encrypted-inputs-not-adjacent': USE_ENCRYPT_INPUTS,
+  'no-signature-after-encrypted-inputs': USE_ENCRYPT_INPUTS,
+  'not-bytes-after-encrypted-inputs': USE_ENCRYPT_INPUTS,
+} as const satisfies Record<SignatureLayoutProblem, string>;
 
 /**
  * `false` for a union of names. For a name that is not in the ABI the compiler falls back to every
@@ -238,11 +253,6 @@ function visitArg(param: AbiParameter, value: unknown, visitor: Visitor): unknow
   return value;
 }
 
-/** Whether the proof has somewhere to go: a `bytes` parameter of its own. */
-function hasBytesParameter(params: readonly AbiParameter[]): boolean {
-  return params.some((param) => param.type === 'bytes');
-}
-
 /** The overload the args are for: the one with as many parameters, an encrypted one first. */
 function pickFunction(abi: readonly unknown[], functionName: string, argCount: number): AbiFunction | undefined {
   const sameCount = abi.filter(
@@ -261,8 +271,8 @@ export type ReadCall = {
 
 /**
  * Calls `args` with a placeholder for the proof and reads the result against the ABI. Throws when the
- * function has no encrypted inputs, or when the placeholder is not in the result exactly once, in a
- * `bytes` slot.
+ * function has no encrypted inputs, when its layout is not the expected one, or when the placeholder
+ * is not in the `bytes` parameter right after the encrypted inputs and nowhere else.
  */
 export function readCallWithProof(
   abi: readonly unknown[],
@@ -292,57 +302,46 @@ export function readCallWithProof(
     );
   }
 
-  // Nowhere for the proof to go: no args could be right for this function.
-  if (!hasBytesParameter(inputs)) {
+  // The proof goes in one parameter, the `bytes` right after the encrypted inputs. A function with
+  // another layout has no such parameter, and no args could be right for it.
+  const proofIndex = locateSignatureSlot(inputs);
+  if (typeof proofIndex !== 'number') {
     throw refuse(
-      `encryptCallArgs: the function "${functionName}" has no \`bytes\` parameter to take the proof of its encrypted inputs`,
-      'Use client.encryptInputs and pass the results the way the contract takes them.',
-      { functionName }
+      `encryptCallArgs: the function "${functionName}" ${PROBLEM_IN_WORDS[proofIndex]}`,
+      WHAT_TO_DO_INSTEAD[proofIndex],
+      { functionName, reason: proofIndex, parameters: inputs.map((input) => input.internalType ?? input.type) }
+    );
+  }
+  const proofParameter = inputs[proofIndex];
+  const proofGoesIn = `"${proofParameter.name || `#${proofIndex}`}", the \`bytes\` parameter right after the encrypted inputs`;
+
+  if (!(written[proofIndex] instanceof InputProof)) {
+    throw refuse(
+      `encryptCallArgs: the proof is not in ${proofGoesIn} of "${functionName}"`,
+      'Pass the proof on in that parameter: (proof) => [100n, proof].',
+      { functionName, parameter: proofParameter.name }
     );
   }
 
   const items: EncryptableItem[] = [];
-  const proofSlots: AbiParameter[] = [];
   inputs.forEach((input, index) => {
-    // The proof is an argument of its own.
-    if (written[index] instanceof InputProof) {
-      proofSlots.push(input);
-      return;
-    }
+    if (index === proofIndex) return;
     visitArg(input, written[index], {
       encrypted: (internalType, value) => {
         if (internalTypeIsExternalInput(internalType))
           items.push(transformSingleExternalToEncryptable(internalType, value));
         return value;
       },
-      // Reached only inside a struct or an array, where the proof does not go.
+      // The proof a second time: as another argument, or inside a struct or an array.
       proof: () => {
         throw refuse(
-          `encryptCallArgs: the proof is inside "${input.name ?? input.type}" of "${functionName}"`,
-          'Put the proof in a `bytes` parameter of its own: (proof) => [100n, proof].',
+          `encryptCallArgs: the proof is also in "${input.name || `#${index}`}" of "${functionName}"`,
+          `Put the proof only in ${proofGoesIn}. One proof covers all the encrypted inputs of a call.`,
           { functionName, parameter: input.name }
         );
       },
     });
   });
-
-  if (proofSlots.length !== 1) {
-    throw refuse(
-      proofSlots.length === 0
-        ? `encryptCallArgs: the proof is not in the args of "${functionName}"`
-        : `encryptCallArgs: the proof is in the args of "${functionName}" ${proofSlots.length} times`,
-      'Put the proof once, where the function takes it: (proof) => [100n, proof]. One proof covers all the encrypted inputs of a call.',
-      { functionName, proofCount: proofSlots.length }
-    );
-  }
-  const [slot] = proofSlots;
-  if (slot.type !== 'bytes') {
-    throw refuse(
-      `encryptCallArgs: the proof is in "${slot.name ?? slot.type}" of "${functionName}", which is \`${slot.type}\`, not \`bytes\``,
-      'Put the proof in the `bytes` parameter the contract verifies the inputs with.',
-      { functionName, parameter: slot.name, type: slot.type }
-    );
-  }
 
   // The function takes encrypted inputs, and every one of them was passed empty: an empty array of
   // values, or an empty array of structs. There is nothing to prove, so there is no call to make.

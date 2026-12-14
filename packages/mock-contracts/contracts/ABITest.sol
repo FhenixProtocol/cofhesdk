@@ -6,8 +6,8 @@ import '@fhenixprotocol/cofhe-contracts/FHE.sol';
 // The functions the SDK's ABI helpers are tested against. Nothing here is deployed.
 //
 // Encrypted inputs are `external*` ciphertext handles (plain bytes32-based value types).
-// The layout that `extractEncryptableValues` and `insertEncryptedValues` expect. Their caller leaves
-// the signature out, so they have to find its parameter:
+// The layout that `client.encryptCallArgs` expects, and with it the helpers `extractEncryptableValues`
+// and `insertEncryptedValues`:
 //   1. All encrypted inputs sit next to each other, with no other parameter between them.
 //   2. An encrypted input is an `external*` value, an array of them, or a struct with at least
 //      one inside it, however deeply nested.
@@ -16,13 +16,13 @@ import '@fhenixprotocol/cofhe-contracts/FHE.sol';
 //   5. Other parameters may come before the encrypted inputs.
 //   6. Other parameters may come after the signature.
 //
-// Each function that takes inputs sits in the contract for what those helpers do with it:
+// Each function that takes inputs sits in the contract for what the SDK does with it:
 //   ExpectedLayout            handled
 //   BrokenLayoutDetectable    rejected, with the reason
 //   BrokenLayoutUndetectable  should be rejected, but nothing in the ABI shows it
 //   NoEncryptedInputs         nothing to encrypt
-// `client.encryptCallArgs` does not use the layout: its caller says where the signature goes, so it
-// serves every function here that has encrypted inputs and one `bytes` parameter for the signature.
+// The caller of `client.encryptCallArgs` writes the signature among the args, and the caller of the
+// helpers leaves it out. Both follow the one layout: the signature goes in the parameter of rule 3.
 // The SDK's tests run over each contract's ABI as a whole, so a function added to one of them is
 // tested without further work. `ABITest` inherits all four and adds the outputs and events.
 //
@@ -146,8 +146,8 @@ contract ExpectedLayout {
   function fnOverloaded(externalEuint32 a, bytes memory inputProof) public {}
 }
 
-// Functions whose layout is not the expected one, in a way the ABI shows. The helpers reject them
-// and name the reason. `encryptCallArgs` serves most of them, since its caller places the signature.
+// Functions whose layout is not the expected one, in a way the ABI shows. `encryptCallArgs` and the
+// helpers reject them, name the reason, and send the caller to `client.encryptInputs`.
 contract BrokenLayoutDetectable {
   // A plain parameter sits between the encrypted inputs.
   function fnNonContiguousExternals(
@@ -183,8 +183,8 @@ contract BrokenLayoutDetectable {
 
 // Functions whose layout is not the expected one, in a way the ABI does not show. A signature is a
 // plain `bytes`, so the first `bytes` after the encrypted inputs is taken as the signature whether
-// or not it is one. The helpers accept these and fill the wrong parameter. The tests pin that
-// behaviour so that a change to it is noticed. With `encryptCallArgs` the caller chooses the parameter.
+// or not it is one. `encryptCallArgs` and the helpers accept these and fill the wrong parameter. The
+// tests pin that behaviour so that a change to it is noticed.
 contract BrokenLayoutUndetectable {
   // `data` sits where the signature belongs.
   function fnTwoBytesAfterRun(externalEuint32 a, bytes memory data, bytes memory inputProof) public {}

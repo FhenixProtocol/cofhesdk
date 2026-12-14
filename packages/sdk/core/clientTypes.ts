@@ -88,9 +88,9 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
   /**
    * The way to send encrypted inputs to a contract. Pass the call (the contract, the ABI, the function
    * name) and `args`, a function that takes the proof and returns every argument: a plain value for
-   * each encrypted input, and the proof where the contract takes it. The SDK finds the encrypted
-   * parameters in the ABI, encrypts them, and returns the arguments ready to send: the same list, with a
-   * hash in place of each encrypted value and the signature in place of the proof.
+   * each encrypted input, and the proof in the `bytes` parameter right after them. The SDK finds the
+   * encrypted parameters in the ABI, encrypts them, and returns the arguments ready to send: the same
+   * list, with a hash in place of each encrypted value and the signature in place of the proof.
    *
    * `abi` must be the JSON ABI from the compiler's output: its `internalType` fields mark the encrypted
    * parameters.
@@ -105,8 +105,9 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    * await walletClient.writeContract({ address, abi, functionName: 'add', args });
    *
    * @throws {CofheError} `INVALID_ARGUMENT` when the function has no encrypted parameters in the ABI,
-   * the proof is not in the args exactly once in a `bytes` parameter, there is nothing to encrypt, or a
-   * value does not fit its type. Otherwise as `encryptInputs`.
+   * its layout is not the expected one, the proof is not in the `bytes` parameter right after the
+   * encrypted inputs, there is nothing to encrypt, or a value does not fit its type. Otherwise as
+   * `encryptInputs`.
    */
   encryptCallArgs<
     const TAbi extends Abi | readonly unknown[],

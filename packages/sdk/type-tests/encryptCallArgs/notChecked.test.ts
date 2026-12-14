@@ -15,16 +15,11 @@ client.encryptCallArgs({ address, abi: abiNotWrittenOut, functionName: 'add', ar
 declare const eitherName: 'fnEncryptedInput' | 'fnBlendedInputsIncludingEncryptedInput';
 client.encryptCallArgs({ address, abi, functionName: eitherName, args: (proof) => [5n, proof] });
 
-// ⚠ Two `bytes` parameters, and the proof in the one the contract does not verify with. Both take
-// `bytes`, so only the contract can tell.
+// ⚠ A function that does not follow the layout, in a way the ABI does not show: the `bytes` right
+// after the encrypted input is ordinary data, and the proof is the `bytes` after that. The proof goes
+// in `data`, where the layout says it is, and only the contract can tell.
 // function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
 client.encryptCallArgs({ address, abi, functionName: 'fnTwoBytesAfterRun', args: (proof) => [5n, proof, '0x1234'] });
-
-// ⚠ A function that takes two proofs. One proof covers every encrypted input of the call, so whichever
-// `bytes` gets it, the other is left with a hex string the contract cannot verify with. The right call
-// is `client.encryptInputs`, once for each group of inputs, and nothing in the ABI lets us say so.
-// function fnTwoRunsTwoProofs(externalEuint32 a, bytes proofA, externalEuint32 b, bytes proofB)
-client.encryptCallArgs({ address, abi, functionName: 'fnTwoRunsTwoProofs', args: (proof) => [1n, proof, 2n, '0x'] });
 
 // ⚠ An overloaded name resolves to the args of every overload, not of the one that was called.
 // function fnOverloaded(externalEuint32 a, bytes inputProof) and function fnOverloaded(uint256 value)

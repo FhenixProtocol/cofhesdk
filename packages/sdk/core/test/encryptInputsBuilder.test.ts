@@ -653,40 +653,43 @@ describe('EncryptInputsBuilder', () => {
       ).toThrow(/has no encrypted parameters in this ABI/);
     });
 
-    it('serves a function whose proof is not right after its encrypted inputs', async () => {
+    it('refuses a function whose proof is not right after its encrypted inputs', () => {
       const { inputs: _inputs, ...params } = createDefaultParams();
-      const [hashA, hashB, signature] = await new EncryptInputsBuilder({
-        ...params,
-        inputs: [Encryptable.uint32(1n), Encryptable.uint32(2n)],
-      })
-        .setConsumingContract(tokenAddress)
-        .execute();
-
       // function fnNonContiguousExternals(externalEuint32 a, address to, externalEuint32 b, bytes signature)
-      const args = await EncryptInputsBuilder.forCall(params, {
-        address: tokenAddress,
-        abi: TestABI,
-        functionName: 'fnNonContiguousExternals',
-        args: (proof) => [1n, tokenAddress, 2n, proof],
-      }).execute();
-
-      expect(args).toEqual([hashA, tokenAddress, hashB, signature]);
-    });
-
-    it('refuses args without the proof, and says where to put it', () => {
-      const { inputs: _inputs, ...params } = createDefaultParams();
       expect(() =>
         EncryptInputsBuilder.forCall(params, {
           address: tokenAddress,
           abi: TestABI,
-          functionName: 'fnTwoBytesAfterRun',
-          // @ts-expect-error the proof is not in the args
-          args: () => [1n, '0x1234', '0x5678'],
+          // @ts-expect-error the compiler refuses this function too: `to` sits between its encrypted inputs
+          functionName: 'fnNonContiguousExternals',
+          args: (proof) => [1n, tokenAddress, 2n, proof],
         })
       ).toThrow(
         expect.objectContaining({
           code: CofheErrorCode.InvalidArgument,
-          shortMessage: 'encryptCallArgs: the proof is not in the args of "fnTwoBytesAfterRun"',
+          shortMessage:
+            'encryptCallArgs: the function "fnNonContiguousExternals" has another parameter between two of its encrypted inputs',
+          hint: 'Use client.encryptInputs and pass the results the way the contract takes them.',
+        })
+      );
+    });
+
+    it('refuses args without the proof, and says where to put it', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      // function fnProofNotLast(address to, externalEuint64 encryptedAmount, bytes inputProof, bytes data)
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnProofNotLast',
+          // @ts-expect-error the proof is not in the args
+          args: () => [tokenAddress, 1n, '0x1234', '0x5678'],
+        })
+      ).toThrow(
+        expect.objectContaining({
+          code: CofheErrorCode.InvalidArgument,
+          shortMessage:
+            'encryptCallArgs: the proof is not in "inputProof", the `bytes` parameter right after the encrypted inputs of "fnProofNotLast"',
         })
       );
     });

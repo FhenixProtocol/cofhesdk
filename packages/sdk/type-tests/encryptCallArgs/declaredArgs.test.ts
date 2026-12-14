@@ -1,6 +1,6 @@
 import type { ArgsFromProof } from '../../core/index.js';
 import type { ExternalUint32Hash } from '../../core/types.js';
-import { abi, address, client, type Assert, type Equals, type Hex } from './setup.js';
+import { abi, address, client, to, type Assert, type Equals, type Hex } from './setup.js';
 
 // ─── Args written apart from the call, with `ArgsFromProof` ───
 //
@@ -27,14 +27,15 @@ const _tooFew: ArgsFromProof<typeof abi, 'fnEncryptedInput'> = () => [5n];
 // @ts-expect-error too many: the function takes two arguments
 const _tooMany: ArgsFromProof<typeof abi, 'fnEncryptedInput'> = (proof) => [5n, proof, 1n];
 
-// Two `bytes` parameters: the proof in one of them, and only one.
-// function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
-const _proofLast: ArgsFromProof<typeof abi, 'fnTwoBytesAfterRun'> = (proof) => [5n, '0x1234', proof];
-const _proofInData: ArgsFromProof<typeof abi, 'fnTwoBytesAfterRun'> = (proof) => [5n, proof, '0x1234'];
-// @ts-expect-error the proof is there twice
-const _proofTwice: ArgsFromProof<typeof abi, 'fnTwoBytesAfterRun'> = (proof) => [5n, proof, proof];
+// Two `bytes` parameters: the proof in the one right after the encrypted input, and only there.
+// function fnProofNotLast(address to, externalEuint64 encryptedAmount, bytes inputProof, bytes data)
+const _proofInPlace: ArgsFromProof<typeof abi, 'fnProofNotLast'> = (proof) => [to, 5n, proof, '0x1234'];
+// @ts-expect-error the proof is in `data`, and a hex string is where the proof goes
+const _proofInData: ArgsFromProof<typeof abi, 'fnProofNotLast'> = (proof) => [to, 5n, '0x1234', proof];
+// @ts-expect-error the proof is in `data` too
+const _proofTwice: ArgsFromProof<typeof abi, 'fnProofNotLast'> = (proof) => [to, 5n, proof, proof];
 // @ts-expect-error the proof is in neither `bytes` parameter
-const _proofNowhere: ArgsFromProof<typeof abi, 'fnTwoBytesAfterRun'> = () => [5n, '0x12', '0x34'];
+const _proofNowhere: ArgsFromProof<typeof abi, 'fnProofNotLast'> = () => [to, 5n, '0x12', '0x34'];
 
 // A function `encryptCallArgs` refuses has no args to declare: any list is taken, and the error
 // comes at `functionName` when the args are passed.
@@ -43,7 +44,7 @@ const argsOfRefused: ArgsFromProof<typeof abi, 'fnMissingProofSlot'> = () => [5n
 client.encryptCallArgs({
   address,
   abi,
-  // @ts-expect-error no `bytes` parameter for the proof: use client.encryptInputs
+  // @ts-expect-error nothing after the encrypted input to take the proof: use client.encryptInputs
   functionName: 'fnMissingProofSlot',
   args: argsOfRefused,
 });

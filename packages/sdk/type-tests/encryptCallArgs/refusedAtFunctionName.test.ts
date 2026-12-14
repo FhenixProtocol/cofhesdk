@@ -1,17 +1,30 @@
 import type { ProofCallProblem } from '../../abi/proofArg.js';
 import type { ToldAbout } from './everyFunction.test.js';
-import { abi, address, client, type Assert, type Equals } from './setup.js';
+import { abi, address, client, to, type Assert, type Equals } from './setup.js';
 
 // ─── Refused at `functionName`: use `client.encryptInputs` ───
 //
-// The function takes encrypted inputs and has no `bytes` parameter of its own for their proof. No
-// args could be right, so the error is at the name, it is the only error, and it names the way out.
+// The function takes encrypted inputs, and not in the expected layout: all of them next to each other,
+// and a `bytes` parameter for their proof right after. No args could be right, so the error is at the
+// name, it is the only error, and it names the way out.
 
-// The whole sentence the compiler shows.
-type _UseEncryptInputsSentence = Assert<
+// The whole sentence the compiler shows, one for each way the layout can differ.
+type _NothingAfterSentence = Assert<
   Equals<
     ProofCallProblem<typeof abi, 'fnMissingProofSlot'>,
-    'encryptCallArgs: the function "fnMissingProofSlot" has no `bytes` parameter to take the proof of its encrypted inputs. Use client.encryptInputs and pass the results the way the contract takes them.'
+    'encryptCallArgs: the function "fnMissingProofSlot" has no parameter after its encrypted inputs to take their proof. Use client.encryptInputs and pass the results the way the contract takes them.'
+  >
+>;
+type _NotBytesAfterSentence = Assert<
+  Equals<
+    ProofCallProblem<typeof abi, 'fnRunFollowedByNonBytes'>,
+    'encryptCallArgs: the function "fnRunFollowedByNonBytes" has a parameter that is not `bytes` right after its encrypted inputs, where their proof goes. Use client.encryptInputs and pass the results the way the contract takes them.'
+  >
+>;
+type _NotAdjacentSentence = Assert<
+  Equals<
+    ProofCallProblem<typeof abi, 'fnNonContiguousExternals'>,
+    'encryptCallArgs: the function "fnNonContiguousExternals" has another parameter between two of its encrypted inputs. Use client.encryptInputs and pass the results the way the contract takes them.'
   >
 >;
 
@@ -19,7 +32,7 @@ type _UseEncryptInputsSentence = Assert<
 client.encryptCallArgs({
   address,
   abi,
-  // @ts-expect-error no `bytes` parameter for the proof: use client.encryptInputs
+  // @ts-expect-error nothing after the encrypted input to take the proof: use client.encryptInputs
   functionName: 'fnMissingProofSlot',
   // No error here: the args of a refused function are left unchecked.
   args: () => [5n],
@@ -29,7 +42,7 @@ client.encryptCallArgs({
 client.encryptCallArgs({
   address,
   abi,
-  // @ts-expect-error no `bytes` parameter for the proof: use client.encryptInputs
+  // @ts-expect-error a `uint256` right after the encrypted input, not `bytes`: use client.encryptInputs
   functionName: 'fnRunFollowedByNonBytes',
   args: () => [5n, 1n],
 });
@@ -51,6 +64,34 @@ client.encryptCallArgs({
   // @ts-expect-error the only `bytes` is a field of a struct: use client.encryptInputs
   functionName: 'fnSignatureInsideStruct',
   args: (proof) => [{ a: 5n, signature: proof }],
+});
+
+// function fnNonContiguousExternals(externalEuint32 a, address to, externalEuint32 b, bytes signature)
+client.encryptCallArgs({
+  address,
+  abi,
+  // @ts-expect-error a plain parameter between two encrypted inputs: use client.encryptInputs
+  functionName: 'fnNonContiguousExternals',
+  args: (proof) => [1n, to, 2n, proof],
+});
+
+// function fnProofBeforeExternals(bytes inputProof, externalEuint32 a)
+client.encryptCallArgs({
+  address,
+  abi,
+  // @ts-expect-error the `bytes` comes before the encrypted input, not after: use client.encryptInputs
+  functionName: 'fnProofBeforeExternals',
+  args: (proof) => [proof, 5n],
+});
+
+// One proof covers every encrypted input of a call, so a function that takes two cannot be served.
+// function fnTwoRunsTwoProofs(externalEuint32 a, bytes proofA, externalEuint32 b, bytes proofB)
+client.encryptCallArgs({
+  address,
+  abi,
+  // @ts-expect-error `proofA` sits between the two encrypted inputs: use client.encryptInputs
+  functionName: 'fnTwoRunsTwoProofs',
+  args: (proof) => [1n, proof, 2n, '0x'],
 });
 
 // ─── Refused at `functionName`: there is nothing to encrypt ───

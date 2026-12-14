@@ -56,8 +56,8 @@ export type EncryptCallArgs<
     : TFunctionName & CompileError<ProofCallProblem<TAbi, TFunctionName>>;
   /**
    * A function that takes the proof and returns every argument of the call: a plain value for each
-   * encrypted input, and the proof where the contract takes it. The SDK calls it once, before the
-   * proof exists, with a placeholder. Pass the placeholder on as it is.
+   * encrypted input, and the proof in the `bytes` parameter right after them. The SDK calls it once,
+   * before the proof exists, with a placeholder. Pass the placeholder on as it is.
    *
    * Left unchecked when the error is at `functionName`, so that it is the only one: for a function
    * `encryptCallArgs` cannot handle, and for a name that is not in the ABI.

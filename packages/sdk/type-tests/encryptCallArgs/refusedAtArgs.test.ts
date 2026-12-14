@@ -1,21 +1,15 @@
 import type { InputProof, ProofPlacementProblem } from '../../abi/proofArg.js';
-import { abi, address, client, type Assert, type Equals } from './setup.js';
+import { abi, address, client, to, type Assert, type Equals } from './setup.js';
 
 // ─── Refused at `args`: the proof ───
 //
 // The function is one `encryptCallArgs` handles, so there is no error at `functionName`.
 
-// The sentence for a proof that is left out or written twice.
-type ProofOnceSentence =
-  'encryptCallArgs: the proof has to be in the args exactly once, in a `bytes` parameter of its own: (proof) => [100n, proof]';
+// The sentence for a proof that is left out.
+type ProofInPlaceSentence =
+  'encryptCallArgs: the proof has to be in the args, in the `bytes` parameter right after the encrypted inputs: (proof) => [100n, proof]';
 type _ProofLeftOut = Assert<
-  Equals<ProofPlacementProblem<typeof abi, 'fnEncryptedInput', readonly [5n, '0x']>, ProofOnceSentence>
->;
-type _ProofTwice = Assert<
-  Equals<
-    ProofPlacementProblem<typeof abi, 'fnTwoBytesAfterRun', readonly [5n, InputProof, InputProof]>,
-    ProofOnceSentence
-  >
+  Equals<ProofPlacementProblem<typeof abi, 'fnEncryptedInput', readonly [5n, '0x']>, ProofInPlaceSentence>
 >;
 type _ProofOnce = Assert<
   Equals<ProofPlacementProblem<typeof abi, 'fnEncryptedInput', readonly [5n, InputProof]>, never>
@@ -30,23 +24,30 @@ client.encryptCallArgs({
   args: () => [5n, '0x'],
 });
 
-// function fnTwoBytesAfterRun(externalEuint32 a, bytes data, bytes inputProof)
+// The proof in any other parameter, `bytes` or not: the compiler's own error, at the value.
+// function fnProofNotLast(address to, externalEuint64 encryptedAmount, bytes inputProof, bytes data)
 client.encryptCallArgs({
   address,
   abi,
-  functionName: 'fnTwoBytesAfterRun',
-  // @ts-expect-error the proof is there twice
-  args: (proof) => [5n, proof, proof],
+  functionName: 'fnProofNotLast',
+  // @ts-expect-error the proof is in `data` too: only the `bytes` right after the encrypted input takes it
+  args: (proof) => [to, 5n, proof, proof],
 });
 client.encryptCallArgs({
   address,
   abi,
-  functionName: 'fnTwoBytesAfterRun',
-  // @ts-expect-error the proof is in neither `bytes` parameter
-  args: () => [5n, '0x12', '0x34'],
+  functionName: 'fnProofNotLast',
+  // @ts-expect-error the proof is in `data`, and a hex string is where the proof goes
+  args: (proof) => [to, 5n, '0x1234', proof],
 });
-
-// The proof in a parameter that is not `bytes`: the compiler's own error, at the value.
+// function fnBytesBeforeEncryptedInput(bytes data, externalEuint32 a, bytes inputProof)
+client.encryptCallArgs({
+  address,
+  abi,
+  functionName: 'fnBytesBeforeEncryptedInput',
+  // @ts-expect-error the proof is in the `bytes` before the encrypted input
+  args: (proof) => [proof, 5n, '0x1234'],
+});
 // function fnEncryptedInput(externalEuint32 inNumber, bytes inputProof)
 client.encryptCallArgs({
   address,

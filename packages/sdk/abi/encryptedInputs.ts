@@ -148,8 +148,7 @@ const LAYOUT_PROBLEM_IN_WORDS = {
     'the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature',
 } as const satisfies Record<SignatureLayoutProblem, string>;
 
-const USE_ENCRYPT_INPUTS =
-  'Use client.encryptCallArgs, where you say where the signature goes, or client.encryptInputs and place the results yourself.';
+const USE_ENCRYPT_INPUTS = 'Use client.encryptInputs and pass the results the way the contract takes them.';
 
 /** What to do instead, for each `SignatureLayoutProblem`. */
 const WHAT_TO_DO_INSTEAD = {
