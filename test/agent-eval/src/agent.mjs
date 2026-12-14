@@ -1,6 +1,7 @@
 // Runs one coding agent in a workspace and reduces its transcript to numbers.
 import { spawn } from 'node:child_process';
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** The tools the agent gets: a shell and files. No web, no subagents. */
 const TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep'];
@@ -72,6 +73,36 @@ export const apiCalledIn = (code) => {
 const TOLD_TO_USE_ENCRYPT_INPUTS = 'Use client.encryptInputs';
 const REVERTED = /execution reverted|reverted with|ContractFunctionExecutionError|ContractFunctionRevertedError/;
 
+/** The agent CLIs the harness can drive. */
+export const AGENTS = ['claude', 'codex'];
+
+const isCodexEvent = (event) => /^(thread|turn|item)\.|^error$/.test(event.type ?? '');
+
+/**
+ * A `codex exec --json` event as the Claude CLI events the reader counts: a finished command or
+ * patch becomes a tool call and its result, the end of the turn becomes the result of the run.
+ */
+function fromCodex(event) {
+  if (event.type === 'item.completed') {
+    const item = event.item ?? {};
+    const call = (name, input, output, failed) => [
+      { type: 'assistant', message: { content: [{ type: 'tool_use', id: item.id, name, input }] } },
+      {
+        type: 'user',
+        message: { content: [{ type: 'tool_result', tool_use_id: item.id, content: output, is_error: failed }] },
+      },
+    ];
+    if (item.type === 'command_execution')
+      return call('Bash', { command: item.command ?? '' }, item.aggregated_output ?? '', item.exit_code !== 0);
+    if (item.type === 'file_change')
+      return call('ApplyPatch', { changes: item.changes ?? [] }, '', item.status === 'failed');
+    return [];
+  }
+  if (event.type === 'turn.completed') return [{ type: 'result', subtype: 'success', usage: event.usage }];
+  if (event.type === 'turn.failed' || event.type === 'error') return [{ type: 'result', subtype: 'error' }];
+  return [];
+}
+
 /**
  * Reduces a stream of CLI events to the metrics of a run. Also used to re-score a saved transcript.
  *
@@ -104,6 +135,12 @@ export function createTranscriptReader({ script } = {}) {
   const docReads = new Set();
 
   const onEvent = (event) => {
+    if (isCodexEvent(event)) return fromCodex(event).forEach(onEvent);
+    // Lines the harness adds to a transcript for what the CLI's own events leave out.
+    if (event.type === 'harness.agent') metrics.model = event.model;
+    if (event.type === 'harness.script') wroteScript(event.content ?? '', true);
+    if (event.type === 'harness.done') metrics.durationMs ??= event.durationMs;
+
     if (event.type === 'system' && event.subtype === 'init') metrics.model = event.model;
 
     if (event.type === 'assistant') {
@@ -155,9 +192,14 @@ export function createTranscriptReader({ script } = {}) {
     if (event.type === 'result') {
       metrics.finished = event.subtype === 'success' && !event.is_error;
       metrics.stopReason = event.subtype ?? 'unknown';
-      metrics.turns = event.num_turns;
+      // Codex reports neither turns nor a cost: one turn per tool call and one for the answer, as Claude counts.
+      metrics.turns = event.num_turns ?? metrics.toolCalls + 1;
       metrics.costUsd = event.total_cost_usd;
-      metrics.durationMs = event.duration_ms;
+      metrics.durationMs = event.duration_ms ?? metrics.durationMs;
+      if (event.usage?.input_tokens !== undefined) {
+        metrics.inputTokens = event.usage.input_tokens;
+        metrics.outputTokens = event.usage.output_tokens;
+      }
     }
   };
 
@@ -202,32 +244,67 @@ export function choiceFrom(timeline, finalScript) {
   };
 }
 
+/** How each CLI is started for one cold, non-interactive run. The prompt goes in on stdin. */
+const COMMANDS = {
+  claude: ({ model, maxBudgetUsd }) => ({
+    command: 'claude',
+    args: [
+      '--print',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      // Cold start: none of this machine's user settings, memory, skills or MCP servers.
+      '--setting-sources',
+      'project',
+      '--strict-mcp-config',
+      '--disable-slash-commands',
+      '--no-session-persistence',
+      '--tools',
+      TOOLS.join(','),
+      '--allowedTools',
+      TOOLS.join(','),
+      '--permission-mode',
+      'dontAsk',
+      '--max-budget-usd',
+      String(maxBudgetUsd),
+      ...(model ? ['--model', model] : []),
+    ],
+  }),
+  codex: ({ cwd, model }) => ({
+    command: 'codex',
+    args: [
+      'exec',
+      '--json',
+      // Cold start: no user config (so no MCP servers), no rules, no saved session.
+      '--ignore-user-config',
+      '--ignore-rules',
+      '--ephemeral',
+      '--skip-git-repo-check',
+      // Writes stay inside the workspace and the temp folder; the network is open for the local chain.
+      '--sandbox',
+      'workspace-write',
+      '-c',
+      'sandbox_workspace_write.network_access=true',
+      '-c',
+      'approval_policy="never"',
+      '--cd',
+      cwd,
+      ...(model ? ['--model', model] : []),
+      '-',
+    ],
+  }),
+};
+
 /**
+ * @param {object} run
+ * @param {'claude' | 'codex'} [run.agent]
+ * @param {string} [run.script] the file the task is solved in. Codex events do not carry file
+ * contents, so the harness saves each new version of it into the transcript as it appears.
  * @returns {Promise<object>} the metrics of the run. `finished` is false when the agent was cut off
  * (budget, timeout) or the CLI failed; the workspace is still checked either way.
  */
-export function runAgent({ cwd, prompt, transcriptPath, model, maxBudgetUsd, timeoutMs }) {
-  const args = [
-    '--print',
-    '--output-format',
-    'stream-json',
-    '--verbose',
-    // Cold start: none of this machine's user settings, memory, skills or MCP servers.
-    '--setting-sources',
-    'project',
-    '--strict-mcp-config',
-    '--disable-slash-commands',
-    '--no-session-persistence',
-    '--tools',
-    TOOLS.join(','),
-    '--allowedTools',
-    TOOLS.join(','),
-    '--permission-mode',
-    'dontAsk',
-    '--max-budget-usd',
-    String(maxBudgetUsd),
-  ];
-  if (model) args.push('--model', model);
+export function runAgent({ agent = 'claude', cwd, prompt, transcriptPath, model, maxBudgetUsd, timeoutMs, script }) {
+  const { command, args } = COMMANDS[agent]({ cwd, model, maxBudgetUsd });
 
   // A run started from inside a Claude Code session must not inherit that session's identity.
   const env = Object.fromEntries(
@@ -235,25 +312,44 @@ export function runAgent({ cwd, prompt, transcriptPath, model, maxBudgetUsd, tim
   );
 
   return new Promise((resolve) => {
-    const child = spawn('claude', args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const startedAt = Date.now();
+    const child = spawn(command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     const transcript = createWriteStream(transcriptPath);
 
     const { metrics, onEvent } = createTranscriptReader();
+    const record = (event) => {
+      transcript.write(`${JSON.stringify(event)}\n`);
+      onEvent(event);
+    };
+    if (agent === 'codex') record({ type: 'harness.agent', agent, model: model ?? 'codex default' });
+
+    const scriptPath = script ? join(cwd, 'scripts', script) : undefined;
+    let lastScript = scriptPath && existsSync(scriptPath) ? readFileSync(scriptPath, 'utf8') : undefined;
+    const saveScriptIfChanged = () => {
+      if (!scriptPath || !existsSync(scriptPath)) return;
+      const content = readFileSync(scriptPath, 'utf8');
+      if (content === lastScript) return;
+      lastScript = content;
+      record({ type: 'harness.script', content });
+    };
 
     let buffer = '';
     child.stdout.on('data', (chunk) => {
-      transcript.write(chunk);
       buffer += chunk;
       let newline;
       while ((newline = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, newline).trim();
+        const line = buffer.slice(0, newline);
         buffer = buffer.slice(newline + 1);
-        if (!line) continue;
+        let event;
         try {
-          onEvent(JSON.parse(line));
+          event = JSON.parse(line);
         } catch {
           // not an event line
         }
+        // Before the step that changed it, so that what the step printed counts as seen afterwards.
+        if (agent === 'codex' && event?.type === 'item.completed') saveScriptIfChanged();
+        transcript.write(`${line}\n`);
+        if (event) onEvent(event);
       }
     });
 
@@ -272,6 +368,7 @@ export function runAgent({ cwd, prompt, transcriptPath, model, maxBudgetUsd, tim
     });
     child.on('close', (code) => {
       clearTimeout(timer);
+      if (agent === 'codex') record({ type: 'harness.done', durationMs: Date.now() - startedAt });
       transcript.end();
       if (code !== 0 && metrics.stopReason === 'unknown') metrics.stopReason = `cli_exit_${code}`;
       resolve(stderr && !metrics.finished ? { ...metrics, error: stderr.trim() } : metrics);

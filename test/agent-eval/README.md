@@ -24,14 +24,37 @@ Flags:
 | `--refs a,b`      | `WORKTREE`  | Git refs to compare. `WORKTREE` is this checkout as it is, uncommitted changes included |
 | `--tasks x,y`     | all         | Task ids, see `src/tasks.mjs`. `@api-choice` stands for every task of that group        |
 | `--trials n`      | `1`         | Runs per task and version. Use 5 or more to compare versions                            |
-| `--model m`       | CLI default | Passed to `claude --model`                                                              |
-| `--budget usd`    | `3`         | Spending cap per run. A run that hits it counts as not finished                         |
+| `--agent a`       | `claude`    | The agent CLI: `claude` or `codex`. See "Agents" below                                  |
+| `--model m`       | CLI default | Passed to the CLI's `--model`                                                           |
+| `--budget usd`    | `3`         | Spending cap per run, `claude` only. A run that hits it counts as not finished          |
 | `--timeout s`     | `1200`      | Wall-clock cap per run                                                                  |
 | `--concurrency n` | `1`         | Runs in parallel. Each has its own chain                                                |
 | `--keep`          | off         | Keep the agent's workspace after the run                                                |
 | `--force`         | off         | Repack a ref that is already packed                                                     |
 
 Run `pnpm eval:verify --refs <ref>` on a new ref before spending on it: a version whose reference solutions fail cannot be evaluated.
+
+## Agents
+
+`--agent` picks the CLI that plays the developer. Both start cold, get the same prompt and the same workspace, and are scored the same way.
+
+|                     | `claude` (default)         | `codex`                                                                                                       |
+| ------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Started as          | `claude --print`           | `codex exec --json`                                                                                           |
+| Login               | the logged-in `claude` CLI | the logged-in `codex` CLI                                                                                     |
+| `--model`           | a Claude model id          | a Codex model id                                                                                              |
+| Sandbox             | none                       | Codex's `workspace-write`: writes only in the workspace and the temp folder, network open for the local chain |
+| Spending cap        | `--budget`                 | none, only `--timeout`                                                                                        |
+| Cost in the report  | dollars                    | `-`. The token counts of each run are in `runs.jsonl` (`inputTokens`, `outputTokens`)                         |
+| Turns in the report | as the CLI counts them     | tool calls + 1, which is what Claude's count comes to                                                         |
+
+Codex events name the files a patch changed but not their content. The harness therefore saves each new version of the task's script into the transcript as a `harness.script` line, so "Tried first" and "Settled after" can be read from a Codex transcript too.
+
+```sh
+pnpm eval --agent codex --refs my-branch --tasks @api-choice --trials 3
+```
+
+One evaluation uses one agent. To compare the two, run it twice and read the two reports side by side.
 
 ## What a run does
 
@@ -130,8 +153,8 @@ Agent runs vary. One trial per cell says the harness works, nothing more. Read t
 
 ## Constraints
 
-- The agent runs shell commands unsandboxed, as you, in a directory under the system temp folder. It is told to stay in that directory; nothing enforces it.
-- Needs the `claude` CLI, logged in, on `$PATH`, and the toolchain the packages build with (`pnpm`, `forge`).
+- With `claude`, the agent runs shell commands unsandboxed, as you, in a directory under the system temp folder. It is told to stay in that directory; nothing enforces it. With `codex`, its sandbox keeps writes inside that directory and the temp folder; reads are not limited.
+- Needs the agent's CLI (`claude` or `codex`), logged in, on `$PATH`, and the toolchain the packages build with (`pnpm`, `forge`).
 - Everything outside `results/` lives in `$COFHE_EVAL_HOME` (default: `<tmp>/cofhe-agent-eval`): tarballs, installed fixtures, and one git worktree per ref. Delete the folder and run `git worktree prune` to reset.
 - A machine reboot clears the default location; the next run rebuilds it.
 - Mock mode only. The tasks never reach a real CoFHE network, so they say nothing about network errors.

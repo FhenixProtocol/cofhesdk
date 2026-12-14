@@ -3,7 +3,7 @@
 import { appendFileSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { runAgent } from './agent.mjs';
+import { AGENTS, runAgent } from './agent.mjs';
 import { buildReport, latestResultsDir } from './report.mjs';
 import { TASKS, tasksOf } from './tasks.mjs';
 import { EVAL_HOME, PACKAGE_ROOT, RESULTS_ROOT, log } from './util.mjs';
@@ -17,6 +17,7 @@ const { positionals, values: flags } = parseArgs({
     refs: { type: 'string', default: WORKTREE },
     tasks: { type: 'string' },
     trials: { type: 'string', default: '1' },
+    agent: { type: 'string', default: 'claude' },
     model: { type: 'string' },
     budget: { type: 'string', default: '3' },
     timeout: { type: 'string', default: '1200' },
@@ -113,6 +114,8 @@ async function evaluate({ variant, base, task, trial, resultsDir }) {
 
     log(`start ${key}`);
     const agent = await runAgent({
+      agent: flags.agent,
+      script: task.script,
       cwd: workspace.directory,
       prompt: task.prompt,
       transcriptPath: join(runDir, 'transcript.jsonl'),
@@ -128,7 +131,7 @@ async function evaluate({ variant, base, task, trial, resultsDir }) {
     const record = { task: task.id, variant: variant.name, trial, pass: verdict.pass, reason: verdict.reason, agent };
     appendFileSync(join(resultsDir, 'runs.jsonl'), `${JSON.stringify(record)}\n`);
     log(
-      `${verdict.pass ? 'pass' : 'FAIL'} ${key}: ${agent.turns ?? '?'} turns, $${(agent.costUsd ?? 0).toFixed(2)}${verdict.pass ? '' : ` (${verdict.reason})`}`
+      `${verdict.pass ? 'pass' : 'FAIL'} ${key}: ${agent.turns ?? '?'} turns${agent.costUsd === undefined ? '' : `, $${agent.costUsd.toFixed(2)}`}${verdict.pass ? '' : ` (${verdict.reason})`}`
     );
   } finally {
     workspace.stop();
@@ -149,6 +152,7 @@ async function runEval() {
     JSON.stringify(
       {
         trials,
+        agent: flags.agent,
         tasks: tasks.map((task) => task.id),
         variants: variants.map(({ name, ref, commit }) => ({ name, ref, commit })),
       },
@@ -165,7 +169,9 @@ async function runEval() {
     }
   }
   log(
-    `${queue.length} runs, up to $${flags.budget} each (at most $${(queue.length * Number(flags.budget)).toFixed(0)} in total)`
+    flags.agent === 'claude'
+      ? `${queue.length} runs, up to $${flags.budget} each (at most $${(queue.length * Number(flags.budget)).toFixed(0)} in total)`
+      : `${queue.length} runs with ${flags.agent}, no spending cap: each run ends by itself or at the ${flags.timeout}s timeout`
   );
 
   const workers = Array.from({ length: Math.max(1, Number(flags.concurrency)) }, async () => {
@@ -191,6 +197,11 @@ const commands = {
     console.log(buildReport(directory));
   },
 };
+
+if (!AGENTS.includes(flags.agent)) {
+  console.error(`--agent must be one of: ${AGENTS.join(', ')}`);
+  process.exit(1);
+}
 
 if (!commands[command]) {
   console.error(
