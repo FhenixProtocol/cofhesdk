@@ -1,5 +1,6 @@
 ## @cofhe/sdk (core/index.ts)
 type  AnyExternalHash
+type  ArgsFromProof
 value assertNoRenamedConfigKeys
 value COFHE_ADDRESS_BOOK_ADDRESS
 type  CofheClient
@@ -62,6 +63,7 @@ value getCofheConfigItem
 value getCofheDebugInterceptors
 value getTaskManagerAddress
 type  HashPlusProofResult
+value InputProof
 value isCofheEnabled
 value isCofheError
 value isEncryptableItem

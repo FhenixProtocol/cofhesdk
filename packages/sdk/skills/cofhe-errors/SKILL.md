@@ -143,18 +143,28 @@ A value the SDK cannot use. The message and `hint` say which; the usual cases:
 - **`can only be selected once`** / **`cannot call … after …`**: a `decryptForTx` builder had its ACP mode chosen twice. Start a new `client.decryptForTx(...)`.
 - **`setAccessDeniedRetryTimeout(timeoutMs) expects …`**: pass milliseconds, 0 or more.
 
-#### encryptCallArgs cannot handle a function
+#### encryptCallArgs refuses a call
 
-`client.encryptCallArgs` refuses a function whose parameters are not laid out as it expects. The compiler reports it at `functionName`; the same check runs when the call is made. `context.reason` says which case:
+`client.encryptCallArgs` takes `args` as a function of the proof: `args: (proof) => [100n, 42n, proof]`. It returns every argument of the call, with a plain value for each encrypted input and `proof` in the `bytes` parameter right after the encrypted inputs. `proof` is a placeholder for the signature. The compiler reports most of these cases too.
 
-| `context.reason`                      | The function                                              | Do this instead                                                        |
-| ------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `encrypted-inputs-not-adjacent`       | has another parameter between two of its encrypted inputs | `client.encryptInputs`, then place the results yourself                |
-| `no-signature-after-encrypted-inputs` | has nothing after its encrypted inputs                    | `client.encryptInputs`, then place the results yourself                |
-| `not-bytes-after-encrypted-inputs`    | has something other than `bytes` after them               | `client.encryptInputs`, then place the results yourself                |
-| `no-encrypted-inputs`                 | has no encrypted inputs in this ABI                       | Call the contract directly, or pass the ABI from the compiler's output |
+- **`the proof is not in "…", the bytes parameter right after the encrypted inputs`**: `args` returned something else there, or put `proof` in another parameter. The message names the parameter. Put `proof` in it: `(proof) => [100n, proof]`.
+- **`the proof is also in "…"`**: `proof` was put in a second place: another argument, a field of a struct, or an array. One proof covers all the encrypted inputs of a call, and it goes only in the `bytes` parameter right after them.
+- **`does not take … argument(s) in this ABI`**: return one value for each parameter of the function, `proof` included.
+- **`has another parameter between two of its encrypted inputs`** / **`has no parameter after its encrypted inputs to take their proof`** / **`has a parameter that is not bytes right after its encrypted inputs`**: the function does not take its encrypted inputs next to each other with a `bytes` parameter right after them, so `encryptCallArgs` cannot serve it; `context.reason` names the case. A function that takes two signatures is one of these. Use `client.encryptInputs` and pass the results the way the contract takes them, as shown below.
+- **`has no encrypted parameters in this ABI`**: the ABI has no `internalType` fields, as one written with `parseAbi` does not, so no parameter can be recognised as encrypted. Pass the JSON ABI from the compiler's output. For a function that really has none, call the contract directly.
+- **`nothing to encrypt`**: every encrypted parameter was passed empty; `context.emptyParameters` names them. Pass at least one value, or skip the call.
 
-With `client.encryptInputs`, encrypt the values in the order the contract reads them, name the contract with `.setConsumingContract(address)`, and put each hash and the signature in the args where the function takes them:
+#### Cannot tell where a function takes its signature
+
+Thrown by `extractEncryptableValues` and `insertEncryptedValues`, which follow the same layout as `encryptCallArgs`: the encrypted inputs next to each other with one `bytes` parameter right after them. `context.reason` says what they found instead:
+
+| `context.reason`                      | The function                                              |
+| ------------------------------------- | --------------------------------------------------------- |
+| `encrypted-inputs-not-adjacent`       | has another parameter between two of its encrypted inputs |
+| `no-signature-after-encrypted-inputs` | has nothing after its encrypted inputs                    |
+| `not-bytes-after-encrypted-inputs`    | has something other than `bytes` after them               |
+
+Use `client.encryptInputs` and pass the results the way the contract takes them:
 
 ```ts
 const [a, b, signature] = await client
@@ -163,11 +173,6 @@ const [a, b, signature] = await client
   .execute();
 await walletClient.writeContract({ address, abi, functionName: 'f', args: [a, memo, b, signature] });
 ```
-
-Two more refusals from `encryptCallArgs`:
-
-- **`has no encrypted parameters in this ABI`**: the ABI has no `internalType` fields, as one written with `parseAbi` does not, so no parameter can be recognised as encrypted. Pass the JSON ABI from the compiler's output.
-- **`nothing to encrypt`**: every encrypted parameter was passed empty; `context.emptyParameters` names them. Pass at least one value, or skip the call.
 
 ### ZK_PACK_FAILED
 
