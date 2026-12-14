@@ -270,7 +270,7 @@ const COMMANDS = {
       ...(model ? ['--model', model] : []),
     ],
   }),
-  codex: ({ cwd, model }) => ({
+  codex: ({ cwd, model, effort }) => ({
     command: 'codex',
     args: [
       'exec',
@@ -287,6 +287,7 @@ const COMMANDS = {
       'sandbox_workspace_write.network_access=true',
       '-c',
       'approval_policy="never"',
+      ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
       '--cd',
       cwd,
       ...(model ? ['--model', model] : []),
@@ -298,13 +299,24 @@ const COMMANDS = {
 /**
  * @param {object} run
  * @param {'claude' | 'codex'} [run.agent]
+ * @param {string} [run.effort] Codex only: its reasoning effort (`low`, `medium`, `high`, `xhigh`).
  * @param {string} [run.script] the file the task is solved in. Codex events do not carry file
  * contents, so the harness saves each new version of it into the transcript as it appears.
  * @returns {Promise<object>} the metrics of the run. `finished` is false when the agent was cut off
  * (budget, timeout) or the CLI failed; the workspace is still checked either way.
  */
-export function runAgent({ agent = 'claude', cwd, prompt, transcriptPath, model, maxBudgetUsd, timeoutMs, script }) {
-  const { command, args } = COMMANDS[agent]({ cwd, model, maxBudgetUsd });
+export function runAgent({
+  agent = 'claude',
+  cwd,
+  prompt,
+  transcriptPath,
+  model,
+  effort,
+  maxBudgetUsd,
+  timeoutMs,
+  script,
+}) {
+  const { command, args } = COMMANDS[agent]({ cwd, model, effort, maxBudgetUsd });
 
   // A run started from inside a Claude Code session must not inherit that session's identity.
   const env = Object.fromEntries(
@@ -321,7 +333,12 @@ export function runAgent({ agent = 'claude', cwd, prompt, transcriptPath, model,
       transcript.write(`${JSON.stringify(event)}\n`);
       onEvent(event);
     };
-    if (agent === 'codex') record({ type: 'harness.agent', agent, model: model ?? 'codex default' });
+    if (agent === 'codex')
+      record({
+        type: 'harness.agent',
+        agent,
+        model: `${model ?? 'codex default'}${effort ? ` (${effort} reasoning effort)` : ''}`,
+      });
 
     const scriptPath = script ? join(cwd, 'scripts', script) : undefined;
     let lastScript = scriptPath && existsSync(scriptPath) ? readFileSync(scriptPath, 'utf8') : undefined;

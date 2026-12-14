@@ -19,6 +19,7 @@ const { positionals, values: flags } = parseArgs({
     trials: { type: 'string', default: '1' },
     agent: { type: 'string', default: 'claude' },
     model: { type: 'string' },
+    effort: { type: 'string' },
     budget: { type: 'string', default: '3' },
     timeout: { type: 'string', default: '1200' },
     concurrency: { type: 'string', default: '1' },
@@ -120,6 +121,7 @@ async function evaluate({ variant, base, task, trial, resultsDir }) {
       prompt: task.prompt,
       transcriptPath: join(runDir, 'transcript.jsonl'),
       model: flags.model,
+      effort: flags.effort,
       maxBudgetUsd: Number(flags.budget),
       timeoutMs: Number(flags.timeout) * 1000,
     });
@@ -200,6 +202,11 @@ const commands = {
 
 if (!AGENTS.includes(flags.agent)) {
   console.error(`--agent must be one of: ${AGENTS.join(', ')}`);
+  process.exit(1);
+}
+
+if (flags.effort && flags.agent !== 'codex') {
+  console.error('--effort is for --agent codex only');
   process.exit(1);
 }
 
