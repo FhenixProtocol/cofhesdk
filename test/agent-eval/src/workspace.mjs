@@ -22,13 +22,41 @@ const freePort = () =>
   });
 
 /**
+ * Makes an installed project look as if its @cofhe packages came from the registry: the manifest
+ * names their versions, and the package manager's own records are gone. Until then they give the
+ * path of the tarballs, which leads an agent into the harness's folder.
+ */
+function forgetTarballs(base) {
+  const manifestPath = join(base, 'package.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  for (const group of ['dependencies', 'devDependencies']) {
+    for (const [name, range] of Object.entries(manifest[group] ?? {})) {
+      if (!String(range).startsWith('file:')) continue;
+      manifest[group][name] = JSON.parse(
+        readFileSync(join(base, 'node_modules', name, 'package.json'), 'utf8')
+      ).version;
+    }
+  }
+  delete manifest.pnpm;
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  for (const record of [
+    'pnpm-lock.yaml',
+    'node_modules/.modules.yaml',
+    'node_modules/.pnpm-workspace-state-v1.json',
+    'node_modules/.pnpm/lock.yaml',
+  ])
+    rmSync(join(base, record), { force: true });
+}
+
+/**
  * The fixture with `variant` installed and the contract compiled. Built once per variant, then
  * copied for every run: installing takes a minute, copying a second.
  */
 export async function prepareBase(variant) {
   const base = join(EVAL_HOME, 'base', variant.name);
   const stamp = join(base, '.eval-base.json');
-  const identity = JSON.stringify({ commit: variant.commit, tarballs: variant.tarballs });
+  // `layout` changes when the way the project is prepared does, so that cached ones are rebuilt.
+  const identity = JSON.stringify({ commit: variant.commit, tarballs: variant.tarballs, layout: 2 });
 
   if (variant.commit !== 'worktree' && existsSync(stamp) && readFileSync(stamp, 'utf8') === identity) return base;
 
@@ -50,6 +78,7 @@ export async function prepareBase(variant) {
   // --ignore-workspace: never let a pnpm-workspace.yaml further up claim this project.
   await runOrThrow('pnpm', ['install', '--ignore-workspace', '--prefer-offline'], { cwd: base });
   await runOrThrow('npx', ['hardhat', 'compile'], { cwd: base });
+  forgetTarballs(base);
 
   // The payments ABI as a typed constant, the way an app's own tooling would give it. With it the
   // compiler can read the functions, so the SDK's compile-time checks are part of what is measured.

@@ -60,8 +60,8 @@ One evaluation uses one agent. To compare the two, run it twice and read the two
 
 ## What a run does
 
-1. **Pack.** Check the ref out into a git worktree, install, build, and `pnpm pack` `@cofhe/sdk`, `@cofhe/mock-contracts` and `@cofhe/hardhat-plugin`. Cached per commit.
-2. **Install.** Copy `fixture/` out of the repository, install the tarballs into it, compile the contract. Cached per version.
+1. **Pack.** Check the ref out into a git worktree, install, build, and `pnpm pack` `@cofhe/sdk`, `@cofhe/mock-contracts` and `@cofhe/hardhat-plugin`. The checkout is removed once the tarballs exist. Cached per commit.
+2. **Install.** Copy `fixture/` out of the repository, install the tarballs into it, compile the contract. The project's `package.json` is then rewritten to name package versions, and the package manager's records are removed, so nothing in it points to the tarballs or the harness's folder. Cached per version.
 3. **Start.** Clone that into a new directory, start `hardhat node` in it (the plugin deploys the mocks), deploy `EvalVault`, write `eval-env.json`, seed the task's starting values.
 4. **Agent.** Run `claude --print` in the directory with the task prompt. Tools: shell and files. No web, MCP servers, skills, user settings or memory.
 5. **Check.** Rewind the chain to before the agent, seed different values, run the agent's script once, and compare the chain (or the script's output) with what the task requires.
@@ -160,7 +160,7 @@ Agent runs vary. One trial per cell says the harness works, nothing more. Read t
 
 - With `claude`, the agent runs shell commands unsandboxed, as you, in a directory under the system temp folder. It is told to stay in that directory; nothing enforces it. With `codex`, its sandbox keeps writes inside that directory and the temp folder; reads are not limited.
 - Needs the agent's CLI (`claude` or `codex`), logged in, on `$PATH`, and the toolchain the packages build with (`pnpm`, `forge`).
-- Everything outside `results/` lives in `$COFHE_EVAL_HOME` (default: `<tmp>/cofhe-agent-eval`): tarballs, installed fixtures, and one git worktree per ref. Delete the folder and run `git worktree prune` to reset.
+- Everything outside `results/` lives in `$COFHE_EVAL_HOME` (default: `<tmp>/cofhe-agent-eval`): tarballs and installed fixtures. Delete the folder and run `git worktree prune` to reset.
 - A machine reboot clears the default location; the next run rebuilds it.
 - Mock mode only. The tasks never reach a real CoFHE network, so they say nothing about network errors.
 - `fixture/` must stay a project that makes sense on its own: the agent reads all of it. Harness code belongs in `src/`.
