@@ -151,24 +151,22 @@ The same holds for `encryptInputs`: its signature covers the values in the order
 
 ### When you need more control: `encryptInputs`
 
-`encryptInputs` is the lower level under `encryptCallArgs`, and not the usual way to call a contract. You choose the type of each value and place the results yourself. Use it when `encryptCallArgs` refuses the function, when you need the hashes themselves, or when you do not have the compiler's ABI.
+`encryptInputs` is the lower level under `encryptCallArgs`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
 
 ```ts
 import { Encryptable } from '@cofhe/sdk';
 
-// send(externalEuint64 amount, address to, externalEuint64 fee, bytes signature) is one of the layouts
-// `encryptCallArgs` refuses: `to` sits between the encrypted inputs.
 // One hash per input, in order, then one signature for the whole batch.
-const [amount, fee, signature] = await client
-  .encryptInputs([Encryptable.uint64(100n), Encryptable.uint64(1n)])
+const [value, signature] = await client
+  .encryptInputs([Encryptable.uint32(42n)])
   .setConsumingContract(contractAddress) // required here: the contract that calls FHE.asEuint*; the signature only works there
   .execute();
 
 await walletClient.writeContract({
   address: contractAddress,
   abi,
-  functionName: 'send',
-  args: [amount, to, fee, signature],
+  functionName: 'setValue',
+  args: [[value], signature],
 });
 ```
 
