@@ -2,7 +2,7 @@
   "name": "@cofhe/sdk",
   "version": "1.0.1",
   "type": "module",
-  "description": "SDK for Fhenix COFHE coprocessor interaction",
+  "description": "SDK for the Fhenix CoFHE coprocessor: encrypt contract inputs, decrypt results. Start with README.md, which has the examples.",
   "main": "./dist/core.cjs",
   "module": "./dist/core.js",
   "types": "./dist/core.d.ts",

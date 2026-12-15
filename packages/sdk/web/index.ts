@@ -88,6 +88,9 @@ export function createCofheConfig(config: CofheInputConfig): CofheConfig {
  * encryption, with no manual step. Proofs are generated in a Web Worker when one is available; set
  * `useWorkers: false` in the config to keep them on the main thread.
  *
+ * How to encrypt the inputs of a contract call, send them and decrypt the result is shown, with
+ * examples, in this package's README.md (`node_modules/@cofhe/sdk/README.md`).
+ *
  * @example
  * const client = createCofheClient(createCofheConfig({ supportedChains: [arbSepolia] }));
  * await client.connect(publicClient, walletClient);
