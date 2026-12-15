@@ -48,6 +48,11 @@ With ethers: `const { publicClient, walletClient } = await Ethers6Adapter(provid
 
 ## Encrypt inputs and send them to a contract
 
+The rule, for any contract function that takes encrypted inputs:
+
+1. Use `client.encryptCallArgs`. It encrypts the arguments of the call and returns them ready to send.
+2. Only if `encryptCallArgs` refuses the function, at compile time or when called, use `client.encryptInputs`. It says so itself: "Use client.encryptInputs and pass the results the way the contract takes them."
+
 ```solidity
 function setValue(externalEuint32 inValue, bytes memory signature) external {
   storedValue = FHE.asEuint32(inValue, signature);
@@ -99,7 +104,7 @@ function send(externalEuint64 amount, address to, externalEuint64 fee, bytes mem
 function addEach(externalEuint32 a, bytes memory sigA, externalEuint32 b, bytes memory sigB) external;
 ```
 
-`encryptCallArgs` refuses a function with encrypted inputs in any other layout, and says to use [`encryptInputs`](#when-you-need-more-control-encryptinputs) and pass the results the way the contract takes them.
+`encryptCallArgs` refuses a function with encrypted inputs in any other layout, and says to use [`encryptInputs`](#when-encryptcallargs-refuses-the-function-encryptinputs) and pass the results the way the contract takes them.
 
 The SDK cannot check one thing, because a signature is a plain `bytes` in an ABI: **whether the `bytes` after the encrypted inputs is really the signature.** For `f(externalEuint32 a, bytes data, bytes signature)` the layout says the signature is `data`, `proof` goes there, and the contract fails to verify. Keep the signature right after the encrypted inputs.
 
@@ -150,7 +155,7 @@ function add(externalEuint32 a, externalEuint32 b, bytes memory signature) exter
 
 The same holds for `encryptInputs`: its signature covers the values in the order you passed them.
 
-### When you need more control: `encryptInputs`
+### When `encryptCallArgs` refuses the function: `encryptInputs`
 
 `encryptInputs` is the lower level under `encryptCallArgs`, and not the usual way to call a contract. You choose the type of each value and place the results yourself. Use it when `encryptCallArgs` refuses the function, when you need the hashes themselves, or when you do not have the compiler's ABI.
 
