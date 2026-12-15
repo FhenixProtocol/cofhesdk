@@ -2,7 +2,8 @@
   "name": "vault-app",
   "private": true,
   "scripts": {
-    "compile": "hardhat compile"
+    "compile": "hardhat compile",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@cofhe/sdk": "__COFHE_SDK__",

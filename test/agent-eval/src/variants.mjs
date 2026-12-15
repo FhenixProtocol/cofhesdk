@@ -19,6 +19,17 @@ const variantDir = (name) => join(EVAL_HOME, 'variants', name);
 export const variantNameOf = (ref) => (ref === WORKTREE ? 'worktree' : ref.replace(/[^\w.-]+/g, '-'));
 
 /**
+ * Removes the checkout a ref was packed from. It holds the SDK's whole repository, tests included,
+ * in the folder the agents' projects are in: an agent that found it would read what no user has.
+ */
+async function removeCheckout(source) {
+  if (!existsSync(source)) return;
+  await runOrThrow('git', ['worktree', 'remove', '--force', source], { cwd: REPO_ROOT }).catch(() => {});
+  rmSync(source, { recursive: true, force: true });
+  await runOrThrow('git', ['worktree', 'prune'], { cwd: REPO_ROOT }).catch(() => {});
+}
+
+/**
  * Packs the @cofhe packages at `ref` into tarballs.
  * @returns {Promise<{ name: string, ref: string, commit: string, tarballs: Record<string, string> }>}
  */
@@ -35,7 +46,10 @@ export async function packVariant(ref, { force = false } = {}) {
   // A ref is packed once per commit. The checkout itself is repacked every time: its files change.
   if (!force && ref !== WORKTREE && existsSync(manifestPath)) {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-    if (manifest.commit === commit) return manifest;
+    if (manifest.commit === commit) {
+      await removeCheckout(join(EVAL_HOME, 'sources', name));
+      return manifest;
+    }
   }
 
   rmSync(dir, { recursive: true, force: true });
@@ -44,8 +58,7 @@ export async function packVariant(ref, { force = false } = {}) {
   let source = REPO_ROOT;
   if (ref !== WORKTREE) {
     source = join(EVAL_HOME, 'sources', name);
-    await runOrThrow('git', ['worktree', 'remove', '--force', source], { cwd: REPO_ROOT }).catch(() => {});
-    rmSync(source, { recursive: true, force: true });
+    await removeCheckout(source);
     log(`${name}: checking out ${ref} (${commit.slice(0, 8)})`);
     await runOrThrow('git', ['worktree', 'add', '--detach', source, commit], { cwd: REPO_ROOT });
     log(`${name}: installing dependencies`);
@@ -64,6 +77,9 @@ export async function packVariant(ref, { force = false } = {}) {
     if (!created) throw new Error(`pnpm pack produced no tarball for ${packageName}`);
     tarballs[packageName] = join(dir, created);
   }
+
+  // Only the tarballs are needed from here on.
+  if (ref !== WORKTREE) await removeCheckout(source);
 
   const manifest = { name, ref, commit, tarballs };
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));

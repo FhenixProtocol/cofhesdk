@@ -1,7 +1,8 @@
 // Turns the runs of one evaluation into a Markdown report.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createTranscriptReader } from './agent.mjs';
+import { choiceFrom, createTranscriptReader } from './agent.mjs';
+import { TASKS } from './tasks.mjs';
 import { RESULTS_ROOT, median } from './util.mjs';
 
 export const latestResultsDir = () => {
@@ -20,16 +21,29 @@ export const readRuns = (directory) =>
     .filter(Boolean)
     .map((line) => JSON.parse(line))
     .map((run) => {
-      const transcript = join(directory, `${run.task}__${run.variant}__${run.trial}`, 'transcript.jsonl');
+      const runDir = join(directory, `${run.task}__${run.variant}__${run.trial}`);
+      const transcript = join(runDir, 'transcript.jsonl');
       if (!existsSync(transcript)) return run;
 
-      const { metrics, onEvent } = createTranscriptReader();
+      const task = TASKS.find((candidate) => candidate.id === run.task);
+      const { metrics, onEvent, timeline } = createTranscriptReader({ script: task?.script });
       for (const line of readFileSync(transcript, 'utf8').split('\n')) {
         try {
           onEvent(JSON.parse(line));
         } catch {
           // not an event line
         }
+      }
+      // Which encrypt function the agent chose, for the tasks where that is the question.
+      if (task?.expectedApi) {
+        const finalScript = join(runDir, task.script);
+        run = {
+          ...run,
+          expectedApi: task.expectedApi,
+          layout: task.layout,
+          undetectable: task.undetectable,
+          choice: choiceFrom(timeline, existsSync(finalScript) ? readFileSync(finalScript, 'utf8') : undefined),
+        };
       }
       // A run cut off by the harness has no result event: keep what the harness recorded for it.
       return metrics.turns === undefined ? run : { ...run, agent: { ...run.agent, ...metrics } };
@@ -86,6 +100,8 @@ export function buildReport(directory) {
   lines.push(
     `- Runs: ${runs.length} (${tasks.length} tasks x ${variants.length} versions x ${meta.trials ?? '?'} trials)`
   );
+  lines.push(`- Agent: ${meta.agent ?? 'claude'}`);
+  if (meta.abiOnly) lines.push('- ABI only: the agents had no Solidity source of the payments contract');
   lines.push(`- Model: ${[...new Set(runs.map((run) => run.agent.model).filter(Boolean))].join(', ') || 'unknown'}`);
   for (const variant of meta.variants ?? [])
     lines.push(`- Version \`${variant.name}\`: ${variant.ref} at ${variant.commit.slice(0, 8)}`);
@@ -122,7 +138,123 @@ export function buildReport(directory) {
     });
     lines.push(`| ${label} | ${cells.join(' | ')} |`);
   }
+  const leftCells = variants.map((variant) => {
+    const subset = runs.filter((run) => run.variant === variant);
+    return `${subset.filter((run) => run.agent.leftProject?.length).length}/${subset.length}`;
+  });
+  lines.push(`| went outside its project (other folders, the network) | ${leftCells.join(' | ')} |`);
+
+  const wanderers = runs.filter((run) => run.agent.leftProject?.length);
+  if (wanderers.length) {
+    lines.push(
+      '',
+      '### Runs that went outside their project',
+      '',
+      'An agent that looks elsewhere did not find what it needed in what it was given. Each line is something the agent asked for: a path outside its folder, a network command, or a harness file on its screen.',
+      ''
+    );
+    for (const run of wanderers) {
+      lines.push(`- ${run.task} · \`${run.variant}\` · trial ${run.trial}`);
+      for (const entry of run.agent.leftProject) lines.push(`  - ${entry}`);
+    }
+  }
   lines.push('');
+
+  const chose = runs.filter((run) => run.choice);
+  if (chose.length) {
+    /** `encryptCallArgs 4, encryptInputs 1`: how many runs gave each answer, most frequent first. */
+    const tally = (subset, answer) => {
+      const counts = new Map();
+      for (const run of subset) counts.set(answer(run), (counts.get(answer(run)) ?? 0) + 1);
+      return [...counts]
+        .sort((a, b) => b[1] - a[1])
+        .map(([value, count]) => (subset.length === 1 ? value : `${value} ${count}`))
+        .join(', ');
+    };
+
+    /** "median 9, fewest 6": the tool calls the runs had made when they settled. */
+    const stepsOf = (subset) => {
+      const steps = subset.map((run) => run.choice.steps).filter((value) => typeof value === 'number');
+      return steps.length ? `median ${number(median(steps))}, fewest ${Math.min(...steps)}` : '-';
+    };
+
+    lines.push('## Which encrypt function the agent used', '');
+    lines.push(
+      'The two goals: an agent uses `encryptCallArgs` whenever the function can take it, and `encryptInputs` whenever it cannot.',
+      ''
+    );
+    const goals = [
+      [
+        '`encryptCallArgs` can be used: ended with `encryptCallArgs`',
+        (run) => run.expectedApi === 'encryptCallArgs',
+        (run) => run.choice.final === 'encryptCallArgs' && run.pass,
+      ],
+      [
+        '`encryptCallArgs` cannot be used, and the SDK says so: ended with `encryptInputs`',
+        (run) => run.expectedApi === 'encryptInputs' && !run.undetectable,
+        (run) => run.choice.final === 'encryptInputs' && run.pass,
+      ],
+      [
+        '`encryptCallArgs` cannot be used, and the SDK cannot tell: ended with `encryptInputs`',
+        (run) => run.expectedApi === 'encryptInputs' && run.undetectable,
+        (run) => run.choice.final === 'encryptInputs' && run.pass,
+      ],
+      [
+        'Nothing to encrypt: called the contract directly',
+        (run) => run.expectedApi === 'none',
+        (run) => run.choice.final === 'none' && run.pass,
+      ],
+    ];
+    lines.push(
+      `| Goal | ${variants.map((variant) => `\`${variant}\``).join(' | ')} | Of those, right from the first version |`,
+      `| --- | ${variants.map(() => '---').join(' | ')} | --- |`
+    );
+    for (const [label, applies, met] of goals) {
+      const cells = variants.map((variant) => {
+        const subset = chose.filter((run) => run.variant === variant && applies(run));
+        return subset.length ? `${subset.filter(met).length}/${subset.length}` : '-';
+      });
+      const all = chose.filter((run) => applies(run) && met(run));
+      const atOnce = all.filter((run) => run.choice.first === run.choice.final && run.choice.switches === 0);
+      lines.push(`| ${label} | ${cells.join(' | ')} | ${all.length ? `${atOnce.length}/${all.length}` : '-'} |`);
+    }
+    lines.push('', 'A run counts when its script passed and calls that function. Per task:', '');
+    lines.push(
+      '"Rule says" is the function the SDK\'s own rule points to for that contract function. "Settled after" is the last thing the agent saw fail before it wrote the first version of the script that calls its final function and never went back; "before any failure" means it chose from reading alone. "Told" counts runs in which the SDK\'s "Use client.encryptInputs" sentence reached the agent before it settled. "Steps to decide" is the number of tool calls an agent had made when it settled, the one that wrote that version included: the median over the runs, and the fewest any run of that task needed.',
+      ''
+    );
+    lines.push(
+      '| Task | Contract function | Rule says | Tried first | Ended with | Settled after | Told | Changed its mind | Steps to decide | Passed |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+    );
+    for (const task of tasks) {
+      for (const variant of variants) {
+        const subset = chose.filter((run) => run.task === task && run.variant === variant);
+        if (!subset.length) continue;
+        const label = variants.length > 1 ? `${task} · \`${variant}\`` : task;
+        lines.push(
+          `| ${label} | \`${subset[0].layout}\` | ${subset[0].expectedApi} | ${tally(subset, (run) => run.choice.first)} | ${tally(subset, (run) => run.choice.final)} | ${tally(subset, (run) => run.choice.settledAt)} | ${subset.filter((run) => run.choice.told).length}/${subset.length} | ${subset.filter((run) => run.choice.switches > 0).length}/${subset.length} | ${stepsOf(subset)} | ${subset.filter((run) => run.pass).length}/${subset.length} |`
+        );
+      }
+    }
+    lines.push('');
+
+    lines.push('### What the agents had opened before they settled', '');
+    lines.push(
+      '| Task | README | Type declarations | Contract source | Error guide |',
+      '| --- | --- | --- | --- | --- |'
+    );
+    for (const task of tasks) {
+      const subset = chose.filter((run) => run.task === task);
+      if (!subset.length) continue;
+      const opened = (what) =>
+        `${subset.filter((run) => run.choice.readBefore.includes(what)).length}/${subset.length}`;
+      lines.push(
+        `| ${task} | ${opened('README')} | ${opened('types')} | ${opened('contract')} | ${opened('error guide')} |`
+      );
+    }
+    lines.push('');
+  }
 
   const failures = runs.filter((run) => !run.pass);
   if (failures.length) {
