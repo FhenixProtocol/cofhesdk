@@ -132,6 +132,7 @@ The report adds a section for them, read from the transcript and the final scrip
 | Settled after    | The last failure the agent had seen before it wrote the first version that calls its final function and never went back: a compile error, a runtime error, a revert. "before any failure" means it chose from reading alone |
 | Told             | Runs in which the SDK's "Use client.encryptInputs" sentence reached the agent before it settled                                                                                                                             |
 | Changed its mind | Runs in which the script went from one function to the other at least once                                                                                                                                                  |
+| Steps to decide  | Tool calls an agent had made when it settled, the one that wrote that version included: the median over the runs and the fewest any run of that task needed                                                                 |
 
 A second table says what the agents had opened before they settled: the README, the type declarations, the contract source, the error guide.
 

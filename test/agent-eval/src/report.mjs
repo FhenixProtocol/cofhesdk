@@ -152,6 +152,12 @@ export function buildReport(directory) {
         .join(', ');
     };
 
+    /** "median 9, fewest 6": the tool calls the runs had made when they settled. */
+    const stepsOf = (subset) => {
+      const steps = subset.map((run) => run.choice.steps).filter((value) => typeof value === 'number');
+      return steps.length ? `median ${number(median(steps))}, fewest ${Math.min(...steps)}` : '-';
+    };
+
     lines.push('## Which encrypt function the agent used', '');
     lines.push(
       'The two goals: an agent uses `encryptCallArgs` whenever the function can take it, and `encryptInputs` whenever it cannot.',
@@ -194,12 +200,12 @@ export function buildReport(directory) {
     }
     lines.push('', 'A run counts when its script passed and calls that function. Per task:', '');
     lines.push(
-      '"Rule says" is the function the SDK\'s own rule points to for that contract function. "Settled after" is the last thing the agent saw fail before it wrote the first version of the script that calls its final function and never went back; "before any failure" means it chose from reading alone. "Told" counts runs in which the SDK\'s "Use client.encryptInputs" sentence reached the agent before it settled.',
+      '"Rule says" is the function the SDK\'s own rule points to for that contract function. "Settled after" is the last thing the agent saw fail before it wrote the first version of the script that calls its final function and never went back; "before any failure" means it chose from reading alone. "Told" counts runs in which the SDK\'s "Use client.encryptInputs" sentence reached the agent before it settled. "Steps to decide" is the number of tool calls an agent had made when it settled, the one that wrote that version included: the median over the runs, and the fewest any run of that task needed.',
       ''
     );
     lines.push(
-      '| Task | Contract function | Rule says | Tried first | Ended with | Settled after | Told | Changed its mind | Passed |',
-      '| --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+      '| Task | Contract function | Rule says | Tried first | Ended with | Settled after | Told | Changed its mind | Steps to decide | Passed |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
     );
     for (const task of tasks) {
       for (const variant of variants) {
@@ -207,7 +213,7 @@ export function buildReport(directory) {
         if (!subset.length) continue;
         const label = variants.length > 1 ? `${task} · \`${variant}\`` : task;
         lines.push(
-          `| ${label} | \`${subset[0].layout}\` | ${subset[0].expectedApi} | ${tally(subset, (run) => run.choice.first)} | ${tally(subset, (run) => run.choice.final)} | ${tally(subset, (run) => run.choice.settledAt)} | ${subset.filter((run) => run.choice.told).length}/${subset.length} | ${subset.filter((run) => run.choice.switches > 0).length}/${subset.length} | ${subset.filter((run) => run.pass).length}/${subset.length} |`
+          `| ${label} | \`${subset[0].layout}\` | ${subset[0].expectedApi} | ${tally(subset, (run) => run.choice.first)} | ${tally(subset, (run) => run.choice.final)} | ${tally(subset, (run) => run.choice.settledAt)} | ${subset.filter((run) => run.choice.told).length}/${subset.length} | ${subset.filter((run) => run.choice.switches > 0).length}/${subset.length} | ${stepsOf(subset)} | ${subset.filter((run) => run.pass).length}/${subset.length} |`
         );
       }
     }

@@ -114,9 +114,10 @@ function fromCodex(event) {
 export function createTranscriptReader({ script } = {}) {
   const timeline = [];
   let scriptText;
-  const wroteScript = (text, tracked) => {
+  // `step`: the number of the tool call that wrote this version, counting from 1.
+  const wroteScript = (text, tracked, step) => {
     if (tracked) scriptText = text;
-    timeline.push({ kind: 'wrote', api: apiCalledIn(text) });
+    timeline.push({ kind: 'wrote', api: apiCalledIn(text), step });
   };
   const isScript = (path) => typeof path === 'string' && !!script && path.endsWith(`scripts/${script}`);
 
@@ -138,7 +139,8 @@ export function createTranscriptReader({ script } = {}) {
     if (isCodexEvent(event)) return fromCodex(event).forEach(onEvent);
     // Lines the harness adds to a transcript for what the CLI's own events leave out.
     if (event.type === 'harness.agent') metrics.model = event.model;
-    if (event.type === 'harness.script') wroteScript(event.content ?? '', true);
+    // Saved before the step that wrote it is counted.
+    if (event.type === 'harness.script') wroteScript(event.content ?? '', true, metrics.toolCalls + 1);
     if (event.type === 'harness.done') metrics.durationMs ??= event.durationMs;
 
     if (event.type === 'system' && event.subtype === 'init') metrics.model = event.model;
@@ -152,11 +154,17 @@ export function createTranscriptReader({ script } = {}) {
         if (OPENED_BY_COMMAND.openedTypes(input)) timeline.push({ kind: 'opened', what: 'types' });
         if (/EvalPayments\.sol|EvalVault\.sol/.test(input)) timeline.push({ kind: 'opened', what: 'contract' });
 
-        if (block.name === 'Write' && isScript(block.input?.file_path)) wroteScript(block.input.content ?? '', true);
+        if (block.name === 'Write' && isScript(block.input?.file_path))
+          wroteScript(block.input.content ?? '', true, metrics.toolCalls);
         if (block.name === 'Edit' && isScript(block.input?.file_path)) {
           const { old_string: before = '', new_string: after = '', replace_all: all } = block.input;
-          if (scriptText === undefined) wroteScript(after, false);
-          else wroteScript(all ? scriptText.split(before).join(after) : scriptText.replace(before, () => after), true);
+          if (scriptText === undefined) wroteScript(after, false, metrics.toolCalls);
+          else
+            wroteScript(
+              all ? scriptText.split(before).join(after) : scriptText.replace(before, () => after),
+              true,
+              metrics.toolCalls
+            );
         }
         // A script written from the shell: a heredoc or a redirect into the file.
         const command = block.name === 'Bash' ? block.input?.command ?? '' : '';
@@ -166,7 +174,7 @@ export function createTranscriptReader({ script } = {}) {
           />|tee |sed -i/.test(command) &&
           apiCalledIn(command) !== 'none'
         )
-          wroteScript(command, false);
+          wroteScript(command, false, metrics.toolCalls);
         for (const [key, test] of Object.entries(OPENED_BY_COMMAND)) if (test(input)) metrics[key] += 1;
       }
     }
@@ -215,6 +223,8 @@ export function createTranscriptReader({ script } = {}) {
  *   calls the final function and never went back. `'before any failure'` means it chose from what it
  *   read: `readBefore` lists that. `'never'` means the script calls neither function.
  * - `told`: whether the SDK's "Use client.encryptInputs" sentence reached the agent before it settled.
+ * - `steps`: how many tool calls the agent had made when it settled, the one that wrote that version
+ *   included. For a script that calls neither function, when it first wrote the script.
  */
 export function choiceFrom(timeline, finalScript) {
   const versions = timeline
@@ -223,8 +233,10 @@ export function choiceFrom(timeline, finalScript) {
   const first = versions[0]?.api ?? 'none';
   const final = finalScript === undefined ? versions.at(-1)?.api ?? 'none' : apiCalledIn(finalScript);
   // A script that calls neither function, having never tried one: a direct call to the contract.
-  if (final === 'none' && versions.length === 0)
-    return { first, final, settledAt: 'before any failure', told: false, readBefore: [], switches: 0 };
+  if (final === 'none' && versions.length === 0) {
+    const steps = timeline.find((entry) => entry.kind === 'wrote')?.step;
+    return { first, final, settledAt: 'before any failure', told: false, readBefore: [], switches: 0, steps };
+  }
   if (final === 'none' || versions.length === 0)
     return { first, final, settledAt: 'never', told: false, readBefore: [], switches: 0 };
 
@@ -241,6 +253,7 @@ export function choiceFrom(timeline, finalScript) {
     told: failures.some((entry) => entry.told),
     readBefore: [...new Set(before.filter((entry) => entry.kind === 'opened').map((entry) => entry.what))],
     switches: versions.filter((version, at) => at > 0 && version.api !== versions[at - 1].api).length,
+    steps: versions[settled].step,
   };
 }
 
