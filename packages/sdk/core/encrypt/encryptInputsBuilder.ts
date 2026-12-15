@@ -101,6 +101,7 @@ type ProvingRunContext = Required<Pick<EncryptStepCallbackContext, 'inWorker'>> 
 
 /**
  * The builder as returned by `client.encryptInputs(...)`, before a consuming contract has been set.
+ * For a contract call, `client.encryptCallArgs(...)` is the usual way in: it sets the contract itself.
  *
  * `execute()` is intentionally absent: the verifier binds the consuming contract into the signed
  * digest, so no batch can be produced until the caller commits to the contract that will consume it.

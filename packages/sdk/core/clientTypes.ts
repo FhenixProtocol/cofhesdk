@@ -59,38 +59,14 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    */
   disconnect(): void;
   /**
-   * The lower-level way to encrypt: you choose the type of each value and place the results yourself.
-   * To encrypt the arguments of a contract call, prefer `encryptCallArgs`. Use this when you need the
-   * hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
+   * Encrypts the arguments of a contract call: the way to send encrypted inputs to a contract. Start
+   * here; `encryptInputs` is the lower level for the cases this refuses.
    *
-   * Encrypts values so a contract can take them as `externalEuint*` / `externalEbool` /
-   * `externalEaddress` arguments. Returns a builder; `.execute()` resolves to one hash per input, in
-   * input order, followed by the single signature that covers the whole batch.
-   *
-   * `.execute()` is only available after `.setConsumingContract(address)`: the contract that will
-   * call `FHE.asEuint*` with the result. The signature is bound to it: the hashes are rejected by
-   * any other contract.
-   *
-   * @example
-   * ```ts
-   * const [amount, flag, signature] = await client
-   *   .encryptInputs([Encryptable.uint64(100n), Encryptable.bool(true)])
-   *   .setConsumingContract('0xContract…')
-   *   .execute();
-   * await walletClient.writeContract({ address, abi, functionName: 'deposit', args: [amount, flag, signature] });
-   * ```
-   *
-   * @throws {CofheError} `ACCOUNT_UNINITIALIZED` or `CHAIN_ID_UNINITIALIZED` before `connect`,
-   * `INVALID_ARGUMENT` for a value that does not fit its type, `ZK_VERIFY_FAILED` when the verifier
-   * rejects the proof. `error.hint` names the fix.
-   */
-  encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
-  /**
-   * The way to send encrypted inputs to a contract. Pass the call (the contract, the ABI, the function
-   * name) and `args`, a function that takes the proof and returns every argument: a plain value for
-   * each encrypted input, and the proof in the `bytes` parameter right after them. The SDK finds the
-   * encrypted parameters in the ABI, encrypts them, and returns the arguments ready to send: the same
-   * list, with a hash in place of each encrypted value and the signature in place of the proof.
+   * Pass the call (the contract, the ABI, the function name) and `args`, a function that takes the
+   * proof and returns every argument: a plain value for each encrypted input, and the proof in the
+   * `bytes` parameter right after them. The SDK finds the encrypted parameters in the ABI, encrypts
+   * them, and returns the arguments ready to send: the same list, with a hash in place of each
+   * encrypted value and the signature in place of the proof.
    *
    * `abi` must be the JSON ABI from the compiler's output: its `internalType` fields mark the encrypted
    * parameters.
@@ -116,6 +92,36 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
   >(
     call: EncryptCallArgs<TAbi, TFunctionName, TArgs>
   ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>;
+  /**
+   * Not the usual way to call a contract: use `encryptCallArgs` for that. This is the lower level under
+   * it, where you choose the type of each value and place the results yourself. Use it when
+   * `encryptCallArgs` refuses the function, when you need the hashes themselves, or when you do not have
+   * the compiler's ABI.
+   *
+   * Encrypts values so a contract can take them as `externalEuint*` / `externalEbool` /
+   * `externalEaddress` arguments. Returns a builder; `.execute()` resolves to one hash per input, in
+   * input order, followed by the single signature that covers the whole batch.
+   *
+   * `.execute()` is only available after `.setConsumingContract(address)`: the contract that will
+   * call `FHE.asEuint*` with the result. The signature is bound to it: the hashes are rejected by
+   * any other contract.
+   *
+   * @example
+   * ```ts
+   * // settle(externalEuint64 amount, address to, bytes signature): a plain parameter sits between the
+   * // encrypted input and its signature, a layout `encryptCallArgs` refuses.
+   * const [amount, signature] = await client
+   *   .encryptInputs([Encryptable.uint64(100n)])
+   *   .setConsumingContract(address)
+   *   .execute();
+   * await walletClient.writeContract({ address, abi, functionName: 'settle', args: [amount, to, signature] });
+   * ```
+   *
+   * @throws {CofheError} `ACCOUNT_UNINITIALIZED` or `CHAIN_ID_UNINITIALIZED` before `connect`,
+   * `INVALID_ARGUMENT` for a value that does not fit its type, `ZK_VERIFY_FAILED` when the verifier
+   * rejects the proof. `error.hint` names the fix.
+   */
+  encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
   /**
    * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
    */
