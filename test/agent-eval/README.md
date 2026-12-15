@@ -152,6 +152,8 @@ Adding a task: an entry in `src/tasks.mjs`, plus `tasks/<id>/stub.ts` (what the 
 
 "What the agents ran into" counts runs in which the agent hit an import error, a TypeScript error or a `CofheError`, and runs in which it opened the README, the error guide, the type declarations or the SDK source. It shows why two versions differ.
 
+The last row of that table, "went outside its project", counts runs in which the agent asked for something beyond what it was given: a path outside its folder (another agent's project, the SDK repository), a network command, or a harness file. An agent that looks elsewhere did not find what it needed in the installed SDK, so read those runs. The report lists them with the paths. Scratch files in the temp folder do not count, and relative paths that climb out are not followed.
+
 Agent runs vary. One trial per cell says the harness works, nothing more. Read the transcripts of failed runs (`results/<dir>/<run>/transcript.jsonl`) before drawing a conclusion from a number.
 
 ## Constraints

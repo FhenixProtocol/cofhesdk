@@ -60,6 +60,25 @@ const SIGNAL_KEYS = [...Object.keys(RAN_INTO), ...Object.keys(OPENED_BY_CONTENT)
 /** A tool call that only reads documentation or declarations: its output is not something that happened. */
 const isReadingDocs = (input) => /README\.md|SKILL\.md|CHANGELOG\.md|\.d\.(ts|mts|cts)/.test(input);
 
+/**
+ * Where an agent went that is not its project: the sign that what it was given did not answer its
+ * question. Read from what it asked its tools to do, so a path only printed in some output does not
+ * count. Relative paths that climb out (`cd ../..`) are not followed: agents here use absolute paths.
+ */
+const ABSOLUTE_PATH =
+  /(?<![\w.@$\/-])(?:~\/|\$HOME\b|\/(?:Users|home|root|Volumes|var|private|tmp)\/)[^\s"'`;|&()<>\\]*/g;
+const withoutPrivate = (path) => path.replace(/^\/private(?=\/(var|tmp)\/)/, '');
+const NETWORK = [
+  /\b(?:curl|wget)\b[^|;&]*https?:\/\/(?!127\.0\.0\.1|localhost)/,
+  /\bgit\s+clone\b/,
+  /\bnpm\s+(?:view|info|search|install|i|add)\b/,
+  /\bpnpm\s+(?:add|install|i|view|info|dlx)\b/,
+  /\byarn\s+add\b/,
+  /\bgh\s+(?:api|repo|search|issue|pr)\b/,
+];
+/** Harness files no agent should ever have on screen. */
+const HARNESS_CONTENT = /tasks\/[\w-]+\/reference(?:\.encryptCallArgs)?\.ts|test\/agent-eval\/(?:src|tasks)\//;
+
 /** Which of the two encrypt functions a piece of code calls. */
 export const apiCalledIn = (code) => {
   const callArgs = /\.encryptCallArgs\s*\(/.test(code);
@@ -131,24 +150,56 @@ export function createTranscriptReader({ script } = {}) {
     durationMs: undefined,
     model: undefined,
     ...Object.fromEntries(SIGNAL_KEYS.map((key) => [key, 0])),
+    // Where the agent went that is not its project: paths outside it, the network, harness files.
+    leftProject: [],
   };
 
   const docReads = new Set();
 
+  // The agent's project folder: from the CLI's first event, or else from the first path that names one.
+  let box;
+  const left = (kind, what) => {
+    const entry = `${kind}: ${what.slice(0, 160)}`;
+    if (metrics.leftProject.length < 12 && !metrics.leftProject.includes(entry)) metrics.leftProject.push(entry);
+  };
+  const lookForLeaving = (name, input) => {
+    const text = typeof input.command === 'string' ? input.command : JSON.stringify(input);
+    box ??= text.match(/\/[^\s"'`]*cofhe-agent-eval\/runs\/[^\/\s"'`]+/)?.[0];
+    for (const found of text.match(ABSOLUTE_PATH) ?? []) {
+      const path = withoutPrivate(found);
+      if (box && (path === withoutPrivate(box) || path.startsWith(`${withoutPrivate(box)}/`))) continue;
+      // The harness's own folder: other agents' projects, and the SDK repository it packed from.
+      // Not the CLI's own scratch folder, which is named after the project.
+      if (/^\/tmp\/claude-/.test(path)) continue;
+      if (/cofhe-agent-eval/.test(path)) left('other runs or the SDK repository', path);
+      // A scratch file in the temp folder is not looking for anything.
+      else if (!/^\/(?:var|tmp)\//.test(path)) left('elsewhere on the machine', path);
+    }
+    if (name === 'WebFetch' || name === 'WebSearch') left('network', name);
+    if (name === 'Bash') for (const pattern of NETWORK) if (pattern.test(text)) left('network', text.match(pattern)[0]);
+  };
+
   const onEvent = (event) => {
     if (isCodexEvent(event)) return fromCodex(event).forEach(onEvent);
     // Lines the harness adds to a transcript for what the CLI's own events leave out.
-    if (event.type === 'harness.agent') metrics.model = event.model;
+    if (event.type === 'harness.agent') {
+      metrics.model = event.model;
+      box ??= event.cwd;
+    }
     // Saved before the step that wrote it is counted.
     if (event.type === 'harness.script') wroteScript(event.content ?? '', true, metrics.toolCalls + 1);
     if (event.type === 'harness.done') metrics.durationMs ??= event.durationMs;
 
-    if (event.type === 'system' && event.subtype === 'init') metrics.model = event.model;
+    if (event.type === 'system' && event.subtype === 'init') {
+      metrics.model = event.model;
+      box ??= event.cwd;
+    }
 
     if (event.type === 'assistant') {
       for (const block of event.message?.content ?? []) {
         if (block.type !== 'tool_use') continue;
         metrics.toolCalls += 1;
+        lookForLeaving(block.name, block.input ?? {});
         const input = JSON.stringify(block.input ?? {});
         if (isReadingDocs(input)) docReads.add(block.id);
         if (OPENED_BY_COMMAND.openedTypes(input)) timeline.push({ kind: 'opened', what: 'types' });
@@ -187,6 +238,7 @@ export function createTranscriptReader({ script } = {}) {
         for (const [key, test] of Object.entries(OPENED_BY_CONTENT)) if (test(text)) metrics[key] += 1;
         if (OPENED_BY_CONTENT.openedReadme(text)) timeline.push({ kind: 'opened', what: 'README' });
         if (OPENED_BY_CONTENT.openedErrorGuide(text)) timeline.push({ kind: 'opened', what: 'error guide' });
+        if (HARNESS_CONTENT.test(text)) left('harness files', text.match(HARNESS_CONTENT)[0]);
         if (docReads.has(block.tool_use_id)) continue;
         for (const [key, test] of Object.entries(RAN_INTO)) if (test(text)) metrics[key] += 1;
 
@@ -351,6 +403,7 @@ export function runAgent({
         type: 'harness.agent',
         agent,
         model: `${model ?? 'codex default'}${effort ? ` (${effort} reasoning effort)` : ''}`,
+        cwd,
       });
 
     const scriptPath = script ? join(cwd, 'scripts', script) : undefined;

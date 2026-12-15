@@ -138,6 +138,26 @@ export function buildReport(directory) {
     });
     lines.push(`| ${label} | ${cells.join(' | ')} |`);
   }
+  const leftCells = variants.map((variant) => {
+    const subset = runs.filter((run) => run.variant === variant);
+    return `${subset.filter((run) => run.agent.leftProject?.length).length}/${subset.length}`;
+  });
+  lines.push(`| went outside its project (other folders, the network) | ${leftCells.join(' | ')} |`);
+
+  const wanderers = runs.filter((run) => run.agent.leftProject?.length);
+  if (wanderers.length) {
+    lines.push(
+      '',
+      '### Runs that went outside their project',
+      '',
+      'An agent that looks elsewhere did not find what it needed in what it was given. Each line is something the agent asked for: a path outside its folder, a network command, or a harness file on its screen.',
+      ''
+    );
+    for (const run of wanderers) {
+      lines.push(`- ${run.task} · \`${run.variant}\` · trial ${run.trial}`);
+      for (const entry of run.agent.leftProject) lines.push(`  - ${entry}`);
+    }
+  }
   lines.push('');
 
   const chose = runs.filter((run) => run.choice);
