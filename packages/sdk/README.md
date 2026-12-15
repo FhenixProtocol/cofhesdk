@@ -50,7 +50,7 @@ With ethers: `const { publicClient, walletClient } = await Ethers6Adapter(provid
 
 The rule, for any contract function that takes encrypted inputs:
 
-1. Use `client.encryptCallArgs`. It encrypts the arguments of the call and returns them ready to send.
+1. Use `client.encryptCallArgs`. Pass it the plain values: it encrypts them and returns the arguments of the call ready to send. Do not encrypt the values first.
 2. Only if `encryptCallArgs` refuses the function, at compile time or when called, use `client.encryptInputs`. It says so itself: "Use client.encryptInputs and pass the results the way the contract takes them."
 
 ```solidity
