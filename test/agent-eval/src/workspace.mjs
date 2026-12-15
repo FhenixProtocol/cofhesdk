@@ -183,13 +183,15 @@ export async function checkTask(workspace, task, cleanSnapshot, attempt) {
 }
 
 /**
- * Takes the payments contract's Solidity out of a workspace, for `--abi-only`: the source file, the
- * compiler's build info (which holds the source) and the generated types. The ABI stays, in
- * `scripts/paymentsAbi.ts`, and so does the vault's artifact, which `scripts/env.ts` reads.
+ * Takes all Solidity of the project out of a workspace, for `--abi-only`: both contracts' source
+ * files (the vault's too: it is not the contract under test, but it shows how a contract takes
+ * encrypted inputs), the compiler's build info (which holds the sources) and the generated types.
+ * The payments ABI stays, in `scripts/paymentsAbi.ts`, and so does the vault's compiled artifact,
+ * which `scripts/env.ts` reads and which holds no source.
  */
 export function hidePaymentsSource(directory) {
   for (const path of [
-    'contracts/EvalPayments.sol',
+    'contracts',
     'artifacts/contracts/EvalPayments.sol',
     'artifacts/build-info',
     'cache',
