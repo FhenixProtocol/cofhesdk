@@ -93,6 +93,9 @@ export function createCofheConfig(config: CofheInputConfig): CofheConfig {
  * `client.connect(publicClient, walletClient)` before using it. TFHE is set up on the first
  * encryption, with no manual step.
  *
+ * How to encrypt the inputs of a contract call, send them and decrypt the result is shown, with
+ * examples, in this package's README.md (`node_modules/@cofhe/sdk/README.md`).
+ *
  * @example
  * const client = createCofheClient(createCofheConfig({ supportedChains: [arbSepolia] }));
  * await client.connect(publicClient, walletClient);
