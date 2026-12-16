@@ -33,7 +33,7 @@
 
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -533,11 +533,20 @@ if (deploymentFailed) {
 // in deployments.local.json, and the tests use those. A handle stays decryptable after the
 // contract moves on, so a checkout reuses its pinned handles for as long as the ACL still allows
 // them; a fresh checkout stores once.
+//
+// Both values are stored with trivial encryption, where the handle depends only on the value: any
+// contract that makes its own trivial 42 public makes every trivial 42 public. The private value
+// is therefore a random number per store, and a pinned private handle that has become publicly
+// decryptable is stored again.
 
 const PRIMARY_TEST_CHAIN = Number(process.env.PRIMARY_TEST_CHAIN || '421614');
-const PRIVATE_VALUE = 42;
 const PUBLIC_VALUE = 7;
 const TASK_MANAGER_ID = 1;
+
+// A euint32 plaintext nobody else is likely to have encrypted trivially.
+function randomPrivateValue() {
+  return randomInt(1_000_000, 2 ** 32);
+}
 
 function castCall(rpc, to, sig, ...callArgs) {
   const argsStr = callArgs.length ? ' ' + callArgs.join(' ') : '';
@@ -551,6 +560,7 @@ function pinnedValuesReadable(rpc, record, contractAddress, account) {
   const taskManager = castCall(rpc, COFHE_ADDRESS_BOOK_ADDRESS, 'getTm(uint256)(address)', TASK_MANAGER_ID);
   return (
     castCall(rpc, taskManager, 'isAllowed(uint256,address)(bool)', record.privateValue.ctHash, account) === 'true' &&
+    castCall(rpc, taskManager, 'isPubliclyAllowed(uint256)(bool)', record.privateValue.ctHash) === 'false' &&
     castCall(rpc, taskManager, 'isPubliclyAllowed(uint256)(bool)', record.publicValue.ctHash) === 'true'
   );
 }
@@ -590,7 +600,7 @@ function initializeValues(chain) {
   }
 
   console.log(`\nStoring values in SimpleTest ${contractAddress} on ${chain.label} as ${account}...`);
-  const privateValue = storeValue(rpc, pkEnvName, contractAddress, 'setValueTrivial(uint256)', PRIVATE_VALUE, 'storedValueHash');
+  const privateValue = storeValue(rpc, pkEnvName, contractAddress, 'setValueTrivial(uint256)', randomPrivateValue(), 'storedValueHash');
   const publicValue = storeValue(rpc, pkEnvName, contractAddress, 'setPublicValueTrivial(uint256)', PUBLIC_VALUE, 'publicValueHash');
   if (!registry['SimpleTestValues']) registry['SimpleTestValues'] = {};
   registry['SimpleTestValues'][key] = { contractAddress, account, privateValue, publicValue, storedAt: new Date().toISOString() };

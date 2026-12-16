@@ -8,7 +8,7 @@ import { EncryptInputsBuilder, type EncryptInputsBuilderUnset } from './encrypt/
 import { createKeysStore } from './keyStore.js';
 import { acps } from './acps.js';
 import { DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
-import { DecryptForTxBuilder, type DecryptForTxBuilderUnset } from './decrypt/decryptForTxBuilder.js';
+import { DecryptForTxBuilder } from './decrypt/decryptForTxBuilder.js';
 import { verifyDecryptResult as verifyDecryptResultStandalone } from './decrypt/verifyDecryptResult.js';
 import { getPublicClientChainID, requireWalletClientAccount } from './utils.js';
 import type {
@@ -226,7 +226,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     });
   }
 
-  function decryptForTx(ctHash: bigint | string): DecryptForTxBuilderUnset {
+  function decryptForTx(ctHash: bigint | string): DecryptForTxBuilder {
     const state = connectStore.getState();
 
     return new DecryptForTxBuilder({

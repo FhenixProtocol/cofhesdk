@@ -18,9 +18,7 @@ The examples below show two approaches for working with ACPs. The `client.acp` A
 ## When do you need an ACP?
 
 - **`decryptForView`**: always requires an ACP.
-- **`decryptForTx`**: depends on the contract's ACL policy for that [handle](/reference/dictionary#handle) (`ctHash` in code).
-  - If the policy allows anyone to decrypt, you can use `.withoutACP()`.
-  - If the policy restricts decryption, you must use `.withACP(...)`.
+- **`decryptForTx`**: never uses an ACP. It works only when the contract made the [handle](/reference/dictionary#handle) (`ctHash` in code) publicly decryptable with `FHE.allowPublic`.
 
 ## Prerequisites
 
@@ -81,7 +79,6 @@ setActiveACPHash(chainId, account, acp.hash);
 After this, the active ACP is picked up automatically:
 
 - `decryptForView(...).execute()` uses the active ACP.
-- `decryptForTx(...).withACP().execute()` uses the active ACP.
 
 ## ACP types
 

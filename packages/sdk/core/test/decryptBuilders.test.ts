@@ -92,77 +92,13 @@ describe('DecryptForTxBuilder', () => {
     });
   });
 
-  // --- setAccount / getAccount ---
+  // --- no account, no ACP ---
 
-  describe('setAccount / getAccount', () => {
-    it('should store and return the account', () => {
-      const builder = createTxBuilder({ account: undefined });
-      expect(builder.getAccount()).toBeUndefined();
+  it('has no account setter: the request does not depend on an account', () => {
+    const builder = createTxBuilder() as unknown as Record<string, unknown>;
 
-      builder.setAccount('0xdeadbeef');
-      expect(builder.getAccount()).toBe('0xdeadbeef');
-    });
-
-    it('should allow overriding', () => {
-      const builder = createTxBuilder();
-      builder.setAccount('0xnewaccount');
-      expect(builder.getAccount()).toBe('0xnewaccount');
-    });
-  });
-
-  // --- withACP / withoutACP selection ---
-
-  describe('withACP / withoutACP selection', () => {
-    it('withACP() should set acp selection', () => {
-      const builder = createTxBuilder();
-      const selected = builder.withACP();
-      expect(selected).toBeDefined();
-      expect(selected.getACP()).toBeUndefined();
-      expect(selected.getACPHash()).toBeUndefined();
-    });
-
-    it('withACP(hash) should store the acp hash', () => {
-      const builder = createTxBuilder();
-      const selected = builder.withACP('0xmyacphash');
-      expect(selected.getACPHash()).toBe('0xmyacphash');
-      expect(selected.getACP()).toBeUndefined();
-    });
-
-    it('withoutACP() should set acp selection', () => {
-      const builder = createTxBuilder();
-      const selected = builder.withoutACP();
-      expect(selected).toBeDefined();
-      expect(selected.getACP()).toBeUndefined();
-      expect(selected.getACPHash()).toBeUndefined();
-    });
-
-    it('should throw when withACP() is called twice', () => {
-      const builder = createTxBuilder();
-      builder.withACP();
-
-      expect(() => (builder as any).withACP()).toThrow('withACP() can only be selected once');
-    });
-
-    it('should throw when withoutACP() is called twice', () => {
-      const builder = createTxBuilder();
-      builder.withoutACP();
-
-      expect(() => (builder as any).withoutACP()).toThrow('withoutACP() can only be selected once');
-    });
-
-    it('should throw when withACP() is called after withoutACP()', () => {
-      const builder = createTxBuilder();
-      builder.withoutACP();
-
-      expect(() => (builder as any).withACP()).toThrow('cannot call withACP() after withoutACP()');
-    });
-
-    it('should throw when withoutACP() is called after withACP()', () => {
-      const builder = createTxBuilder();
-      builder.withACP();
-
-      expect(() => (builder as any).withoutACP()).toThrow('cannot call withoutACP() after withACP()');
-    });
+    expect(builder.setAccount).toBeUndefined();
+    expect(builder.getAccount).toBeUndefined();
   });
 
   // --- chaining ---
@@ -170,31 +106,10 @@ describe('DecryptForTxBuilder', () => {
   describe('chaining', () => {
     it('should return the builder from each setter for fluent chaining', () => {
       const builder = createTxBuilder({ chainId: undefined, account: undefined });
-      const result = builder.setChainId(TEST_CHAIN_ID).setAccount(account.address).withACP();
+      const result = builder.setChainId(TEST_CHAIN_ID).onPoll(() => {});
 
-      expect(result).toBeDefined();
+      expect(result).toBe(builder);
       expect(result.getChainId()).toBe(TEST_CHAIN_ID);
-      expect(result.getAccount()).toBe(account.address);
-    });
-
-    it('should allow setChainId and setAccount after withACP', () => {
-      const builder = createTxBuilder({ chainId: undefined, account: undefined });
-      const selected = builder.withACP();
-      selected.setChainId(99);
-      selected.setAccount('0xabc');
-
-      expect(selected.getChainId()).toBe(99);
-      expect(selected.getAccount()).toBe('0xabc');
-    });
-
-    it('should allow setChainId and setAccount after withoutACP', () => {
-      const builder = createTxBuilder({ chainId: undefined, account: undefined });
-      const selected = builder.withoutACP();
-      selected.setChainId(99);
-      selected.setAccount('0xabc');
-
-      expect(selected.getChainId()).toBe(99);
-      expect(selected.getAccount()).toBe('0xabc');
     });
 
     it('accepts the deprecated set404RetryTimeout and ignores it', () => {
@@ -205,43 +120,33 @@ describe('DecryptForTxBuilder', () => {
     });
   });
 
-  // --- execute error paths ---
+  // --- execute: never sends an ACP ---
 
-  describe('execute – error paths', () => {
-    it('should throw when execute() is called without acp selection', async () => {
-      const builder = createTxBuilder();
-
-      try {
-        await builder.execute();
-        expect.fail('Expected error');
-      } catch (error) {
-        expect((error as any).code).toBe(CofheErrorCode.InvalidArgument);
-        expect((error as Error).message).toContain('missing acp selection');
-      }
+  describe('execute – never sends an ACP', () => {
+    beforeEach(() => {
+      vi.mocked(tnDecryptV2).mockReset();
+      vi.mocked(tnDecryptV2).mockResolvedValue({ decryptedValue: 7n, signature: '0x1234' });
     });
 
-    it('should throw when withACP() has no active acp', async () => {
-      const builder = createTxBuilder();
+    it('executes without choosing an ACP mode', async () => {
+      const result = await createTxBuilder().execute();
 
-      try {
-        await builder.withACP().execute();
-        expect.fail('Expected ACPNotFound error');
-      } catch (error) {
-        expect((error as any).code).toBe(CofheErrorCode.ACPNotFound);
-        expect((error as Error).message).toContain('Active acp not found');
-      }
+      expect(result.decryptedValue).toBe(7n);
+      expect(tnDecryptV2).toHaveBeenCalledOnce();
+      expect(vi.mocked(tnDecryptV2).mock.calls[0][0]).not.toHaveProperty('acp');
     });
 
-    it('should throw when withACP(hash) cannot find acp', async () => {
-      const builder = createTxBuilder();
+    it('does not need an account', async () => {
+      await createTxBuilder({ account: undefined }).execute();
 
-      try {
-        await builder.withACP('0xnonexistent').execute();
-        expect.fail('Expected ACPNotFound error');
-      } catch (error) {
-        expect((error as any).code).toBe(CofheErrorCode.ACPNotFound);
-        expect((error as Error).message).toContain('ACP with hash');
-      }
+      expect(tnDecryptV2).toHaveBeenCalledOnce();
+    });
+
+    it('has no way to take an ACP', () => {
+      const builder = createTxBuilder() as unknown as Record<string, unknown>;
+
+      expect(builder.withACP).toBeUndefined();
+      expect(builder.withoutACP).toBeUndefined();
     });
   });
 
@@ -428,13 +333,6 @@ describe('execute – expired acp (regression, issue #272)', () => {
     acpStore.setActiveACPHash(TEST_CHAIN_ID, account.address, acp.hash);
   }
 
-  function selectTxACP(selection: Selection, acp: ACP) {
-    const builder = createTxBuilder();
-    if (selection === 'acp hash') return builder.withACP(acp.hash);
-    if (selection === 'acp object') return builder.withACP(acp);
-    return builder.withACP();
-  }
-
   function selectViewACP(selection: Selection, acp: ACP) {
     const builder = createViewBuilder(FheTypes.Uint32);
     if (selection === 'acp hash') return builder.withACP(acp.hash);
@@ -450,27 +348,6 @@ describe('execute – expired acp (regression, issue #272)', () => {
 
   afterEach(() => {
     acpStore.store.setState({ acps: {}, activeACPHash: {} });
-  });
-
-  describe('decryptForTx', () => {
-    it.each(selections)('rejects an expired acp selected via %s without dispatching', async (selection) => {
-      const acp = createSignedSelfACP(now() - 3600);
-      seedACP(acp);
-
-      await expect(selectTxACP(selection, acp).execute()).rejects.toThrow('ACP is expired');
-      expect(tnDecryptV2).not.toHaveBeenCalled();
-    });
-
-    it('dispatches a valid acp (control for the expired cases)', async () => {
-      vi.mocked(tnDecryptV2).mockResolvedValue({ decryptedValue: 7n, signature: '0x1234' });
-      const acp = createSignedSelfACP(now() + 3600);
-      seedACP(acp);
-
-      const result = await selectTxACP('active acp', acp).execute();
-
-      expect(result.decryptedValue).toBe(7n);
-      expect(tnDecryptV2).toHaveBeenCalledOnce();
-    });
   });
 
   describe('decryptForView', () => {
@@ -514,42 +391,10 @@ describe('execute – chainId mismatch', () => {
   });
 
   describe('decryptForTx', () => {
-    it('throws ChainIdMismatch and prevents dispatch when builder chainId differs from ACP signed chainId', async () => {
-      const acp = createSignedACP(11155111);
-      const builder = createTxBuilder({ chainId: TEST_CHAIN_ID });
-
-      try {
-        await builder.withACP(acp).execute();
-        expect.fail('Expected ChainIdMismatch error');
-      } catch (error) {
-        expect(error).toBeInstanceOf(CofheError);
-        expect((error as CofheError).code).toBe(CofheErrorCode.ChainIdMismatch);
-        expect((error as CofheError).message).toContain(
-          `builder chainId (${TEST_CHAIN_ID}) does not match ACP signed chainId (11155111)`
-        );
-        expect((error as CofheError).context).toEqual({
-          builderChainId: TEST_CHAIN_ID,
-          acpChainId: 11155111,
-        });
-      }
-      expect(tnDecryptV2).not.toHaveBeenCalled();
-    });
-
-    it('proceeds when builder chainId matches ACP signed chainId', async () => {
-      vi.mocked(tnDecryptV2).mockResolvedValue({ decryptedValue: 42n, signature: '0x1234' });
-      const acp = createSignedACP(TEST_CHAIN_ID);
-      const builder = createTxBuilder({ chainId: TEST_CHAIN_ID });
-
-      const result = await builder.withACP(acp).execute();
-      expect(result.decryptedValue).toBe(42n);
-      expect(tnDecryptV2).toHaveBeenCalledOnce();
-    });
-
     it('throws ChainIdUninitialized and prevents dispatch when builder chainId is unset', async () => {
-      const acp = createSignedACP(TEST_CHAIN_ID);
       const builder = createTxBuilder({ chainId: undefined });
 
-      await expect(builder.withACP(acp).execute()).rejects.toMatchObject({
+      await expect(builder.execute()).rejects.toMatchObject({
         code: CofheErrorCode.ChainIdUninitialized,
       });
       expect(tnDecryptV2).not.toHaveBeenCalled();

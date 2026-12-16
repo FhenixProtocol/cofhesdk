@@ -95,14 +95,10 @@ The contract must have granted the account access to the handle (`FHE.allowSende
 Returns the plaintext with a Threshold Network signature that a contract can verify.
 
 ```ts
-const { ctHash, decryptedValue, signature } = await client.decryptForTx(handle).withoutACP().execute();
+const { ctHash, decryptedValue, signature } = await client.decryptForTx(handle).execute();
 ```
 
-| Call before `.execute()` | Use when                                                 |
-| ------------------------ | -------------------------------------------------------- |
-| `.withoutACP()`          | The contract made the handle publicly decryptable        |
-| `.withACP()`             | Access is restricted to the account; uses its active ACP |
-| `.withACP(acp)`          | Decrypt with a specific ACP (or its hash)                |
+The contract must have made the handle publicly decryptable (`FHE.allowPublic`), otherwise the call fails with `NOT_PUBLICLY_ALLOWED`. The request never carries an ACP: the result is published on chain, where anyone can read it. To read a private value, use `decryptForView`.
 
 ## Builders
 
@@ -149,7 +145,7 @@ Use `isCofheError(error)` rather than `error instanceof CofheError`: it also rec
 | `ACP_NOT_FOUND`                                   | No ACP for this account and chain                             | `await client.acp.getOrCreateSelfACP()`                                                       |
 | `ACP_EXPIRED`                                     | The ACP is past its expiration                                | `await client.acp.getOrCreateSelfACP()` creates a new one                                     |
 | `ACP_DENIED`                                      | No grant lets the ACP decrypt this handle (also: revoked ACP) | Grant access in the contract; right after the granting tx, `.setAccessDeniedRetryTimeout(ms)` |
-| `NOT_PUBLICLY_ALLOWED`                            | `.withoutACP()` on a handle that is not public                | Use `.withACP()`                                                                              |
+| `NOT_PUBLICLY_ALLOWED`                            | `decryptForTx` on a handle that is not public                 | Make it public in the contract (`FHE.allowPublic`), or read it with `decryptForView`          |
 | `CT_NOT_FOUND`                                    | The network has no ciphertext for the handle                  | Check the handle and the chain                                                                |
 
 Every code has a section with its causes and fixes in [`skills/cofhe-errors/SKILL.md`](./skills/cofhe-errors/SKILL.md). The file ships in the package, and each error names its section: `error.repairGuide` is `node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#acp_not_found`. It is also an agent skill: copy or link the `cofhe-errors` folder into your agent's skills directory to have it loaded when a `CofheError` appears.

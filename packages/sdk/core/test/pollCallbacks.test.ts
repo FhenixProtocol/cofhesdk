@@ -38,9 +38,9 @@ describe('decrypt request retries and onPoll', () => {
 
     global.fetch = fetchMock as any;
 
-    await expect(tnDecryptV2({ ctHash: 1n, chainId: 1, acp: null, thresholdNetworkUrl, onPoll })).rejects.toMatchObject(
-      { code: CofheErrorCode.DecryptReturnedNull }
-    );
+    await expect(tnDecryptV2({ ctHash: 1n, chainId: 1, thresholdNetworkUrl, onPoll })).rejects.toMatchObject({
+      code: CofheErrorCode.DecryptReturnedNull,
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(onPoll).not.toHaveBeenCalled();
   });
@@ -82,7 +82,6 @@ describe('decrypt request retries and onPoll', () => {
     const promise = tnDecryptV2({
       ctHash: 1n,
       chainId: 1,
-      acp: null,
       thresholdNetworkUrl,
       onPoll,
     });
@@ -131,7 +130,6 @@ describe('decrypt request retries and onPoll', () => {
       tnDecryptV2({
         ctHash: 1n,
         chainId: 1,
-        acp: null,
         thresholdNetworkUrl,
         onPoll,
       })
@@ -165,7 +163,6 @@ describe('decrypt request retries and onPoll', () => {
       tnDecryptV2({
         ctHash: 1n,
         chainId: 1,
-        acp: null,
         thresholdNetworkUrl,
         onPoll,
       })
@@ -218,7 +215,6 @@ describe('decrypt request retries and onPoll', () => {
     const promise = tnDecryptV2({
       ctHash: 1n,
       chainId: 1,
-      acp: null,
       thresholdNetworkUrl,
       onPoll,
       accessDeniedRetryTimeoutMs: 30_000,
@@ -253,7 +249,6 @@ describe('decrypt request retries and onPoll', () => {
     const promise = tnDecryptV2({
       ctHash: 1n,
       chainId: 1,
-      acp: null,
       thresholdNetworkUrl,
       accessDeniedRetryTimeoutMs: 3_000,
     });
@@ -292,7 +287,6 @@ describe('decrypt request retries and onPoll', () => {
     const result = await tnDecryptV2({
       ctHash: 1n,
       chainId: 1,
-      acp: null,
       thresholdNetworkUrl,
       onPoll,
     });
@@ -321,7 +315,7 @@ describe('decrypt request retries and onPoll', () => {
 
     global.fetch = fetchMock as any;
 
-    const promise = tnDecryptV2({ ctHash: 1n, chainId: 1, acp: null, thresholdNetworkUrl, onPoll });
+    const promise = tnDecryptV2({ ctHash: 1n, chainId: 1, thresholdNetworkUrl, onPoll });
     const rejection = expect(promise).rejects.toMatchObject({
       shortMessage: 'decrypt result was not ready after retrying for 300000ms',
     });

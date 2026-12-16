@@ -53,7 +53,7 @@ Three phases:
 
    Writes `deployments.local.json`.
 
-2. **Values** — On `PRIMARY_TEST_CHAIN` (and staging when `TEST_STAGING_ENABLED=true`), stores `storedValue` (42, readable by the account that stored it) and `publicValue` (7, readable by everyone) with the trivial-encrypt functions and pins the resulting handles in `deployments.local.json`. The fixture is shared and other suites overwrite it, but a handle stays decryptable after the contract moves on, so the decrypt tests use the pinned handles, and setup skips this step while the TaskManager's ACL still allows them for this account. A fresh checkout stores once.
+2. **Values** — On `PRIMARY_TEST_CHAIN` (and staging when `TEST_STAGING_ENABLED=true`), stores `storedValue` (a random number per store, readable only by the account that stored it) and `publicValue` (7, readable by everyone) with the trivial-encrypt functions and pins the resulting handles in `deployments.local.json`. The fixture is shared and other suites overwrite it, but a handle stays decryptable after the contract moves on, so the decrypt tests use the pinned handles, and setup skips this step while the TaskManager's ACL still allows them for this account and the private handle is not publicly decryptable. The private value is random because a trivially encrypted value has the same handle for everyone, so a common value such as 42 can be made public by any other contract. A fresh checkout stores once.
 3. **Build** — `pnpm build` (tsup + forge build) so `dist/` has `deployments.local.json` baked in.
 
 CLI options: `--chains <ids>` (comma-separated), `--dry-run`.

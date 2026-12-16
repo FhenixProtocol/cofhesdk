@@ -92,7 +92,7 @@ See [Mock Contracts](/hardhat/mock-contracts) for details.
 
 ## ACPs
 
-`createClientWithBatteries` pre-generates a self-ACP, so `decryptForView` and `decryptForTx().withACP()` work immediately. For tests that need named ACPs or multiple signers, create them explicitly:
+`createClientWithBatteries` pre-generates a self-ACP, so `decryptForView` works immediately. For tests that need named ACPs or multiple signers, create them explicitly:
 
 ```ts twoslash
 // @noErrors
@@ -129,11 +129,11 @@ const aliceClient = await hre.cofhe.createClientWithBatteries(alice);
 
 ## `decryptForTx` patterns
 
-[`decryptForTx`](/sdk/decrypt-to-tx) returns a `{ ctHash, decryptedValue, signature }` tuple for on-chain submission. The ACP mode must be selected explicitly.
+[`decryptForTx`](/sdk/decrypt-to-tx) returns a `{ ctHash, decryptedValue, signature }` tuple for on-chain submission. It works only for a value the contract made public, and never takes an ACP.
 
-### Globally allowed values (`.withoutACP()`)
+### Publicly decryptable values
 
-When a contract calls `FHE.allowPublic(handle)`, anyone can decrypt without an ACP:
+When a contract calls `FHE.allowPublic(handle)`, anyone can request the result:
 
 ```ts twoslash
 // @noErrors
@@ -143,53 +143,30 @@ declare const cofheClient: CofheClient;
 declare const publicCtHash: string;
 // ---cut---
 const result = await cofheClient
-  .decryptForTx(publicCtHash)
-  .withoutACP() // [!code focus]
+  .decryptForTx(publicCtHash) // [!code focus]
   .execute();
 
 expect(result.decryptedValue).to.equal(55n);
 ```
 
-### Access-controlled values (`.withACP()`)
+### Values that are not public
 
-For handles restricted by ACL policy, supply an ACP:
+A value that is allowed to an account only cannot be decrypted with `decryptForTx`, also not by that account: the call fails with `NOT_PUBLICLY_ALLOWED`. Read it with `decryptForView`.
 
-:::code-group
-
-```ts twoslash [Explicit acp]
+```ts twoslash
 // @noErrors
-import { CofheClient } from '@cofhe/sdk';
-import { ACP } from '@cofhe/sdk/acps';
-import { expect } from 'chai';
-declare const cofheClient: CofheClient;
-declare const ctHash: string;
-declare const acp: ACP;
-// ---cut---
-const result = await cofheClient
-  .decryptForTx(ctHash)
-  .withACP(acp) // [!code focus]
-  .execute();
-
-expect(result.decryptedValue).to.equal(99n);
-```
-
-```ts twoslash [Active acp]
-// @noErrors
-import { CofheClient } from '@cofhe/sdk';
+import { CofheClient, CofheErrorCode } from '@cofhe/sdk';
 import { expect } from 'chai';
 declare const cofheClient: CofheClient;
 declare const ctHash: string;
 // ---cut---
-// resolves the active acp automatically
-const result = await cofheClient
-  .decryptForTx(ctHash)
-  .withACP() // [!code focus]
-  .execute();
-
-expect(result.decryptedValue).to.equal(99n);
+try {
+  await cofheClient.decryptForTx(ctHash).execute();
+  expect.fail('expected NOT_PUBLICLY_ALLOWED');
+} catch (error) {
+  expect(error.code).to.equal(CofheErrorCode.NotPubliclyAllowed); // [!code focus]
+}
 ```
-
-:::
 
 ### Submitting the result on-chain
 

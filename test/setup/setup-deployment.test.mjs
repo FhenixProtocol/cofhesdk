@@ -22,13 +22,17 @@ const FIXTURE_BYTECODE = '0x00';
 const FIXTURE_BYTECODE_HASH = '0x' + createHash('sha256').update(FIXTURE_BYTECODE).digest('hex');
 const EXPECTED_CREATE2_ADDRESS = create2Address('SimpleTest', FIXTURE_BYTECODE);
 
+const PINNED_HASH = '0x' + '1'.repeat(64);
+const PINNED_PRIVATE_HASH = '0x' + '2'.repeat(64);
+
 // `cast code` answers from two switches: CREATE2_DEPLOYER_PRESENT says whether the chain has the
 // deterministic deployer, and the DEPLOYED_MARKER file says whether the computed address has code.
 // `cast send` to the deployer behaves per CREATE2_SEND_MODE: ok, fail, fail-but-deployed (another
 // run won the race), ok-no-code (mined, nothing at the address). A `cast send` to any other address
 // is a value store: it succeeds with a receipt and creates VALUES_MARKER, after which `cast call`
 // reports non-zero value hashes. The ACL (`isAllowed`, `isPubliclyAllowed`) answers true only while
-// VALUES_ALLOWED is set.
+// VALUES_ALLOWED is set, except `isPubliclyAllowed` for the pinned private handle (all 2s), which
+// answers true only when PRIVATE_IS_PUBLIC is set.
 const commandStub = `#!/bin/sh
 command=$(basename "$0")
 printf '%s %s\\n' "$command" "$*" >> "$CALL_LOG"
@@ -64,7 +68,11 @@ if [ "$command" = "cast" ]; then
             printf '%s\\n' '0x0000000000000000000000000000000000000000000000000000000000000000'
           fi
           ;;
-        isAllowed*|isPubliclyAllowed*) if [ "$VALUES_ALLOWED" = "1" ]; then printf 'true\\n'; else printf 'false\\n'; fi ;;
+        isPubliclyAllowed*)
+          if [ "$4" = "${PINNED_PRIVATE_HASH}" ]; then allowed="$PRIVATE_IS_PUBLIC"; else allowed="$VALUES_ALLOWED"; fi
+          if [ "$allowed" = "1" ]; then printf 'true\\n'; else printf 'false\\n'; fi
+          ;;
+        isAllowed*) if [ "$VALUES_ALLOWED" = "1" ]; then printf 'true\\n'; else printf 'false\\n'; fi ;;
         *) printf '%s\\n' '0x0' ;;
       esac
       ;;
@@ -114,6 +122,7 @@ function runSetup({
   deployerPresent = false,
   alreadyDeployed = false,
   valuesAllowed = false,
+  privateIsPublic = false,
   sendMode = 'ok',
   registry,
 }) {
@@ -153,6 +162,7 @@ function runSetup({
         DEPLOYED_MARKER: deployedMarker,
         VALUES_MARKER: valuesMarker,
         VALUES_ALLOWED: valuesAllowed ? '1' : '0',
+        PRIVATE_IS_PUBLIC: privateIsPublic ? '1' : '0',
         CREATE2_DEPLOYER_PRESENT: deployerPresent ? '1' : '0',
         CREATE2_SEND_MODE: sendMode,
         TEST_PRIVATE_KEY: 'placeholder-test-key',
@@ -294,7 +304,6 @@ test('fails when the CREATE2 transaction mines but leaves no code at the address
   assert.equal(registry, undefined);
 });
 
-const PINNED_HASH = '0x' + '1'.repeat(64);
 const ACCOUNT = '0x' + '1'.repeat(40);
 const deployedOnArbitrum = {
   SimpleTest: {
@@ -308,7 +317,7 @@ const deployedOnArbitrum = {
 const pinnedValues = {
   contractAddress: EXPECTED_CREATE2_ADDRESS,
   account: ACCOUNT.toLowerCase(),
-  privateValue: { value: 42, ctHash: PINNED_HASH },
+  privateValue: { value: 42, ctHash: PINNED_PRIVATE_HASH },
   publicValue: { value: 7, ctHash: PINNED_HASH },
   storedAt: '2026-11-09T00:00:00.000Z',
 };
@@ -331,7 +340,7 @@ test('stores the values on the primary test chain and pins the handles it read a
   );
   assert.match(
     calls,
-    new RegExp(`^cast send ${EXPECTED_CREATE2_ADDRESS} setValueTrivial\\(uint256\\) 42 --rpc-url ${ARB_RPC} `, 'm')
+    new RegExp(`^cast send ${EXPECTED_CREATE2_ADDRESS} setValueTrivial\\(uint256\\) \\d+ --rpc-url ${ARB_RPC} `, 'm')
   );
   assert.match(
     calls,
@@ -355,7 +364,10 @@ test('stores the values on the primary test chain and pins the handles it read a
   const pinned = registry.SimpleTestValues['421614'];
   assert.equal(pinned.contractAddress, EXPECTED_CREATE2_ADDRESS);
   assert.equal(pinned.account, ACCOUNT);
-  assert.deepEqual(pinned.privateValue, { value: 42, ctHash: PINNED_HASH });
+  // The private value is random per store, and the pinned plaintext is the one that was sent.
+  const sentPrivateValue = Number(calls.match(/setValueTrivial\(uint256\) (\d+) /)[1]);
+  assert.ok(sentPrivateValue >= 1_000_000 && sentPrivateValue < 2 ** 32, `private value ${sentPrivateValue}`);
+  assert.deepEqual(pinned.privateValue, { value: sentPrivateValue, ctHash: PINNED_HASH });
   assert.deepEqual(pinned.publicValue, { value: 7, ctHash: PINNED_HASH });
   assert.equal(registry.SimpleTest['421614'].address, EXPECTED_CREATE2_ADDRESS);
 });
@@ -375,9 +387,13 @@ test('reuses pinned handles while the ACL still allows them for this account', (
   assert.match(
     calls,
     new RegExp(
-      `^cast call 0x0{36}5000 isAllowed\\(uint256,address\\)\\(bool\\) ${PINNED_HASH} ${ACCOUNT} --rpc-url`,
+      `^cast call 0x0{36}5000 isAllowed\\(uint256,address\\)\\(bool\\) ${PINNED_PRIVATE_HASH} ${ACCOUNT} --rpc-url`,
       'm'
     )
+  );
+  assert.match(
+    calls,
+    new RegExp(`^cast call 0x0{36}5000 isPubliclyAllowed\\(uint256\\)\\(bool\\) ${PINNED_PRIVATE_HASH} --rpc-url`, 'm')
   );
   assert.match(
     calls,
@@ -398,7 +414,24 @@ test('stores again when the ACL no longer allows the pinned handles', () => {
 
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /Storing values in SimpleTest/);
-  assert.match(calls, /setValueTrivial\(uint256\) 42 /);
+  assert.match(calls, /setValueTrivial\(uint256\) \d+ /);
+});
+
+test('stores again when the pinned private handle has become publicly decryptable', () => {
+  const registry = { ...deployedOnArbitrum, SimpleTestValues: { 421614: pinnedValues } };
+  const { result, calls, registry: written } = runSetup({
+    chain: '421614',
+    deployerPresent: true,
+    alreadyDeployed: true,
+    valuesAllowed: true,
+    privateIsPublic: true,
+    registry,
+  });
+
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /Storing values in SimpleTest/);
+  assert.match(calls, /setValueTrivial\(uint256\) \d+ /);
+  assert.notEqual(written.SimpleTestValues['421614'].privateValue.value, 42);
 });
 
 test('stores again when the pinned handles belong to another account', () => {
@@ -417,7 +450,7 @@ test('stores again when the pinned handles belong to another account', () => {
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /Storing values in SimpleTest/);
   assert.doesNotMatch(calls, /isAllowed/);
-  assert.match(calls, /setValueTrivial\(uint256\) 42 /);
+  assert.match(calls, /setValueTrivial\(uint256\) \d+ /);
 });
 
 test('dry-run reports the values it would store without sending', () => {

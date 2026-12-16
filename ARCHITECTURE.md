@@ -225,7 +225,7 @@ graph TD
 
     subgraph Mock["📋 MOCK MODE"]
         M1["Query MockThresholdNetwork<br/>via publicClient.readContract()"]
-        M2["Check permission:<br/>isAllowedWithPermission()<br/>or globallyAllowed()"]
+        M2["Check the handle is<br/>publicly decryptable<br/>(no ACP is sent)"]
         M3["Get plaintext from storage"]
         M4["Generate signature<br/>using MOCKS_DECRYPT_RESULT_SIGNER_KEY"]
         M5["Return DecryptForTxResult<br/>ctHash + decryptedValue + signature"]
@@ -598,7 +598,7 @@ sequenceDiagram
 | ------------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | **EncryptInputs**  | Uses MockZkVerifier to calculate ctHashes                                                           | Uses TFHE + ZK proofs                                                                                                 | Generate encrypted inputs                                          |
 | **decryptForView** | Reads from MockZkVerifier storage + checks MockACL, returns sealed plaintext, unseals with acp key  | Retries submit until `request_id`, then polls Threshold Network for sealed plaintext and unseals with acp sealing key | View calls (read & unseal plaintext, no proof)                     |
-| **decryptForTx**   | Calls MockThresholdNetwork with permission check, gets plaintext + signature                        | Retries submit until `request_id`, then polls Threshold Network for plaintext + signature                             | Transaction submission (needs signature for on-chain verification) |
+| **decryptForTx**   | Calls MockThresholdNetwork, which answers for publicly decryptable handles only                     | Retries submit until `request_id`, then polls Threshold Network for plaintext + signature                             | Transaction submission (needs signature for on-chain verification) |
 | **ACPs**           | Stored in-memory + validated against MockACL                                                        | Stored on-chain + validated by TN                                                                                     | Access control mechanism                                           |
 | **Signatures**     | Mock signer key (hardcoded for testing, using the same decrypt-result payload format as production) | Real TN signer (from network)                                                                                         | Proof of decryption                                                |
 | **State Storage**  | In-memory maps in mock contracts                                                                    | On-chain encrypted state                                                                                              | Where encrypted values live                                        |

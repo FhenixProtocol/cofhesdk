@@ -243,8 +243,6 @@ So a claim submission decrypts one and submits the other:
 const { decryptedValue, signature } = await client
   .decryptForTx(claim.ctHash) // ctHash
   .setChainId(chainId)
-  .setAccount(account)
-  .withoutACP()
   .execute();
 await token.claimUnshielded(claim.id, decryptedValue, signature); //           id
 ```

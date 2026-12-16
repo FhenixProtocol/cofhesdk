@@ -55,7 +55,9 @@ New on the client (additive): `revokeACP`, `revokeAllACPs`, `isACPRevoked`, `sha
 
 ```ts
 decryptForView(h, t).withPermit()        →  .withACP()
-decryptForTx(h).withoutPermit()          →  .withoutACP()
+decryptForTx(h).withoutPermit()          →  drop it: decryptForTx(h).execute()
+decryptForTx(h).withPermit(...)          →  no replacement: decryptForTx takes no ACP and works only
+                                            for a publicly decryptable handle (FHE.allowPublic)
 .setPermitHash(hash)                     →  .setACPHash(hash)   // still deprecated
 ```
 

@@ -2,7 +2,7 @@
 import { type Hex, type PublicClient, type WalletClient } from 'viem';
 import { type CofheConfig } from './config.js';
 import { type DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
-import { type DecryptForTxBuilderUnset } from './decrypt/decryptForTxBuilder.js';
+import { type DecryptForTxBuilder } from './decrypt/decryptForTxBuilder.js';
 import { type EncryptInputsBuilderUnset } from './encrypt/encryptInputsBuilder.js';
 import { type ProvingParams } from './encrypt/provingPaths.js';
 import { type ZkBuilderAndCrsGenerator, type ProvingWorker } from './encrypt/zkPackProveVerify.js';
@@ -109,21 +109,20 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    * Decrypts an encrypted value together with a Threshold Network signature, so a contract can
    * verify the plaintext when you publish it in a transaction (`FHE.publishDecryptResult`).
    *
-   * Returns a builder. `.execute()` is only available after choosing who is allowed to decrypt:
-   * - `.withoutACP()`: the handle is publicly decryptable (`FHE.allowPublic` / global allowance).
-   * - `.withACP()`: use the active ACP of the connected account.
-   * - `.withACP(acp)`: an `ACP`, or the hash of a stored one.
+   * Works only for a handle that is publicly decryptable (`FHE.allowPublic` / `FHE.allowGlobal`):
+   * the result is published on-chain, where anyone can read it, so the request never carries an
+   * ACP. To read a private value, use `decryptForView`.
    *
    * @example
    * ```ts
-   * const { decryptedValue, signature } = await client.decryptForTx(handle).withoutACP().execute();
+   * const { decryptedValue, signature } = await client.decryptForTx(handle).execute();
    * await walletClient.writeContract({ address, abi, functionName: 'reveal', args: [handle, decryptedValue, signature] });
    * ```
    *
-   * @throws {CofheError} `NOT_PUBLICLY_ALLOWED` for `.withoutACP()` on a handle that is not public,
-   * `ACP_NOT_FOUND` / `ACP_DENIED` for an ACP that is missing or does not cover the handle.
+   * @throws {CofheError} `NOT_PUBLICLY_ALLOWED` for a handle that is not publicly decryptable,
+   * `CT_NOT_FOUND` for an unknown handle.
    */
-  decryptForTx(ctHash: bigint | string): DecryptForTxBuilderUnset;
+  decryptForTx(ctHash: bigint | string): DecryptForTxBuilder;
   /**
    * Checks a `decryptForTx` result against the chain, the way a contract would. Resolves to
    * `false` for a signature the `TaskManager` would reject.
