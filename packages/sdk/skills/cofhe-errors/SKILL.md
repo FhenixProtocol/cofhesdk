@@ -156,9 +156,10 @@ The inputs could not be packed into one batch.
 
 The CoFHE verifier did not accept the proof, or could not be reached. `httpStatus` is set when it answered.
 
-- No `httpStatus`: the verifier is unreachable. Check the network and, in a browser, that the request is not blocked.
+- No `httpStatus`: the verifier is unreachable, also after the SDK's retries. Check the network and, in a browser, that the request is not blocked.
 - A `4xx`: the request was rejected. The message carries the verifier's reason. The proof is bound to the account, chain, security zone and consuming contract, so check those first.
-- A `5xx`: the verifier failed. Retry.
+- A `5xx` other than `500`: a temporary failure that outlasted the SDK's own retries. The SDK already sent the same proof again, up to three times within 30 s. Try again later; do not wrap `encryptInputs` in a retry of your own.
+- A `500`: a fault on the verifier's side that sending the proof again does not fix. The SDK does not retry it. Report it.
 
 ### INIT_TFHE_FAILED
 

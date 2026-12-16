@@ -1,7 +1,7 @@
 import { TFHE_RS_ZK_MAX_BITS, TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT } from '../consts';
 import { CofheError, CofheErrorCode, isCofheError } from '../error';
 import { type EncryptableItem, FheTypes } from '../types';
-import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes } from '../utils';
+import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes, sleep } from '../utils';
 
 // ===== TYPES =====
 
@@ -271,6 +271,26 @@ export const constructZkPoKMetadata = (
   return metadata;
 };
 
+/**
+ * The verifier answers 503 for every temporary failure, with no cause and no `Retry-After`. The
+ * load balancer in front of it answers its own 502 or 503 while the verifier restarts. So any 5xx
+ * except 500 is temporary; 500 is a server fault and a 4xx is a problem with the request. The
+ * verifier stores each object only if it is absent, so sending the same proof again is safe.
+ */
+const ZK_VERIFY_MAX_RETRIES = 3;
+const ZK_VERIFY_BASE_DELAY_MS = 1000;
+/**
+ * No attempt starts after this, but it does not cut an attempt short. A verifier whose storage
+ * fails answers after 31 s or more; without this limit, a full storage outage would hold the
+ * encrypt for minutes.
+ */
+const ZK_VERIFY_RETRY_DEADLINE_MS = 30_000;
+
+const isTemporaryVerifyStatus = (status: number): boolean => status > 500 && status < 600;
+
+/** Full jitter: clients that failed together do not all come back at the same moment. */
+const verifyRetryDelayMs = (retry: number): number => Math.random() * ZK_VERIFY_BASE_DELAY_MS * 2 ** retry;
+
 export const zkVerifyBatch = async (
   verifierUrl: string,
   serializedBytes: Uint8Array,
@@ -279,31 +299,45 @@ export const zkVerifyBatch = async (
   chainId: number,
   consumingContract: string
 ): Promise<VerifyBatchResult> => {
-  // Convert bytearray to hex string
-  const packed_list = toHexString(serializedBytes);
-
   const sz_byte = new Uint8Array([securityZone]);
 
-  // Construct request payload
-  const payload = {
-    packed_list,
+  // Built once, and the only copy of the hex proof kept across retries: every attempt sends it.
+  const body = JSON.stringify({
+    packed_list: toHexString(serializedBytes),
     account_addr: address,
     security_zone: sz_byte[0],
     chain_id: chainId,
     contract_address: consumingContract,
-  };
-
-  const body = JSON.stringify(payload);
+  });
 
   // Send request to verification server
   try {
-    const response = await fetch(`${verifierUrl}/verifyBatch`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body,
-    });
+    const startedAt = Date.now();
+    let response: Response | undefined;
+    let networkError: unknown;
+    for (let retry = 0; ; retry++) {
+      response = await fetch(`${verifierUrl}/verifyBatch`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body,
+      }).catch((e: unknown) => {
+        // No answer arrived: usually a network error. A bad URL or a CORS block also lands here,
+        // and fails the same way once the retries run out.
+        networkError = e;
+        return undefined;
+      });
+      if (response && !isTemporaryVerifyStatus(response.status)) break;
+
+      const delay = verifyRetryDelayMs(retry);
+      if (retry >= ZK_VERIFY_MAX_RETRIES || Date.now() - startedAt + delay >= ZK_VERIFY_RETRY_DEADLINE_MS) break;
+      // Nothing reads the body of an answer we retry; cancel it during the wait so it frees its
+      // connection. A body that already failed (a reset mid-body) rejects the cancel, which is ignored.
+      void response?.body?.cancel().catch(() => undefined);
+      await sleep(delay);
+    }
+    if (!response) throw networkError;
 
     if (!response.ok) {
       // Get the response body as text for better error details
