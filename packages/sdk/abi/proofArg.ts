@@ -56,9 +56,10 @@ export type CallArgsWithProof<abi extends Abi | readonly unknown[], functionName
     : readonly unknown[];
 
 /**
- * The same list with the proof allowed in its parameter beside a hex string, not required there. It
- * is what the compiler holds the args written inside a call against while it works out what was
- * written; `ProofPlacementProblem` then says whether the proof is there.
+ * The same list with the proof allowed in its parameter beside a hex string, not required there, and
+ * allowed in every other `bytes` parameter too. It is what the compiler holds the args written inside
+ * a call against while it works out what was written; `ProofPlacementProblem` then says whether the
+ * proof is in its place, and what to do when it is in another `bytes`.
  */
 export type CallArgsProofAllowed<abi extends Abi | readonly unknown[], functionName extends string> =
   ArgsAreChecked<abi, functionName> extends true
@@ -80,7 +81,13 @@ type ArgsOfEachOverload<
 > = abiFunction extends unknown
   ? SignatureSlotIndex<abiFunction['inputs']> extends infer slot extends number
     ? EncryptedInputsToInputs<CofheInputArgs<abi, functionName>> extends infer plainArgs
-      ? AsList<ProofAt<plainArgs, slot, proof>>
+      ? AsList<
+          ProofAt<
+            proof extends 'proof-allowed' ? ProofReadableInBytes<plainArgs, abiFunction['inputs']> : plainArgs,
+            slot,
+            proof
+          >
+        >
       : never
     : // An overload with another layout, or with nothing to encrypt, has no args here.
       never
@@ -108,6 +115,23 @@ type ProofAt<
   : never;
 
 /**
+ * The args with the proof allowed in every `bytes` parameter, beside a hex string. Only for reading
+ * what was written: a proof in a `bytes` parameter other than the one right after the encrypted
+ * inputs then reaches `ProofPlacementProblem`, which says what to do, where the compiler's own error
+ * would only say that the proof is not a string.
+ */
+type ProofReadableInBytes<args, inputs extends readonly AbiParameter[]> = args extends readonly [
+  infer arg,
+  ...infer restArgs,
+]
+  ? inputs extends readonly [infer input, ...infer restInputs extends readonly AbiParameter[]]
+    ? ProofReadableInBytes<restArgs, restInputs> extends infer rest extends readonly unknown[]
+      ? readonly [input extends { type: 'bytes' } ? arg | InputProof : arg, ...rest]
+      : args
+    : args
+  : args;
+
+/**
  * The type to declare `args` with when it is written apart from the call. The compiler checks args
  * declared this way as fully as args written inside the call: the values, and that the proof is
  * in its place.
@@ -124,6 +148,10 @@ export type ArgsFromProof<abi extends Abi | readonly unknown[], functionName ext
  * What is wrong with where the proof is in args written inside a call, as a sentence for the compiler
  * to show, or `never`.
  *
+ * Two sentences: one for a proof that is left out, and one for a proof in a `bytes` parameter that is
+ * not the one right after the encrypted inputs. The second names `client.encryptInputs`, for a
+ * contract that takes its signature in that other parameter.
+ *
  * `never`, too, when the compiler could not work out what was written and fell back to the general
  * list: the mistake is then in a value, and the compiler reports that one itself.
  */
@@ -135,7 +163,9 @@ export type ProofPlacementProblem<
   ? never
   : [CallArgsProofAllowed<abi, functionName>] extends [args]
     ? never
-    : 'encryptCallArgs: the proof has to be in the args, in the `bytes` parameter right after the encrypted inputs: (proof) => [100n, proof]';
+    : InputProof extends args[number]
+      ? 'encryptCallArgs: the proof goes in one parameter only, the `bytes` right after the encrypted inputs. If the contract takes its signature in another parameter, use client.encryptInputs and pass the results the way the contract takes them.'
+      : 'encryptCallArgs: the proof has to be in the args, in the `bytes` parameter right after the encrypted inputs: (proof) => [100n, proof]';
 
 /**
  * Why `encryptCallArgs` cannot handle a function, whatever its args, as a sentence for the compiler to
@@ -316,10 +346,20 @@ export function readCallWithProof(
   const proofGoesIn = `"${proofParameter.name || `#${proofIndex}`}", the \`bytes\` parameter right after the encrypted inputs`;
 
   if (!(written[proofIndex] instanceof InputProof)) {
+    // The proof in another parameter: the caller may be right about the contract, and then this
+    // function is not one `encryptCallArgs` can serve.
+    const writtenIn = written.findIndex((value) => value instanceof InputProof);
+    const writtenInName = writtenIn === -1 ? undefined : inputs[writtenIn]?.name || `#${writtenIn}`;
     throw refuse(
       `encryptCallArgs: the proof is not in ${proofGoesIn} of "${functionName}"`,
-      'Pass the proof on in that parameter: (proof) => [100n, proof].',
-      { functionName, parameter: proofParameter.name }
+      writtenInName == null
+        ? 'Pass the proof on in that parameter: (proof) => [100n, proof].'
+        : `It is in "${writtenInName}". encryptCallArgs puts the proof only in the \`bytes\` parameter right after the encrypted inputs. If the contract takes its signature in "${writtenInName}", use client.encryptInputs and pass the results the way the contract takes them.`,
+      {
+        functionName,
+        parameter: proofParameter.name,
+        ...(writtenInName == null ? {} : { proofWrittenIn: writtenInName }),
+      }
     );
   }
 

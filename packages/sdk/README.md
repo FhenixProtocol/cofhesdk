@@ -106,11 +106,15 @@ function addEach(externalEuint32 a, bytes memory sigA, externalEuint32 b, bytes 
 // Not handled: the signature is a field of the struct, not a parameter of its own.
 // struct Order { externalEuint64 amount; bytes signature; }
 function place(Order calldata order) external;
+
+// Not handled, and only you can tell: `note` is the `bytes` right after the encrypted input, and the
+// signature comes after it. Put `proof` in `signature` and the compiler says to use `encryptInputs`.
+function sendWithNote(externalEuint64 amount, bytes memory note, bytes memory signature) external;
 ```
 
 `encryptCallArgs` refuses a function with encrypted inputs in any other layout, and says to use [`encryptInputs`](#when-encryptcallargs-refuses-the-function-encryptinputs) and pass the results the way the contract takes them.
 
-The SDK cannot check one thing, because a signature is a plain `bytes` in an ABI: **whether the `bytes` after the encrypted inputs is really the signature.** For `f(externalEuint32 a, bytes data, bytes signature)` the layout says the signature is `data`, `proof` goes there, and the contract fails to verify. Keep the signature right after the encrypted inputs.
+The SDK cannot check one thing, because a signature is a plain `bytes` in an ABI: **whether the `bytes` after the encrypted inputs is really the signature.** For `f(externalEuint32 a, bytes data, bytes signature)` the layout says the signature is `data`, `proof` goes there, and the contract fails to verify. In your own contract, keep the signature right after the encrypted inputs. To call a contract that takes it in a later `bytes`, use `encryptInputs`.
 
 `proof` is a placeholder. The SDK calls your function before the signature exists, to read the values. Pass `proof` on as it is: it is not a string.
 

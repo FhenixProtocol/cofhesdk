@@ -2,7 +2,7 @@
 // place, the `bytes` parameter right after the encrypted inputs. Tried on the test contract, group by group.
 import type { Abi, ExtractAbiFunctionNames } from 'abitype';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { CofheErrorCode } from '../../core/error';
+import { CofheError, CofheErrorCode } from '../../core/error';
 import {
   readCallWithProof,
   type CallArgsWithProof,
@@ -197,6 +197,40 @@ describe('the expected layout, and the proof not in its place', () => {
         args: (proof) => [TO, 1n, '0x1234', proof],
       })
     ).toThrow(refusal(/the proof is not in "inputProof"/));
+  });
+
+  it('the proof in the other `bytes`: the hint names that parameter and `client.encryptInputs`', () => {
+    try {
+      encryptCallArgs({
+        abi: TestABI,
+        functionName: 'fnProofNotLast',
+        // @ts-expect-error `data` takes a hex string, and `inputProof` the proof
+        args: (proof) => [TO, 1n, '0x1234', proof],
+      });
+      expect.unreachable('the call is refused');
+    } catch (error) {
+      expect(error).toBeInstanceOf(CofheError);
+      if (!(error instanceof CofheError)) return;
+      expect(error.hint).toContain('It is in "data".');
+      expect(error.hint).toContain('use client.encryptInputs');
+      expect(error.context).toMatchObject({ parameter: 'inputProof', proofWrittenIn: 'data' });
+    }
+  });
+
+  it('the proof left out: the hint does not send the caller to `client.encryptInputs`', () => {
+    try {
+      encryptCallArgs({
+        abi: TestABI,
+        functionName: 'fnProofNotLast',
+        // @ts-expect-error the proof is not in the args
+        args: () => [TO, 1n, '0x1234', '0x5678'],
+      });
+      expect.unreachable('the call is refused');
+    } catch (error) {
+      expect(error).toBeInstanceOf(CofheError);
+      if (!(error instanceof CofheError)) return;
+      expect(error.hint).toBe('Pass the proof on in that parameter: (proof) => [100n, proof].');
+    }
   });
 
   it('the proof twice', () => {
