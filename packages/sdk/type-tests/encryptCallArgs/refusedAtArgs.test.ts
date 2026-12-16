@@ -24,7 +24,26 @@ client.encryptCallArgs({
   args: () => [5n, '0x'],
 });
 
-// The proof in any other parameter, `bytes` or not: the compiler's own error, at the value.
+// The proof in another `bytes` parameter: a sentence at `args` that names `client.encryptInputs`, for a
+// contract that takes its signature there.
+type ProofInAnotherBytesSentence =
+  'encryptCallArgs: the proof goes in one parameter only, the `bytes` right after the encrypted inputs. If the contract takes its signature in another parameter, use client.encryptInputs and pass the results the way the contract takes them.';
+type _ProofInAnotherBytes = Assert<
+  Equals<
+    ProofPlacementProblem<typeof abi, 'fnProofNotLast', readonly [typeof to, 5n, '0x1234', InputProof]>,
+    ProofInAnotherBytesSentence
+  >
+>;
+type _ProofInBothBytes = Assert<
+  Equals<
+    ProofPlacementProblem<typeof abi, 'fnProofNotLast', readonly [typeof to, 5n, InputProof, InputProof]>,
+    ProofInAnotherBytesSentence
+  >
+>;
+type _ProofInItsBytes = Assert<
+  Equals<ProofPlacementProblem<typeof abi, 'fnProofNotLast', readonly [typeof to, 5n, InputProof, '0x']>, never>
+>;
+
 // function fnProofNotLast(address to, externalEuint64 encryptedAmount, bytes inputProof, bytes data)
 client.encryptCallArgs({
   address,
@@ -48,6 +67,8 @@ client.encryptCallArgs({
   // @ts-expect-error the proof is in the `bytes` before the encrypted input
   args: (proof) => [proof, 5n, '0x1234'],
 });
+
+// The proof in a parameter that is not `bytes`: the compiler's own error, at the value.
 // function fnEncryptedInput(externalEuint32 inNumber, bytes inputProof)
 client.encryptCallArgs({
   address,

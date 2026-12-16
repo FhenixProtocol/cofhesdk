@@ -48,9 +48,14 @@ With ethers: `const { publicClient, walletClient } = await Ethers6Adapter(provid
 
 ## Encrypt inputs and send them to a contract
 
+The rule, for any contract function that takes encrypted inputs:
+
+1. Use `client.encryptCallArgs`. Pass it the plain values: it encrypts them and returns the arguments of the call ready to send. Do not encrypt the values first. It handles a function whose encrypted inputs sit next to each other, with the signature as a `bytes` parameter of its own right after them; other parameters may come before and after.
+2. For a function in any other layout, use `client.encryptInputs`. `encryptCallArgs` refuses such a function: the compiler reports it at `functionName`, with the words "Use client.encryptInputs and pass the results the way the contract takes them." Replace the call then. Do not keep both, and do not silence the error.
+
 ```solidity
-function setValue(externalEuint32[] memory inValues, bytes memory signature) external {
-  storedValue = FHE.asEuint32s(inValues, signature)[0];
+function setValue(externalEuint32 inValue, bytes memory signature) external {
+  storedValue = FHE.asEuint32(inValue, signature);
   FHE.allowThis(storedValue);
   FHE.allowSender(storedValue);
 }
@@ -61,16 +66,17 @@ function setValue(externalEuint32[] memory inValues, bytes memory signature) ext
 ```ts
 // Plain values in. `proof` stands for the signature: put it right after the encrypted inputs.
 const args = await client
-  .encryptCallArgs({ address: contractAddress, abi, functionName: 'setValue', args: (proof) => [[42n], proof] })
+  .encryptCallArgs({ address: contractAddress, abi, functionName: 'setValue', args: (proof) => [42n, proof] })
   .execute();
 
 await walletClient.writeContract({ address: contractAddress, abi, functionName: 'setValue', args });
 ```
 
 - `args` is a function. It takes `proof` and returns every argument of the call: a plain value for each encrypted input, and `proof` in the `bytes` parameter right after the encrypted inputs.
-- To write `args` apart from the call, declare it with `ArgsFromProof`: `const args: ArgsFromProof<typeof abi, 'setValue'> = (proof) => [[42n], proof]`. The compiler checks it as fully as args written inside the call.
+- To write `args` apart from the call, declare it with `ArgsFromProof`: `const args: ArgsFromProof<typeof abi, 'setValue'> = (proof) => [42n, proof]`. The compiler checks it as fully as args written inside the call.
 - `abi` must be the JSON ABI from the compiler's output. The SDK finds the encrypted parameters by their `internalType` (`externalEuint32`, ...); with an ABI that has none it throws `INVALID_ARGUMENT`.
 - The called contract is the consuming contract: the one that calls `FHE.asEuint*`, and the only one the signature works for. `.setConsumingContract(other)` overrides it.
+- An array of encrypted values takes an array of plain values, and a struct takes an object: `(proof) => [[42n, 7n], proof]`, `(proof) => [{ to, amount: 100n }, proof]`.
 - With ethers, spread the arguments: `contract.setValue(...args)`.
 
 ### Which functions `encryptCallArgs` handles
@@ -96,11 +102,19 @@ function send(externalEuint64 amount, address to, externalEuint64 fee, bytes mem
 
 // Not handled: `sigA` sits between the encrypted inputs, and there are two signatures.
 function addEach(externalEuint32 a, bytes memory sigA, externalEuint32 b, bytes memory sigB) external;
+
+// Not handled: the signature is a field of the struct, not a parameter of its own.
+// struct Order { externalEuint64 amount; bytes signature; }
+function place(Order calldata order) external;
+
+// Not handled, and only you can tell: `note` is the `bytes` right after the encrypted input, and the
+// signature comes after it. Put `proof` in `signature` and the compiler says to use `encryptInputs`.
+function sendWithNote(externalEuint64 amount, bytes memory note, bytes memory signature) external;
 ```
 
-`encryptCallArgs` refuses a function with encrypted inputs in any other layout, and says to use [`encryptInputs`](#when-you-need-more-control-encryptinputs) and pass the results the way the contract takes them.
+`encryptCallArgs` refuses a function with encrypted inputs in any other layout, and says to use [`encryptInputs`](#when-encryptcallargs-refuses-the-function-encryptinputs) and pass the results the way the contract takes them.
 
-The SDK cannot check one thing, because a signature is a plain `bytes` in an ABI: **whether the `bytes` after the encrypted inputs is really the signature.** For `f(externalEuint32 a, bytes data, bytes signature)` the layout says the signature is `data`, `proof` goes there, and the contract fails to verify. Keep the signature right after the encrypted inputs.
+The SDK cannot check one thing, because a signature is a plain `bytes` in an ABI: **whether the `bytes` after the encrypted inputs is really the signature.** For `f(externalEuint32 a, bytes data, bytes signature)` the layout says the signature is `data`, `proof` goes there, and the contract fails to verify. In your own contract, keep the signature right after the encrypted inputs. To call a contract that takes it in a later `bytes`, use `encryptInputs`.
 
 `proof` is a placeholder. The SDK calls your function before the signature exists, to read the values. Pass `proof` on as it is: it is not a string.
 
@@ -149,24 +163,26 @@ function add(externalEuint32 a, externalEuint32 b, bytes memory signature) exter
 
 The same holds for `encryptInputs`: its signature covers the values in the order you passed them.
 
-### When you need more control: `encryptInputs`
+### When `encryptCallArgs` refuses the function: `encryptInputs`
 
-`encryptInputs` is the lower level under `encryptCallArgs`. You choose the type of each value and place the results yourself. Use it when you need the hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
+`encryptInputs` is the lower level under `encryptCallArgs`, and not the usual way to call a contract. You choose the type of each value and place the results yourself. Use it when `encryptCallArgs` refuses the function, when you need the hashes themselves, or when you do not have the compiler's ABI.
 
 ```ts
 import { Encryptable } from '@cofhe/sdk';
 
+// send(externalEuint64 amount, address to, externalEuint64 fee, bytes signature) is one of the layouts
+// `encryptCallArgs` refuses: `to` sits between the encrypted inputs.
 // One hash per input, in order, then one signature for the whole batch.
-const [value, signature] = await client
-  .encryptInputs([Encryptable.uint32(42n)])
+const [amount, fee, signature] = await client
+  .encryptInputs([Encryptable.uint64(100n), Encryptable.uint64(1n)])
   .setConsumingContract(contractAddress) // required here: the contract that calls FHE.asEuint*; the signature only works there
   .execute();
 
 await walletClient.writeContract({
   address: contractAddress,
   abi,
-  functionName: 'setValue',
-  args: [[value], signature],
+  functionName: 'send',
+  args: [amount, to, fee, signature],
 });
 ```
 
