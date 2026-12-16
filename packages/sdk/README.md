@@ -50,7 +50,7 @@ With ethers: `const { publicClient, walletClient } = await Ethers6Adapter(provid
 
 The rule, for any contract function that takes encrypted inputs:
 
-1. Use `client.encryptCallArgs`. Pass it the plain values: it encrypts them and returns the arguments of the call ready to send. Do not encrypt the values first. It handles a function whose encrypted inputs sit next to each other, with the signature `bytes` right after them; other parameters may come before and after.
+1. Use `client.encryptCallArgs`. Pass it the plain values: it encrypts them and returns the arguments of the call ready to send. Do not encrypt the values first. It handles a function whose encrypted inputs sit next to each other, with the signature as a `bytes` parameter of its own right after them; other parameters may come before and after.
 2. For a function in any other layout, use `client.encryptInputs`. `encryptCallArgs` refuses such a function: the compiler reports it at `functionName`, with the words "Use client.encryptInputs and pass the results the way the contract takes them." Replace the call then. Do not keep both, and do not silence the error.
 
 ```solidity
@@ -102,6 +102,10 @@ function send(externalEuint64 amount, address to, externalEuint64 fee, bytes mem
 
 // Not handled: `sigA` sits between the encrypted inputs, and there are two signatures.
 function addEach(externalEuint32 a, bytes memory sigA, externalEuint32 b, bytes memory sigB) external;
+
+// Not handled: the signature is a field of the struct, not a parameter of its own.
+// struct Order { externalEuint64 amount; bytes signature; }
+function place(Order calldata order) external;
 ```
 
 `encryptCallArgs` refuses a function with encrypted inputs in any other layout, and says to use [`encryptInputs`](#when-encryptcallargs-refuses-the-function-encryptinputs) and pass the results the way the contract takes them.
