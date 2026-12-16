@@ -1,7 +1,7 @@
 import { assertType, test } from 'vitest';
 import { TestABI } from './TestABI';
-import type { CofheInputArgs, CofheInputArgsPreTransform } from 'src/encryptedInputs';
-import type { MaybeExtractArrayParameterType } from 'src/utils';
+import type { CofheInputArgs, CofheInputArgsPreTransform } from '../encryptedInputs';
+import type { MaybeExtractArrayParameterType } from '../utils';
 import type {
   ExternalAddressHash,
   ExternalBoolHash,
@@ -10,7 +10,7 @@ import type {
   ExternalUint32Hash,
   ExternalUint64Hash,
   ExternalUint8Hash,
-} from '@cofhe/sdk';
+} from '../../core/index';
 
 const hash32 = null as unknown as ExternalUint32Hash;
 const hash8 = null as unknown as ExternalUint8Hash;

@@ -1,4 +1,4 @@
-240 exports: 157 with a JSDoc, 83 without
+259 exports: 176 with a JSDoc, 83 without
 
 ## @cofhe/sdk (core/index.ts)
 type  CofheClient
@@ -90,6 +90,8 @@ type  SharingACPOptions
 value SignatureTypes
 type  StoredValueDescription
 type  UnlabelledDescription
+
+## @cofhe/sdk/abi (abi/index.ts)
 
 ## @cofhe/sdk/node (node/index.ts)
 

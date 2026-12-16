@@ -1,3 +1,13 @@
+import type { Abi } from 'abitype';
+import {
+  encryptedParameterNames,
+  extractEncryptableValues,
+  insertEncryptedValues,
+  type CofheInputArgs,
+  type CofheInputArgsPreTransform,
+  type EncryptCallProblem,
+} from '../../abi/encryptedInputs.js';
+import type { Error as CompileError } from '../../abi/utils.js';
 import { type KeysTarget, type VerifyBatchResult, zkVerifyBatch, constructZkPoKMetadata } from './zkPackProveVerify.js';
 import {
   mainThreadProvingPath,
@@ -22,6 +32,51 @@ import { isAddress } from 'viem';
 import { sleep } from '../utils.js';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { type KeysStorage } from '../keyStore.js';
+
+/**
+ * A contract call for `client.encryptCallArgs`: the contract, the ABI, the function, and the arguments as
+ * plain values. The signature argument is left out; the SDK adds it. Use the type for a call that you
+ * build before passing it on.
+ */
+export type EncryptCallArgs<TAbi extends Abi | readonly unknown[] = Abi, TFunctionName extends string = string> = {
+  /** The contract being called. Also the consuming contract, unless `setConsumingContract` says otherwise. */
+  address: `0x${string}`;
+  abi: TAbi;
+  /**
+   * The function to call. For a function `encryptCallArgs` cannot handle, this is a type no name
+   * matches, `['Error: <the reason>']`, so the compiler's error at this property shows the reason.
+   * See `EncryptCallProblem`. The ABI types report an unknown parameter type the same way.
+   */
+  functionName: [EncryptCallProblem<TAbi, TFunctionName>] extends [never]
+    ? TFunctionName
+    : TFunctionName & CompileError<EncryptCallProblem<TAbi, TFunctionName>>;
+  /**
+   * The arguments as plain values, without the signature.
+   *
+   * Left unchecked when the error is at `functionName`, so that it is the only one: for a function
+   * `encryptCallArgs` cannot handle, and for a name that is not in the ABI. Left unchecked, too, for
+   * an ABI typed as `Abi`, which the compiler cannot read: the call is then checked when it is made.
+   */
+  args: [EncryptCallProblem<TAbi, TFunctionName>] extends [never]
+    ? IsOneName<TFunctionName> extends true
+      ? Abi extends TAbi
+        ? readonly unknown[]
+        : CofheInputArgsPreTransform<TAbi, TFunctionName>
+      : readonly unknown[]
+    : readonly unknown[];
+};
+
+/**
+ * `false` for a union of names. For a name that is not in the ABI the compiler falls back to every
+ * name the ABI has, and there is then no one function to check the args against.
+ */
+type IsOneName<name extends string, all extends string = name> = [name] extends [never]
+  ? false
+  : name extends unknown
+    ? [all] extends [name]
+      ? true
+      : false
+    : never;
 
 type EncryptInputsBuilderParams<T extends EncryptableItem[]> = BaseBuilderParams & {
   inputs: [...T];
@@ -50,9 +105,14 @@ type ProvingRunContext = Required<Pick<EncryptStepCallbackContext, 'inWorker'>> 
  * digest, so no batch can be produced until the caller commits to the contract that will consume it.
  * `setConsumingContract(...)` returns the full {@link EncryptInputsBuilder}, unlocking `execute()`.
  */
-export type EncryptInputsBuilderUnset<T extends EncryptableItem[]> = Omit<EncryptInputsBuilder<T>, 'execute'>;
+export type EncryptInputsBuilderUnset<T extends EncryptableItem[], R = HashPlusProofResult<T>> = Omit<
+  EncryptInputsBuilder<T, R>,
+  'execute'
+>;
 
-export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuilder {
+export class EncryptInputsBuilder<T extends EncryptableItem[], R = HashPlusProofResult<T>> extends BaseBuilder {
+  /** Set by `forCall`: the function whose arguments this builder encrypts and returns. */
+  private call?: { abi: Abi | readonly unknown[]; functionName: string; args: unknown };
   private securityZone: number;
   private securityZoneSet: boolean;
   protected consumingContract: string | undefined;
@@ -74,6 +134,48 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     [EncryptStep.Prove]: 0,
     [EncryptStep.Verify]: 0,
   };
+
+  /**
+   * The builder for a contract call. The ABI says which arguments are encrypted: their plain values
+   * become the items to encrypt, and `execute()` resolves to the arguments with the hashes and the
+   * signature in place. The called contract is the consuming contract unless `setConsumingContract`
+   * changes it. `client.encryptCallArgs` calls this.
+   */
+  static forCall<const TAbi extends Abi | readonly unknown[], TFunctionName extends string>(
+    params: Omit<EncryptInputsBuilderParams<EncryptableItem[]>, 'inputs'>,
+    call: EncryptCallArgs<TAbi, TFunctionName>
+  ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>> {
+    const inputs = extractEncryptableValues(call.abi as Abi, call.functionName, call.args as never);
+    if (inputs.length === 0) {
+      const args = Array.isArray(call.args) ? call.args : [];
+      const encryptedParameters = encryptedParameterNames(call.abi, call.functionName, args);
+      // The function takes encrypted inputs, and every one of them was passed empty: an empty array
+      // of values, or an empty array of structs. There is nothing to sign, so there is no call to make.
+      if (encryptedParameters.length > 0) {
+        const named = encryptedParameters.map((name) => `\`${name}\``).join(', ');
+        throw new CofheError({
+          code: CofheErrorCode.InvalidArgument,
+          message: `encryptCallArgs: nothing to encrypt for "${call.functionName}": ${named} ${encryptedParameters.length === 1 ? 'is' : 'are'} empty`,
+          hint: 'Pass at least one value to encrypt. If there is nothing to send, skip the call.',
+          context: { functionName: call.functionName, emptyParameters: encryptedParameters },
+        });
+      }
+      // No encrypted parameter in the ABI almost always means an ABI without `internalType`. Sending
+      // the call as it is would put plain values where the contract expects encrypted ones, so stop here.
+      throw new CofheError({
+        code: CofheErrorCode.InvalidArgument,
+        message: `encryptCallArgs: the function "${call.functionName}" has no encrypted parameters in this ABI`,
+        hint: "Pass the JSON ABI from the compiler's output: its `internalType` fields (`externalEuint32`, ...) mark the encrypted parameters. An ABI written with `parseAbi` does not have them. For a function without encrypted inputs, call `writeContract` directly.",
+        context: { functionName: call.functionName },
+      });
+    }
+    const builder = new EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>({
+      ...params,
+      inputs,
+    });
+    builder.call = { abi: call.abi, functionName: call.functionName, args: call.args };
+    return builder.setConsumingContract(call.address);
+  }
 
   constructor(params: EncryptInputsBuilderParams<T>) {
     super({
@@ -145,9 +247,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setAccount(this: EncryptInputsBuilder<T>, account: string): EncryptInputsBuilder<T>;
-  setAccount(this: EncryptInputsBuilderUnset<T>, account: string): EncryptInputsBuilderUnset<T>;
-  setAccount(account: string): EncryptInputsBuilder<T> {
+  setAccount(this: EncryptInputsBuilder<T, R>, account: string): EncryptInputsBuilder<T, R>;
+  setAccount(this: EncryptInputsBuilderUnset<T, R>, account: string): EncryptInputsBuilderUnset<T, R>;
+  setAccount(account: string): EncryptInputsBuilder<T, R> {
     this.account = account;
     return this;
   }
@@ -170,9 +272,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setChainId(this: EncryptInputsBuilder<T>, chainId: number): EncryptInputsBuilder<T>;
-  setChainId(this: EncryptInputsBuilderUnset<T>, chainId: number): EncryptInputsBuilderUnset<T>;
-  setChainId(chainId: number): EncryptInputsBuilder<T> {
+  setChainId(this: EncryptInputsBuilder<T, R>, chainId: number): EncryptInputsBuilder<T, R>;
+  setChainId(this: EncryptInputsBuilderUnset<T, R>, chainId: number): EncryptInputsBuilderUnset<T, R>;
+  setChainId(chainId: number): EncryptInputsBuilder<T, R> {
     this.chainId = chainId;
     return this;
   }
@@ -196,9 +298,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setSecurityZone(this: EncryptInputsBuilder<T>, securityZone: number): EncryptInputsBuilder<T>;
-  setSecurityZone(this: EncryptInputsBuilderUnset<T>, securityZone: number): EncryptInputsBuilderUnset<T>;
-  setSecurityZone(securityZone: number): EncryptInputsBuilder<T> {
+  setSecurityZone(this: EncryptInputsBuilder<T, R>, securityZone: number): EncryptInputsBuilder<T, R>;
+  setSecurityZone(this: EncryptInputsBuilderUnset<T, R>, securityZone: number): EncryptInputsBuilderUnset<T, R>;
+  setSecurityZone(securityZone: number): EncryptInputsBuilder<T, R> {
     this.securityZone = securityZone;
     this.securityZoneSet = true;
     return this;
@@ -224,7 +326,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setConsumingContract(address: string): EncryptInputsBuilder<T> {
+  setConsumingContract(address: string): EncryptInputsBuilder<T, R> {
     this.consumingContract = address;
     return this;
   }
@@ -281,9 +383,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The chainable EncryptInputsBuilder instance.
    */
-  setUseWorker(this: EncryptInputsBuilder<T>, useWorker: boolean): EncryptInputsBuilder<T>;
-  setUseWorker(this: EncryptInputsBuilderUnset<T>, useWorker: boolean): EncryptInputsBuilderUnset<T>;
-  setUseWorker(useWorker: boolean): EncryptInputsBuilder<T> {
+  setUseWorker(this: EncryptInputsBuilder<T, R>, useWorker: boolean): EncryptInputsBuilder<T, R>;
+  setUseWorker(this: EncryptInputsBuilderUnset<T, R>, useWorker: boolean): EncryptInputsBuilderUnset<T, R>;
+  setUseWorker(useWorker: boolean): EncryptInputsBuilder<T, R> {
     this.useWorker = useWorker;
     return this;
   }
@@ -320,9 +422,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The EncryptInputsBuilder instance.
    */
-  onStep(this: EncryptInputsBuilder<T>, callback: EncryptStepCallbackFunction): EncryptInputsBuilder<T>;
-  onStep(this: EncryptInputsBuilderUnset<T>, callback: EncryptStepCallbackFunction): EncryptInputsBuilderUnset<T>;
-  onStep(callback: EncryptStepCallbackFunction): EncryptInputsBuilder<T> {
+  onStep(this: EncryptInputsBuilder<T, R>, callback: EncryptStepCallbackFunction): EncryptInputsBuilder<T, R>;
+  onStep(this: EncryptInputsBuilderUnset<T, R>, callback: EncryptStepCallbackFunction): EncryptInputsBuilderUnset<T, R>;
+  onStep(callback: EncryptStepCallbackFunction): EncryptInputsBuilder<T, R> {
     this.stepCallback = callback;
     return this;
   }
@@ -595,7 +697,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    *
    * @returns The encrypted inputs.
    */
-  async execute(): Promise<HashPlusProofResult<T>> {
+  async execute(): Promise<R> {
     this.resolveSecurityZone();
 
     let result: VerifyBatchResult;
@@ -605,6 +707,11 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     // On other chains, interact with CoFHE coprocessor
     else result = await this.productionExecute();
 
-    return this.buildBatchResult(result);
+    const encrypted = this.buildBatchResult(result);
+    // Plain items: R is HashPlusProofResult<T>, the hashes and the signature as they are.
+    if (!this.call) return encrypted as R;
+    // A contract call: the hashes and the signature go into their slots in the argument list.
+    const { abi, functionName, args } = this.call;
+    return insertEncryptedValues(abi as Abi, functionName, args as never, encrypted) as R;
   }
 }

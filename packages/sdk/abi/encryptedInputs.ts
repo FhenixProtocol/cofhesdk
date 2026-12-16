@@ -18,8 +18,9 @@ import {
   type ExternalUint8Hash,
   type LiteralToPrimitive,
   type Primitive,
-} from '@cofhe/sdk';
+} from '../core/types.js';
 import type { Abi, AbiFunction, AbiParameter, ExtractAbiFunction } from 'abitype';
+import { CofheError, CofheErrorCode } from '../core/error.js';
 import type { CofheAbiParametersToPrimitiveTypes } from './fhenixMap';
 import {
   extractArrayParameterType,
@@ -30,6 +31,15 @@ import {
   tupleComponentsAreNamed,
 } from './utils';
 
+/**
+ * The arguments of a contract function as the contract takes them: each encrypted parameter as its
+ * hash, and the signature argument included. This is the type of `args` in what `client.encryptCallArgs`
+ * returns. Use it to type arguments that are ready for `writeContract`.
+ *
+ * @example
+ * // function add(uint256 a, externalEuint32 b, bytes signature)
+ * type Args = CofheInputArgs<typeof abi, 'add'>; // readonly [bigint, ExternalUint32Hash, `0x${string}`]
+ */
 export type CofheInputArgs<abi extends Abi | readonly unknown[] = Abi, functionName extends string = string> = GetArgs<
   abi,
   functionName
@@ -63,33 +73,236 @@ type EncryptedInputsToInputs<T> = T extends AnyExternalHash
       };
 
 /**
- * Drops the batch-signature argument from an args tuple.
- *
- * The signature slot is the first non-`external*` parameter that follows the contiguous run of
- * `external*` parameters - `FHE.asEuintXX(hash, proof)` is a pair, so the proof sits with the
- * hashes it authenticates rather than at the end of the parameter list. Walks the ABI parameters
- * and the args tuple in lockstep and elides the arg at that position.
+ * The args of a function as a caller of `encryptCallArgs` writes them: without the signature, which the
+ * SDK fills in. A function with no encrypted inputs keeps all its args. A function whose layout is
+ * not the expected one has no valid args, so this is `never`.
  */
-type DropSignatureSlotTuple<
-  params extends readonly unknown[],
-  args extends readonly unknown[],
-  afterExternalRun extends boolean = false,
-> = params extends readonly [infer P, ...infer PRest extends readonly unknown[]]
-  ? args extends readonly [infer A, ...infer ARest extends readonly unknown[]]
-    ? P extends AbiParameter
-      ? ParamHasExternalInput<P> extends true
-        ? readonly [A, ...DropSignatureSlotTuple<PRest, ARest, true>]
-        : afterExternalRun extends true
-          ? DropSignatureSlotTuple<PRest, ARest, false>
-          : readonly [A, ...DropSignatureSlotTuple<PRest, ARest, false>]
-      : readonly [A, ...DropSignatureSlotTuple<PRest, ARest, afterExternalRun>]
-    : readonly []
-  : args;
+// prettier-ignore
+type ArgsWithoutSignature<params extends readonly AbiParameter[], args> =
+  SignatureSlotIndex<params> extends infer slot
+    ? slot extends number                  ? (args extends readonly unknown[] ? DropByIndex<args, slot> : args)
+    : slot extends 'no-encrypted-inputs'   ? args
+    : slot extends 'unknown-until-runtime' ? args
+    :                                        never
+    : never;
 
-/** Non-tuple args (e.g. `undefined`) pass through unchanged, as the previous `DropLast` did. */
-type DropSignatureSlot<params extends readonly unknown[], args> = args extends readonly unknown[]
-  ? DropSignatureSlotTuple<params, args>
-  : args;
+/**
+ * Why a function does not have the layout `encryptCallArgs` expects. The layout is stated in the README
+ * under "Which functions `encryptCallArgs` handles".
+ *
+ * - `no-encrypted-inputs`: nothing in the function is an `external*` parameter. Nothing is wrong
+ *   with it, and it needs no encryption.
+ * - `encrypted-inputs-not-adjacent`: another parameter sits between two encrypted inputs.
+ * - `no-signature-after-encrypted-inputs`: the last encrypted input is the last parameter.
+ * - `not-bytes-after-encrypted-inputs`: the parameter after the last encrypted input is not `bytes`.
+ */
+export type SignatureLayoutProblem =
+  | 'no-encrypted-inputs'
+  | 'encrypted-inputs-not-adjacent'
+  | 'no-signature-after-encrypted-inputs'
+  | 'not-bytes-after-encrypted-inputs';
+
+/**
+ * Where a function takes its signature: the index of the `bytes` parameter right after its encrypted
+ * inputs, or the reason there is no such parameter. It is worked out in the three steps below.
+ *
+ * It cannot tell whether that `bytes` really is the signature: in an ABI a signature is a plain
+ * `bytes`. For `f(externalEuint32 a, bytes data, bytes signature)` it answers 1.
+ *
+ * The result is one of three things:
+ * - a number, the index of the signature parameter;
+ * - a `SignatureLayoutProblem`, the reason the layout is not the expected one;
+ * - `'unknown-until-runtime'`, for parameters that are not a known list, such as those of an ABI
+ *   typed as `Abi`. `locateSignatureSlot` decides when the call is made.
+ *
+ * @example
+ * // function add(uint256 id, externalEuint32 a, externalEuint32 b, bytes signature, bool flag)
+ * type Slot = SignatureSlotIndex<AddInputs>; // 3
+ */
+export type SignatureSlotIndex<params extends readonly AbiParameter[]> =
+  // `params extends unknown` judges each member of a union on its own. An overloaded name gives one.
+  params extends unknown
+    ? IsListOfUnknownLength<params> extends true
+      ? // Nothing to inspect. Whether there is a signature, and where, is found when the call is made.
+        'unknown-until-runtime'
+      : SignatureIndexOrProblem<Layout<KindsOfParams<params>>>
+    : never;
+
+/**
+ * Why `encryptCallArgs` cannot handle a function, as a sentence, or `never` if it can. `encryptCallArgs` uses
+ * it to make the compiler report the sentence at the function's name.
+ *
+ * An overloaded name is handled when at least one of its overloads has the expected layout.
+ *
+ * @example
+ * // function missing(externalEuint32 amount)
+ * type Problem = EncryptCallProblem<typeof abi, 'missing'>;
+ * // 'encryptCallArgs cannot handle "missing": no parameter follows its encrypted inputs to take the signature'
+ */
+export type EncryptCallProblem<
+  abi extends Abi | readonly unknown[],
+  functionName extends string,
+  abiFunction extends AbiFunction = abi extends Abi ? ExtractAbiFunction<abi, functionName> : AbiFunction,
+> =
+  SignatureSlotIndex<abiFunction['inputs']> extends infer slot
+    ? // Is every answer a problem? For an overloaded name there is one answer per overload.
+      [Exclude<slot, SignatureLayoutProblem>] extends [never]
+      ? slot extends SignatureLayoutProblem
+        ? LayoutProblemInWords<functionName, slot>
+        : never
+      : never
+    : never;
+
+/** What is wrong with the function, for each `SignatureLayoutProblem`. Ends a sentence that names the function. */
+const LAYOUT_PROBLEM_IN_WORDS = {
+  'no-encrypted-inputs': 'it has no encrypted inputs',
+  'encrypted-inputs-not-adjacent': 'another parameter sits between two of its encrypted inputs',
+  'no-signature-after-encrypted-inputs': 'no parameter follows its encrypted inputs to take the signature',
+  'not-bytes-after-encrypted-inputs':
+    'the parameter after its encrypted inputs is not `bytes`, so it cannot take the signature',
+} as const satisfies Record<SignatureLayoutProblem, string>;
+
+const USE_ENCRYPT_INPUTS = 'Use client.encryptInputs and place the results in the args yourself.';
+
+/** What to do instead, for each `SignatureLayoutProblem`. */
+const WHAT_TO_DO_INSTEAD = {
+  'no-encrypted-inputs':
+    "Call the contract directly. If the function does take encrypted inputs, pass the ABI from the compiler's output.",
+  'encrypted-inputs-not-adjacent': USE_ENCRYPT_INPUTS,
+  'no-signature-after-encrypted-inputs': USE_ENCRYPT_INPUTS,
+  'not-bytes-after-encrypted-inputs': USE_ENCRYPT_INPUTS,
+} as const satisfies Record<SignatureLayoutProblem, string>;
+
+/** The section of the guide shipped with the package that covers these refusals. */
+const LAYOUT_GUIDE = 'node_modules/@cofhe/sdk/skills/cofhe-errors/SKILL.md#encryptcallargs-cannot-handle-a-function';
+
+/**
+ * A `SignatureLayoutProblem` as the compiler shows it: what is wrong with the function, what to do
+ * instead, and where the guide is. Built from the same words as the error thrown at runtime.
+ */
+type LayoutProblemInWords<
+  functionName extends string,
+  problem extends SignatureLayoutProblem,
+> = `encryptCallArgs cannot handle "${functionName}": ${(typeof LAYOUT_PROBLEM_IN_WORDS)[problem]}. ${(typeof WHAT_TO_DO_INSTEAD)[problem]} Guide: ${typeof LAYOUT_GUIDE}`;
+
+// Step 1. Say what kind each parameter is.
+
+/** What a parameter is, as far as the layout goes. */
+type ParamKind = 'encrypted' | 'bytes' | 'other';
+
+// prettier-ignore
+type KindOfParam<param extends AbiParameter> =
+  ParamHasExternalInput<param> extends true ? 'encrypted'
+  : param['type'] extends 'bytes'           ? 'bytes'
+  :                                           'other';
+
+/**
+ * The parameters of a function as a list of kinds.
+ *
+ * @example
+ * // function add(uint256 id, externalEuint32 a, externalEuint32 b, bytes signature, bool flag)
+ * type Kinds = KindsOfParams<AddInputs>; // readonly ['other', 'encrypted', 'encrypted', 'bytes', 'other']
+ */
+type KindsOfParams<params extends readonly AbiParameter[]> = {
+  [index in keyof params]: params[index] extends AbiParameter ? KindOfParam<params[index]> : never;
+};
+
+// Step 2. Cut the kinds into what comes before the encrypted inputs, the encrypted inputs, and what comes after.
+
+type LayoutParts = {
+  before: readonly unknown[];
+  encrypted: readonly unknown[];
+  after: readonly unknown[];
+};
+
+/**
+ * A list of kinds cut into three parts: what comes before the first encrypted input, the encrypted
+ * inputs that follow one another from there, and everything after them.
+ *
+ * @example
+ * // ['other', 'encrypted', 'encrypted', 'bytes', 'other']
+ * // { before: ['other']; encrypted: ['encrypted', 'encrypted']; after: ['bytes', 'other'] }
+ */
+type Layout<kinds extends readonly unknown[]> =
+  AfterLeading<kinds, 'bytes' | 'other'> extends infer fromFirstEncrypted extends readonly unknown[]
+    ? {
+        before: Leading<kinds, 'bytes' | 'other'>;
+        encrypted: Leading<fromFirstEncrypted, 'encrypted'>;
+        after: AfterLeading<fromFirstEncrypted, 'encrypted'>;
+      }
+    : never;
+
+// Step 3. Read the answer off the three parts.
+
+/**
+ * The layout rule, one outcome per line. The first line that applies decides.
+ *
+ * The result is one of two things:
+ * - a number, the index of the signature parameter, when the layout is the expected one;
+ * - a `SignatureLayoutProblem`, the reason, when it is not.
+ *
+ * `locateSignatureSlot` is the same list at runtime.
+ *
+ * @example
+ * // { before: ['other']; encrypted: ['encrypted', 'encrypted']; after: ['bytes', 'other'] }  ->  3
+ * // { before: []; encrypted: ['encrypted']; after: ['other'] }  ->  'not-bytes-after-encrypted-inputs'
+ */
+// prettier-ignore
+type SignatureIndexOrProblem<layout extends LayoutParts> =
+  // No parameter is encrypted.
+    layout['encrypted'] extends readonly []            ? 'no-encrypted-inputs'
+  // Another encrypted input comes later, so something sits between two of them.
+  : 'encrypted' extends layout['after'][number]        ? 'encrypted-inputs-not-adjacent'
+  // Nothing comes after the encrypted inputs.
+  : layout['after'] extends readonly []                ? 'no-signature-after-encrypted-inputs'
+  // A `bytes` comes right after them: the signature. The result is its index, a number: as many as there are parameters before it.
+  : StartsWith<layout['after'], 'bytes'> extends true  ? CountOf<layout['before'], layout['encrypted']>
+  // Something else comes right after them.
+  :                                                      'not-bytes-after-encrypted-inputs';
+
+// Small helpers for the steps above.
+
+/** The elements at the start of a tuple that are `kind`. */
+type Leading<kinds extends readonly unknown[], kind> = kinds extends readonly [infer first, ...infer rest]
+  ? first extends kind
+    ? [first, ...Leading<rest, kind>]
+    : []
+  : [];
+
+/** A tuple without the elements at its start that are `kind`. */
+type AfterLeading<kinds extends readonly unknown[], kind> = kinds extends readonly [infer first, ...infer rest]
+  ? first extends kind
+    ? AfterLeading<rest, kind>
+    : kinds
+  : [];
+
+/** Does the list start with `kind`? */
+type StartsWith<kinds extends readonly unknown[], kind> = kinds extends readonly [kind, ...unknown[]] ? true : false;
+
+/**
+ * How many elements two lists have together, as a number: 3 for `['other']` and
+ * `['encrypted', 'encrypted']`. Types cannot add, so the lists are joined and the length of the
+ * result is read.
+ */
+type CountOf<first extends readonly unknown[], second extends readonly unknown[]> = [...first, ...second]['length'];
+
+/**
+ * Is this a general list, such as `AbiParameter[]`, and not a known one, such as the parameters of a
+ * function in an ABI written `as const`? A known list has an exact length, 5 for instance. A general
+ * one has the length `number`. An ABI typed as `Abi` or read from a file at runtime gives general lists.
+ */
+type IsListOfUnknownLength<list extends readonly unknown[]> = number extends list['length'] ? true : false;
+
+/** A tuple without the element at `index`. */
+type DropByIndex<
+  tuple extends readonly unknown[],
+  index extends number,
+  counter extends readonly unknown[] = [],
+> = tuple extends readonly [infer head, ...infer rest]
+  ? counter['length'] extends index
+    ? readonly [...rest]
+    : readonly [head, ...DropByIndex<rest, index, [...counter, unknown]>]
+  : tuple;
 
 const EXTERNAL_INPUT_INTERNAL_TYPES = [
   'externalEbool',
@@ -132,21 +345,21 @@ type ParamsHaveExternalInput<params extends readonly AbiParameter[]> = params ex
   : false;
 
 /**
- * Pre-transform args for a function ABI: the raw plain values a caller supplies before encryption.
+ * The args of a function as a caller of `encryptCallArgs` writes them: plain values where the contract
+ * takes encrypted ones, and no signature. The SDK encrypts the values and fills in the signature.
  *
- * If the function has one or more `external*` (encrypted) inputs, the plain `bytes` parameter
- * immediately following them is the shared batch signature slot - the caller never supplies it
- * directly (the SDK injects it after encryption), so it's dropped from this type entirely.
+ * `never` for a function whose layout is not the one `encryptCallArgs` expects: see
+ * `SignatureLayoutProblem`.
+ *
+ * @example
+ * // function add(uint256 a, externalEuint32 b, bytes signature)
+ * type Args = CofheInputArgsPreTransform<typeof abi, 'add'>; // readonly [bigint, bigint | string]
  */
 export type CofheInputArgsPreTransform<
   abi extends Abi | readonly unknown[] = Abi,
   functionName extends string = string,
   abiFunction extends AbiFunction = abi extends Abi ? ExtractAbiFunction<abi, functionName> : AbiFunction,
-> = EncryptedInputsToInputs<
-  ParamsHaveExternalInput<abiFunction['inputs']> extends true
-    ? DropSignatureSlot<abiFunction['inputs'], CofheInputArgs<abi, functionName>>
-    : CofheInputArgs<abi, functionName>
->;
+> = EncryptedInputsToInputs<ArgsWithoutSignature<abiFunction['inputs'], CofheInputArgs<abi, functionName>>>;
 
 /// GetArgs from abitype (not exported from abitype)
 type GetArgs<
@@ -196,6 +409,22 @@ function getInputFunction(abi: readonly unknown[], functionName: string, args: r
     );
   }
   return candidates[0];
+}
+
+/**
+ * The names of a function's parameters that are encrypted inputs, in order. A parameter without a
+ * name is given by its position, as `#2`. Empty for a function with no encrypted inputs.
+ * `args` picks the overload, as it does for `extractEncryptableValues`.
+ */
+export function encryptedParameterNames(
+  abi: readonly unknown[],
+  functionName: string,
+  args: readonly unknown[]
+): string[] {
+  const inputs = getInputFunction(abi, functionName, args)?.inputs ?? [];
+  return inputs.flatMap((input, index) =>
+    paramHasExternalInput(input) ? [input.name ? input.name : `#${index}`] : []
+  );
 }
 
 function paramHasExternalInput(param: AbiParameter): boolean {
@@ -269,8 +498,7 @@ export function extractEncryptableValues<TAbi extends Abi, TFunctionName extends
     throw new Error(`Function ${functionName} not found in ABI`);
   }
 
-  const hasExternalInputs = inputs.some((input) => paramHasExternalInput(input));
-  const signatureSlotIndex = findSignatureSlotIndex(inputs, hasExternalInputs, functionName);
+  const signatureSlotIndex = findSignatureSlotIndex(inputs, functionName);
 
   // Collect encrypted values as EncryptableItem objects in order (flat array)
   const encryptableItems: EncryptableItem[] = [];
@@ -354,46 +582,55 @@ export function extractEncryptableValues<TAbi extends Abi, TFunctionName extends
   return encryptableItems;
 }
 
+function kindOfParam(param: AbiParameter): ParamKind {
+  if (paramHasExternalInput(param)) return 'encrypted';
+  return param.type === 'bytes' ? 'bytes' : 'other';
+}
+
+/** How many elements at the start of a list pass the test. */
+function countLeading<T>(items: readonly T[], test: (item: T) => boolean): number {
+  const firstFailing = items.findIndex((item) => !test(item));
+  return firstFailing === -1 ? items.length : firstFailing;
+}
+
 /**
- * Index of the shared batch-signature parameter: the plain `bytes` immediately after the
- * contiguous run of `external*` parameters. Returns -1 when the function has no encrypted inputs.
- *
- * The proof pairs with the hashes it authenticates (`FHE.asEuintXX(hash, proof)`), so it does not
- * have to be the last parameter - anything may follow it.
+ * Where a function takes its signature: the index of the `bytes` parameter right after its encrypted
+ * inputs, or the reason there is no such parameter. The type `SignatureSlotIndex` at runtime: the
+ * same three parts, and the same outcomes in the same order.
  */
-function findSignatureSlotIndex(
-  inputs: readonly AbiParameter[],
-  hasExternalInputs: boolean,
-  functionName: string
-): number {
-  if (!hasExternalInputs) return -1;
+export function locateSignatureSlot(inputs: readonly AbiParameter[]): number | SignatureLayoutProblem {
+  const kinds = inputs.map(kindOfParam);
+  const before = countLeading(kinds, (kind) => kind !== 'encrypted');
+  const encrypted = countLeading(kinds.slice(before), (kind) => kind === 'encrypted');
+  const after = kinds.slice(before + encrypted);
 
-  const externalIndices = inputs.reduce<number[]>((acc, input, index) => {
-    if (paramHasExternalInput(input)) acc.push(index);
-    return acc;
-  }, []);
+  if (encrypted === 0) return 'no-encrypted-inputs';
+  if (after.includes('encrypted')) return 'encrypted-inputs-not-adjacent';
+  if (after.length === 0) return 'no-signature-after-encrypted-inputs';
+  if (after[0] === 'bytes') return before + encrypted;
+  return 'not-bytes-after-encrypted-inputs';
+}
 
-  const first = externalIndices[0]!;
-  const last = externalIndices[externalIndices.length - 1]!;
-  if (last - first + 1 !== externalIndices.length) {
-    throw new Error(
-      `Function ${functionName} has encrypted (external*) inputs at non-adjacent positions ` +
-        `(${externalIndices.join(', ')}). They share one batch signature, so they must be contiguous ` +
-        `with the 'bytes' signature parameter immediately after them`
-    );
-  }
+/**
+ * The index of the signature parameter, or -1 for a function with no encrypted inputs. Throws for a
+ * function whose layout is not the expected one.
+ */
+function findSignatureSlotIndex(inputs: readonly AbiParameter[], functionName: string): number {
+  const slot = locateSignatureSlot(inputs);
+  if (typeof slot === 'number') return slot;
+  // Not an error here: the caller decides what a function without encrypted inputs means.
+  if (slot === 'no-encrypted-inputs') return -1;
 
-  const slotIndex = last + 1;
-  const slot = inputs[slotIndex];
-  if (slot?.type !== 'bytes') {
-    throw new Error(
-      `Function ${functionName} has encrypted (external*) inputs, so the parameter immediately after ` +
-        `them must be a plain 'bytes' parameter to receive the shared batch signature - found ` +
-        `'${slot?.type ?? 'nothing'}' at position ${slotIndex} instead`
-    );
-  }
-
-  return slotIndex;
+  throw new CofheError({
+    code: CofheErrorCode.InvalidArgument,
+    message: `encryptCallArgs cannot handle "${functionName}": ${LAYOUT_PROBLEM_IN_WORDS[slot]}`,
+    hint: WHAT_TO_DO_INSTEAD[slot],
+    context: {
+      functionName,
+      reason: slot,
+      parameters: inputs.map((input) => input.internalType ?? input.type),
+    },
+  });
 }
 
 /**
@@ -427,8 +664,8 @@ export function insertEncryptedValues<TAbi extends Abi, TFunctionName extends st
     throw new Error(`Function ${functionName} not found in ABI`);
   }
 
-  const hasExternalInputs = inputs.some((input) => paramHasExternalInput(input));
-  const signatureSlotIndex = findSignatureSlotIndex(inputs, hasExternalInputs, functionName);
+  const signatureSlotIndex = findSignatureSlotIndex(inputs, functionName);
+  const hasExternalInputs = signatureSlotIndex !== -1;
 
   const hashes = hasExternalInputs ? encryptedResult.slice(0, -1) : [];
   const signature = hasExternalInputs ? encryptedResult[encryptedResult.length - 1] : undefined;

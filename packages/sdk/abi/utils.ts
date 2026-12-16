@@ -17,6 +17,11 @@ import type {
   SolidityTuple,
 } from 'abitype';
 
+/**
+ * The result of a contract read as viem returns it, before the encrypted outputs are wrapped: an
+ * `euint32` output is still a plain `bytes32`. It is the type of the `data` argument of
+ * `transformEncryptedReturnTypes`; use it to type a raw read result that you pass there.
+ */
 export type ContractReturnType<
   abi extends Abi | readonly unknown[] = Abi,
   functionName extends string = string,

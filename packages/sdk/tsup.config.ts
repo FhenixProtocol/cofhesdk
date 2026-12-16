@@ -6,6 +6,7 @@ export default defineConfig({
     adapters: 'adapters/index.ts',
     chains: 'chains/index.ts',
     acps: 'acps/index.ts',
+    abi: 'abi/index.ts',
     node: 'node/index.ts',
     web: 'web/index.ts',
     'zkProve.worker': 'web/zkProve.worker.ts',

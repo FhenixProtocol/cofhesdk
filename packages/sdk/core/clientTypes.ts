@@ -1,9 +1,15 @@
 // TODO: Extract client types to its own file, keep this one as primitives
-import { type Hex, type PublicClient, type WalletClient } from 'viem';
+import { type ContractFunctionName, type Hex, type PublicClient, type WalletClient } from 'viem';
 import { type CofheConfig } from './config.js';
 import { type DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
 import { type DecryptForTxBuilderUnset } from './decrypt/decryptForTxBuilder.js';
-import { type EncryptInputsBuilderUnset } from './encrypt/encryptInputsBuilder.js';
+import {
+  type EncryptInputsBuilder,
+  type EncryptInputsBuilderUnset,
+  type EncryptCallArgs,
+} from './encrypt/encryptInputsBuilder.js';
+import type { Abi } from 'abitype';
+import type { CofheInputArgs } from '../abi/encryptedInputs.js';
 import { type ProvingParams } from './encrypt/provingPaths.js';
 import { type ZkBuilderAndCrsGenerator, type ProvingWorker } from './encrypt/zkPackProveVerify.js';
 import { type FheKeyDeserializer } from './fetchKeys.js';
@@ -52,6 +58,10 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    */
   disconnect(): void;
   /**
+   * The lower-level way to encrypt: you choose the type of each value and place the results yourself.
+   * To encrypt the arguments of a contract call, prefer `encryptCallArgs`. Use this when you need the
+   * hashes themselves, do not have the compiler's ABI, or build the argument list yourself.
+   *
    * Encrypts values so a contract can take them as `externalEuint*` / `externalEbool` /
    * `externalEaddress` arguments. Returns a builder; `.execute()` resolves to one hash per input, in
    * input order, followed by the single signature that covers the whole batch.
@@ -74,6 +84,33 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    * rejects the proof. `error.hint` names the fix.
    */
   encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
+  /**
+   * The way to send encrypted inputs to a contract. Pass the call (the contract, the ABI, the function
+   * name) with the arguments as plain values and without the signature argument. The SDK finds the
+   * encrypted parameters in the ABI, encrypts them, and returns the arguments ready to send: the same
+   * list, with a hash in place of each encrypted value and the signature in its position.
+   *
+   * `abi` must be the JSON ABI from the compiler's output: its `internalType` fields mark the encrypted
+   * parameters.
+   *
+   * The called contract is taken as the consuming contract. If another contract calls `FHE.asEuint*`
+   * with these inputs, name it with `.setConsumingContract(...)`.
+   *
+   * @example
+   * const args = await client
+   *   .encryptCallArgs({ address, abi, functionName: 'add', args: [100n, 42n] })
+   *   .execute();
+   * await walletClient.writeContract({ address, abi, functionName: 'add', args });
+   *
+   * @throws {CofheError} `INVALID_ARGUMENT` when the function has no encrypted parameters in the ABI,
+   * or a value does not fit its type. Otherwise as `encryptInputs`.
+   */
+  encryptCallArgs<
+    const TAbi extends Abi | readonly unknown[],
+    TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
+  >(
+    call: EncryptCallArgs<TAbi, TFunctionName>
+  ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>>;
   /**
    * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
    */

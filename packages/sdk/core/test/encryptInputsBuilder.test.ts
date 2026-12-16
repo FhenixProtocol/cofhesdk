@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest';
 import { EncryptInputsBuilder } from '../encrypt/encryptInputsBuilder.js';
 import {
   type EncryptableItem,
   FheTypes,
   Encryptable,
   type EncryptableUint128,
+  type ExternalUint32Hash,
   EncryptStep,
   type EncryptStepCallbackContext,
   type TfheInitializer,
@@ -16,6 +17,7 @@ import { type CofheConfig, createCofheConfigBase } from '../config.js';
 import { type ProvingWorker, type ZkBuilderAndCrsGenerator } from '../encrypt/zkPackProveVerify.js';
 import { type KeysStorage, createKeysStore } from '../keyStore.js';
 import { type FheKeyDeserializer } from '../fetchKeys.js';
+import { TestABI } from '../../abi/test/TestABI.js';
 
 const MockZkVerifierUrl = 'http://localhost:3001';
 
@@ -520,6 +522,145 @@ describe('EncryptInputsBuilder', () => {
         // Rejected before initTfhe, so no step (and no proving) ever started.
         expect(steps, notAnAddress).not.toHaveBeenCalled();
       }
+    });
+  });
+
+  describe('for a contract call', () => {
+    const tokenAddress = '0xbeefbeefbeefbeefbeefbeefbeefbeefbeefbeef';
+
+    // function fnBlendedInputsIncludingEncryptedInput(uint256 value, externalEuint32 inNumber, bytes inputProof)
+    it('returns the arguments, with the hash and the signature in place', async () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+
+      // What the plain form returns for the same value: the hash and the signature.
+      const [hash, signature] = await new EncryptInputsBuilder({ ...params, inputs: [Encryptable.uint32(200n)] })
+        .setConsumingContract(tokenAddress)
+        .execute();
+
+      // The caller passes the plain values: `value` and `inNumber`. No signature argument, and no
+      // setConsumingContract: the called contract is the consuming contract.
+      const args = await EncryptInputsBuilder.forCall(params, {
+        address: tokenAddress,
+        abi: TestABI,
+        functionName: 'fnBlendedInputsIncludingEncryptedInput',
+        args: [500n, 200n],
+      }).execute();
+
+      // The arguments are typed from the ABI: uint256, externalEuint32, bytes.
+      expectTypeOf(args).toEqualTypeOf<readonly [bigint, ExternalUint32Hash, `0x${string}`]>();
+      // `value` is untouched; `inNumber` became its hash; the signature fills `inputProof`.
+      expect(args).toEqual([500n, hash, signature]);
+    });
+
+    it('signs for another consuming contract when one is set', async () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      const otherContract = '0x00000000000000000000000000000000000000aa';
+      const call = {
+        address: tokenAddress,
+        abi: TestABI,
+        functionName: 'fnEncryptedInput',
+        args: [5n],
+      } as const;
+
+      // The signature is bound to the consuming contract, so the plain form shows what to expect.
+      const signatureFor = async (consumingContract: string) =>
+        (
+          await new EncryptInputsBuilder({ ...params, inputs: [Encryptable.uint32(5n)] })
+            .setConsumingContract(consumingContract)
+            .execute()
+        )[1];
+
+      const byDefault = await EncryptInputsBuilder.forCall(params, call).execute();
+      const overridden = await EncryptInputsBuilder.forCall(params, call).setConsumingContract(otherContract).execute();
+
+      expect(byDefault[1]).toEqual(await signatureFor(tokenAddress));
+      expect(overridden[1]).toEqual(await signatureFor(otherContract));
+      expect(overridden[1]).not.toEqual(byDefault[1]);
+    });
+
+    it('refuses a function that has no encrypted parameters in the ABI', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      // What a hand-written ABI looks like to the SDK: no `externalEuint32` to find.
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          // @ts-expect-error the compiler refuses this function too: it has no encrypted inputs
+          functionName: 'fnNoEncryptedInputs',
+          args: [5],
+        })
+      ).toThrow(expect.objectContaining({ code: CofheErrorCode.InvalidArgument }));
+    });
+
+    it('refuses a call whose encrypted array is empty, and names the array, not the ABI', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      // function fnArrayContainsEncryptedInput(externalEuint32[] inEuint32Array, bytes inputProof)
+      const call = () =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnArrayContainsEncryptedInput',
+          args: [[]],
+        });
+      expect(call).toThrow(
+        expect.objectContaining({
+          code: CofheErrorCode.InvalidArgument,
+          shortMessage:
+            'encryptCallArgs: nothing to encrypt for "fnArrayContainsEncryptedInput": `inEuint32Array` is empty',
+          context: { functionName: 'fnArrayContainsEncryptedInput', emptyParameters: ['inEuint32Array'] },
+        })
+      );
+      expect(call).not.toThrow(/no encrypted parameters in this ABI/);
+    });
+
+    it('refuses a call whose array of structs with encrypted fields is empty', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      // function fnStructArrayContainsEncryptedInput(ContainsEncryptedInput[] orders, bytes inputProof)
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnStructArrayContainsEncryptedInput',
+          args: [[]],
+        })
+      ).toThrow(expect.objectContaining({ context: expect.objectContaining({ emptyParameters: ['orders'] }) }));
+    });
+
+    it('accepts an empty encrypted array when another encrypted input has a value', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      // function fnMixedFormsSideBySide(externalEuint32 a, ContainsEncryptedInput s, externalEuint32[] xs, bytes inputProof)
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          functionName: 'fnMixedFormsSideBySide',
+          args: [1n, { value: 2n, encryptedInput: 3n }, []],
+        })
+      ).not.toThrow();
+    });
+
+    it('still blames the ABI for a function with no encrypted parameters', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      expect(() =>
+        EncryptInputsBuilder.forCall(params, {
+          address: tokenAddress,
+          abi: TestABI,
+          // @ts-expect-error the compiler refuses this function too: it has no encrypted inputs
+          functionName: 'fnNoEncryptedInputs',
+          args: [5],
+        })
+      ).toThrow(/has no encrypted parameters in this ABI/);
+    });
+
+    it('rejects a plain value of the wrong type at compile time', () => {
+      const { inputs: _inputs, ...params } = createDefaultParams();
+      EncryptInputsBuilder.forCall(params, {
+        address: tokenAddress,
+        abi: TestABI,
+        functionName: 'fnBlendedInputsIncludingEncryptedInput',
+        // @ts-expect-error inNumber is a uint32: a bigint or a string, not a boolean
+        args: [500n, true],
+      });
     });
   });
 

@@ -2,9 +2,13 @@ import type { CreateSelfACPOptions, CreateSharingACPOptions, ImportSharedACPOpti
 import { decodeShareMetadata, shareAppKey, verifyShareLabels } from '@/acps';
 
 import { createStore } from 'zustand/vanilla';
-import { type Hex, type PublicClient, type WalletClient } from 'viem';
+import { type ContractFunctionName, type Hex, type PublicClient, type WalletClient } from 'viem';
 import { CofheError, CofheErrorCode } from './error.js';
-import { EncryptInputsBuilder, type EncryptInputsBuilderUnset } from './encrypt/encryptInputsBuilder.js';
+import {
+  EncryptInputsBuilder,
+  type EncryptInputsBuilderUnset,
+  type EncryptCallArgs,
+} from './encrypt/encryptInputsBuilder.js';
 import { createKeysStore } from './keyStore.js';
 import { acps } from './acps.js';
 import { DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
@@ -21,6 +25,8 @@ import type {
 import { FheTypeValueUtype, FheTypeValues } from './types.js';
 import type { EncryptableItem, FheTypes, FheTypeValue, FheTypeValueUtypeMap } from './types.js';
 import type { CofheConfig } from './config.js';
+import type { Abi } from 'abitype';
+import type { CofheInputArgs } from '../abi/encryptedInputs.js';
 import { type MocksRequestFn } from './mockClients.js';
 
 export const InitialConnectStore: CofheClientConnectionState = {
@@ -167,11 +173,10 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
   const getMocksRequestFn = (): MocksRequestFn | undefined =>
     opts.config._internal?.mocksRequestFn ?? connectStore.getState().publicClient?.request;
 
-  function encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]> {
+  /** What every encrypt builder is created with: the connection, the config and the proving parts. */
+  function encryptBuilderParams() {
     const state = connectStore.getState();
-
-    return new EncryptInputsBuilder({
-      inputs,
+    return {
       account: state.account ?? undefined,
       chainId: state.chainId ?? undefined,
 
@@ -182,7 +187,20 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
       keysStorage,
 
       _mocksRequestFn: getMocksRequestFn(),
-    });
+    };
+  }
+
+  function encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]> {
+    return new EncryptInputsBuilder({ ...encryptBuilderParams(), inputs });
+  }
+
+  function encryptCallArgs<
+    const TAbi extends Abi | readonly unknown[],
+    TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'>,
+  >(
+    call: EncryptCallArgs<TAbi, TFunctionName>
+  ): EncryptInputsBuilder<EncryptableItem[], CofheInputArgs<TAbi, TFunctionName>> {
+    return EncryptInputsBuilder.forCall(encryptBuilderParams(), call);
   }
 
   /** `'uint64'` -> `FheTypes.Uint64`; an `FheTypes` member passes through. */
@@ -508,6 +526,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     connect,
     disconnect,
     encryptInputs,
+    encryptCallArgs,
     decryptForView,
     /**
      * @deprecated Use `decryptForView` instead. Kept for backward compatibility.

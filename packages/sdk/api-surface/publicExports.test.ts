@@ -25,6 +25,7 @@ const ENTRY_SOURCES: Record<string, string> = {
   './adapters': 'adapters/index.ts',
   './chains': 'chains/index.ts',
   './acps': 'acps/index.ts',
+  './abi': 'abi/index.ts',
   './node': 'node/index.ts',
   './web': 'web/index.ts',
 };
