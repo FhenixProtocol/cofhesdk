@@ -1,10 +1,8 @@
 import { defineConfig } from 'tsup';
 
 const DECLARATIONS_BANNER = `/**
- * @cofhe/sdk. To call a contract function that takes encrypted inputs, use client.encryptCallArgs: pass
- * it the plain values and it encrypts them. Do not encrypt them first with client.encryptInputs: that
- * one is only for a function client.encryptCallArgs refuses.
- * Start with README.md in this package (node_modules/@cofhe/sdk/README.md), which has the examples.
+ * @cofhe/sdk. Start with README.md in this package (node_modules/@cofhe/sdk/README.md): it shows, with
+ * examples, how to encrypt the inputs of a contract call, send them and decrypt the result.
  */`;
 
 export default defineConfig({
