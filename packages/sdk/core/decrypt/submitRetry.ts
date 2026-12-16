@@ -1,8 +1,22 @@
 import { CofheError, CofheErrorCode } from '../error.js';
 import { mapApiErrorCodeToCofheErrorCode, parseApiErrorResponseBody } from './apiError.js';
 
+/**
+ * Wait before sending a submit again after a 204: random in the upper half of a 1 s window the first
+ * time and of a 2 s window after that, so 0.5–1 s, then 1–2 s. Clients that got a 204 together, for
+ * example while the network sheds load, do not all come back at the same moment. The windows stay
+ * short because a ciphertext usually becomes ready within seconds. The wait never runs past
+ * `remainingMs`, the time left in the caller's budget.
+ */
+export function submitRetryDelayMs(firstWait: boolean, remainingMs: number): number {
+  return Math.min((firstWait ? 500 : 1000) * (1 + Math.random()), remainingMs);
+}
+
 /** No retry of an access-denied answer unless the caller asks for one. */
 export const DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS = 0;
+
+/** Wait between two access-denied retries. */
+export const ACCESS_DENIED_RETRY_INTERVAL_MS = 1000;
 
 export type SubmitRetryableStatus = 204;
 
@@ -107,7 +121,7 @@ export function throwIfSubmitRetryTimedOut(params: {
   const { operationLabel, errorCode, status, elapsedMs, overallTimeoutMs, thresholdNetworkUrl, body, attemptIndex } =
     params;
 
-  if (elapsedMs > overallTimeoutMs) {
+  if (elapsedMs >= overallTimeoutMs) {
     throw new CofheError({
       code: errorCode,
       message: `${operationLabel} result was not ready after retrying for ${overallTimeoutMs}ms`,

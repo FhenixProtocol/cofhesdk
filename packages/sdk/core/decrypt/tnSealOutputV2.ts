@@ -3,15 +3,17 @@ import { cofheFetch } from '../debug.js';
 
 import { CofheError, CofheErrorCode } from '../error.js';
 import { type DecryptPollCallbackFunction } from '../types.js';
+import { sleep } from '../utils.js';
 import {
+  ACCESS_DENIED_RETRY_INTERVAL_MS,
   classifySubmitResponse,
   normalizeAccessDeniedRetryTimeoutMs,
   shouldRetryAccessDenied,
+  submitRetryDelayMs,
   throwIfSubmitRetryTimedOut,
 } from './submitRetry.js';
 
 const SEAL_OUTPUT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes total across submit retries
-const SUBMIT_RETRY_INTERVAL_MS = 1000; // 1 second
 
 // V2 API response types
 type SealOutputSubmitResponse = {
@@ -129,6 +131,8 @@ async function submitSealOutputRequest(
     acp,
   };
   let attemptIndex = 0;
+  // Only a 204 ends the shorter first wait; an access-denied retry has its own fixed interval.
+  let firstNotReadyWait = true;
 
   for (;;) {
     let response: Response;
@@ -176,10 +180,10 @@ async function submitSealOutputRequest(
           requestId: '',
           attemptIndex,
           elapsedMs,
-          intervalMs: SUBMIT_RETRY_INTERVAL_MS,
+          intervalMs: ACCESS_DENIED_RETRY_INTERVAL_MS,
           timeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
         });
-        await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_INTERVAL_MS));
+        await sleep(ACCESS_DENIED_RETRY_INTERVAL_MS);
         attemptIndex += 1;
         continue;
       }
@@ -237,16 +241,18 @@ async function submitSealOutputRequest(
       attemptIndex,
     });
 
+    const delayMs = submitRetryDelayMs(firstNotReadyWait, SEAL_OUTPUT_TIMEOUT_MS - elapsedMs);
     onPoll?.({
       operation: 'sealoutput',
       requestId: '',
       attemptIndex,
       elapsedMs,
-      intervalMs: SUBMIT_RETRY_INTERVAL_MS,
+      intervalMs: delayMs,
       timeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
     });
 
-    await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_INTERVAL_MS));
+    await sleep(delayMs);
+    firstNotReadyWait = false;
     attemptIndex += 1;
   }
 }

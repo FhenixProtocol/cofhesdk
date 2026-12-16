@@ -17,6 +17,8 @@ describe('decrypt request retries and onPoll', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    // Middle of each jitter window: a first 204 waits 750 ms.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
   });
 
   afterEach(() => {
@@ -96,12 +98,12 @@ describe('decrypt request retries and onPoll', () => {
         operation: 'decrypt',
         requestId: '',
         attemptIndex: 0,
-        intervalMs: 1000,
+        intervalMs: 750,
         timeoutMs: 5 * 60 * 1000,
       })
     );
 
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(750);
     await promise;
 
     expect(onPoll).toHaveBeenCalledTimes(1);
@@ -172,7 +174,7 @@ describe('decrypt request retries and onPoll', () => {
     expect(onPoll).not.toHaveBeenCalled();
   });
 
-  it('tnDecryptV2 retries not_publicly_allowed inside the access-denied retry window, then returns the result', async () => {
+  it('tnDecryptV2 retries not_publicly_allowed inside the access-denied retry window, then waits a first 204 window, then returns the result', async () => {
     const onPoll = vi.fn();
     let calls = 0;
     const fetchMock = vi.fn(async (url: string, options?: any) => {
@@ -184,6 +186,16 @@ describe('decrypt request retries and onPoll', () => {
             ok: false,
             status: 403,
             json: async () => ({ error: 'not_publicly_allowed' }),
+          });
+        }
+        // Then the result is not ready yet, once.
+        if (calls === 3) {
+          return makeMockResponse({
+            ok: true,
+            status: 204,
+            json: async () => {
+              throw new Error('json() should not be called for 204 submit responses');
+            },
           });
         }
         return makeMockResponse({
@@ -212,13 +224,15 @@ describe('decrypt request retries and onPoll', () => {
       accessDeniedRetryTimeoutMs: 30_000,
     });
 
-    await vi.advanceTimersByTimeAsync(2_000);
+    // Two 1 s access-denied waits, then the first 204 window: the denials do not lengthen it.
+    await vi.advanceTimersByTimeAsync(2_750);
     const result = await promise;
 
     expect(result.decryptedValue).toBe(92n);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(onPoll).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(onPoll).toHaveBeenCalledTimes(3);
     expect(onPoll).toHaveBeenCalledWith(expect.objectContaining({ requestId: '', attemptIndex: 0 }));
+    expect(onPoll).toHaveBeenLastCalledWith(expect.objectContaining({ attemptIndex: 2, intervalMs: 750 }));
   });
 
   it('tnDecryptV2 fails with the denial once the access-denied retry window ends', async () => {
@@ -318,6 +332,8 @@ describe('decrypt request retries and onPoll', () => {
     expect(onPoll).toHaveBeenLastCalledWith(
       expect.objectContaining({ operation: 'decrypt', requestId: '', timeoutMs: 5 * 60 * 1000 })
     );
+    // The last wait ends at the budget, and no submit goes out with no wait.
+    expect(onPoll.mock.calls.every(([ctx]) => ctx.intervalMs > 0)).toBe(true);
   });
 
   it('tnSealOutputV2 fails when a 200 carries a request_id and no result, without asking a status endpoint', async () => {
@@ -393,12 +409,12 @@ describe('decrypt request retries and onPoll', () => {
         operation: 'sealoutput',
         requestId: '',
         attemptIndex: 0,
-        intervalMs: 1000,
+        intervalMs: 750,
         timeoutMs: 5 * 60 * 1000,
       })
     );
 
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(750);
     await promise;
 
     expect(onPoll).toHaveBeenCalledTimes(1);
@@ -618,5 +634,7 @@ describe('decrypt request retries and onPoll', () => {
     expect(onPoll).toHaveBeenLastCalledWith(
       expect.objectContaining({ operation: 'sealoutput', requestId: '', timeoutMs: 5 * 60 * 1000 })
     );
+    // The last wait ends at the budget, and no submit goes out with no wait.
+    expect(onPoll.mock.calls.every(([ctx]) => ctx.intervalMs > 0)).toBe(true);
   });
 });

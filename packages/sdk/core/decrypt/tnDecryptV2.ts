@@ -4,15 +4,17 @@ import { cofheFetch } from '../debug.js';
 import { CofheError, CofheErrorCode } from '../error';
 import { type DecryptPollCallbackFunction } from '../types';
 import { normalizeTnSignature, parseDecryptedBytesToBigInt } from './tnDecryptUtils';
+import { sleep } from '../utils.js';
 import {
+  ACCESS_DENIED_RETRY_INTERVAL_MS,
   classifySubmitResponse,
   normalizeAccessDeniedRetryTimeoutMs,
   shouldRetryAccessDenied,
+  submitRetryDelayMs,
   throwIfSubmitRetryTimedOut,
 } from './submitRetry.js';
 
 const DECRYPT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes total across submit retries
-const SUBMIT_RETRY_INTERVAL_MS = 1000; // 1 second
 
 type DecryptSubmitResponseV2 = {
   request_id: string | null;
@@ -131,6 +133,8 @@ async function submitDecryptRequestV2(
   }
 
   let attemptIndex = 0;
+  // Only a 204 ends the shorter first wait; an access-denied retry has its own fixed interval.
+  let firstNotReadyWait = true;
 
   for (;;) {
     let response: Response;
@@ -178,10 +182,10 @@ async function submitDecryptRequestV2(
           requestId: '',
           attemptIndex,
           elapsedMs,
-          intervalMs: SUBMIT_RETRY_INTERVAL_MS,
+          intervalMs: ACCESS_DENIED_RETRY_INTERVAL_MS,
           timeoutMs: DECRYPT_TIMEOUT_MS,
         });
-        await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_INTERVAL_MS));
+        await sleep(ACCESS_DENIED_RETRY_INTERVAL_MS);
         attemptIndex += 1;
         continue;
       }
@@ -242,16 +246,18 @@ async function submitDecryptRequestV2(
       attemptIndex,
     });
 
+    const delayMs = submitRetryDelayMs(firstNotReadyWait, DECRYPT_TIMEOUT_MS - elapsedMs);
     onPoll?.({
       operation: 'decrypt',
       requestId: '',
       attemptIndex,
       elapsedMs,
-      intervalMs: SUBMIT_RETRY_INTERVAL_MS,
+      intervalMs: delayMs,
       timeoutMs: DECRYPT_TIMEOUT_MS,
     });
 
-    await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_INTERVAL_MS));
+    await sleep(delayMs);
+    firstNotReadyWait = false;
     attemptIndex += 1;
   }
 }
