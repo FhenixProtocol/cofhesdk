@@ -437,9 +437,9 @@ contract CofheClientTest is CofheTest {
     otherStore.storeEuint32Batch(hashes, signature);
   }
 
-  // --------------- decryptForTx_withoutACP ---------------
+  // --------------- decryptForTx ---------------
 
-  function testDecryptForTx_withoutACP() public {
+  function testDecryptForTx() public {
     uint32 plainValue = 42;
 
     vm.prank(cofheClient.account());
@@ -447,50 +447,33 @@ contract CofheClientTest is CofheTest {
     store.makeGlobal();
 
     bytes32 ctHash = euint32.unwrap(store.storedEuint32());
-    (bytes32 ct, uint256 decrypted, bytes memory sig) = cofheClient.decryptForTx_withoutACP(ctHash);
+    (bytes32 ct, uint256 decrypted, bytes memory sig) = cofheClient.decryptForTx(ctHash);
 
     assertEq(ct, ctHash);
     assertEq(decrypted, plainValue);
     assertTrue(sig.length > 0);
   }
 
-  function testDecryptForTx_withoutACP_revertsIfNotGlobal() public {
+  function testDecryptForTx_revertsIfNotGlobal() public {
     vm.prank(cofheClient.account());
     store.storeEuint32Trivial(42);
 
     bytes32 ctHash = euint32.unwrap(store.storedEuint32());
     vm.expectRevert();
-    cofheClient.decryptForTx_withoutACP(ctHash);
+    cofheClient.decryptForTx(ctHash);
   }
 
-  // --------------- decryptForTx_withACP ---------------
-
-  function testDecryptForTx_withACP() public {
-    uint32 plainValue = 99;
-
+  function testDecryptForTx_revertsForOwnerOfPrivateValue() public {
+    // Alice is allowed on the value and holds a self ACP, but the value is not global:
+    // decryptForTx takes no ACP, so it is refused. decryptForView reads it.
     vm.prank(cofheClient.account());
-    store.storeEuint32Trivial(plainValue);
-    store.allowAccount(cofheClient.account());
-
-    ACP memory acp = cofheClient.ACP_createSelf();
-    bytes32 ctHash = euint32.unwrap(store.storedEuint32());
-
-    (bytes32 ct, uint256 decrypted, bytes memory sig) = cofheClient.decryptForTx_withACP(ctHash, acp);
-
-    assertEq(ct, ctHash);
-    assertEq(decrypted, plainValue);
-    assertTrue(sig.length > 0);
-  }
-
-  function testDecryptForTx_withACP_revertsWithoutAllow() public {
-    // Store as a different address so Alice is NOT in the ACL
     store.storeEuint32Trivial(99);
+    store.allowAccount(cofheClient.account());
+    cofheClient.ACP_createSelf();
 
-    ACP memory acp = cofheClient.ACP_createSelf();
     bytes32 ctHash = euint32.unwrap(store.storedEuint32());
-
     vm.expectRevert();
-    cofheClient.decryptForTx_withACP(ctHash, acp);
+    cofheClient.decryptForTx(ctHash);
   }
 
   // --------------- publishDecryptResult full flow ---------------
@@ -503,7 +486,7 @@ contract CofheClientTest is CofheTest {
     store.makeGlobal();
 
     bytes32 ctHash = euint32.unwrap(store.storedEuint32());
-    (, uint256 decrypted, bytes memory sig) = cofheClient.decryptForTx_withoutACP(ctHash);
+    (, uint256 decrypted, bytes memory sig) = cofheClient.decryptForTx(ctHash);
 
     store.publishResult(uint32(decrypted), sig);
 
@@ -523,7 +506,7 @@ contract CofheClientTest is CofheTest {
     assertEq(valBefore, 0);
 
     bytes32 ctHash = euint32.unwrap(store.storedEuint32());
-    (, uint256 decrypted, bytes memory sig) = cofheClient.decryptForTx_withoutACP(ctHash);
+    (, uint256 decrypted, bytes memory sig) = cofheClient.decryptForTx(ctHash);
     store.publishResult(uint32(decrypted), sig);
 
     (uint32 valAfter, bool decryptedAfter) = store.getResultSafe();
@@ -662,10 +645,24 @@ contract CofheClientTest is CofheTest {
     unconnected.createExternalEuint32(42, address(store));
   }
 
+  function testDecryptForTx_withoutACP_isTheSameAsDecryptForTx() public {
+    vm.prank(cofheClient.account());
+    store.storeEuint32Trivial(42);
+    store.makeGlobal();
+
+    bytes32 ctHash = euint32.unwrap(store.storedEuint32());
+    (bytes32 ct, uint256 decrypted, bytes memory sig) = cofheClient.decryptForTx(ctHash);
+    (bytes32 aliasCt, uint256 aliasDecrypted, bytes memory aliasSig) = cofheClient.decryptForTx_withoutACP(ctHash);
+
+    assertEq(aliasCt, ct);
+    assertEq(aliasDecrypted, decrypted);
+    assertEq(aliasSig, sig);
+  }
+
   function testDecryptForTx_revertsWhenNotConnected() public {
     CofheClient unconnected = createCofheClient();
     vm.expectRevert('CofheClient: not connected');
-    unconnected.decryptForTx_withoutACP(bytes32(uint256(1)));
+    unconnected.decryptForTx(bytes32(uint256(1)));
   }
 
   function testDecryptForView_revertsWhenNotConnected() public {

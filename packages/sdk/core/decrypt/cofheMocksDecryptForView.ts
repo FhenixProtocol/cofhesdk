@@ -28,7 +28,7 @@ export async function cofheMocksDecryptForView(
   });
 
   if (error != '' || allowed == false) {
-    const apiErrorCode = mockRejectionToApiErrorCode(error || 'NotAllowed', true);
+    const apiErrorCode = mockRejectionToApiErrorCode(error || 'NotAllowed', 'sealoutput');
     throw new CofheError({
       code: mapApiErrorCodeToCofheErrorCode(apiErrorCode, CofheErrorCode.SealOutputFailed),
       apiErrorCode,

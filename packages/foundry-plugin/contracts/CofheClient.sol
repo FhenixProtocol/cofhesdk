@@ -265,33 +265,19 @@ contract CofheClient is Test {
   // =====================
 
   /// @notice Decrypts a globally-allowed ciphertext and returns the plaintext with a publishable signature.
-  function decryptForTx_withoutACP(
-    bytes32 ctHash
-  ) public view onlyConnected returns (bytes32, uint256, bytes memory) {
+  function decryptForTx(bytes32 ctHash) public view onlyConnected returns (bytes32, uint256, bytes memory) {
     uint256 ct = uint256(ctHash);
 
-    (bool allowed, string memory error, uint256 decryptedValue) = mockThresholdNetwork.decryptForTxWithoutACP(ct);
+    (bool allowed, string memory error, uint256 decryptedValue) = mockThresholdNetwork.decryptForTx(ct);
     require(allowed, string.concat('CofheClient: decryptForTx failed: ', error));
 
     bytes memory signature = mockThresholdNetworkSigner.signDecryptResult(ct, decryptedValue);
     return (ctHash, decryptedValue, signature);
   }
 
-  /// @notice Decrypts a ciphertext using an ACP and returns the plaintext with a publishable signature.
-  function decryptForTx_withACP(
-    bytes32 ctHash,
-    ACP memory acp
-  ) public view onlyConnected returns (bytes32, uint256, bytes memory) {
-    uint256 ct = uint256(ctHash);
-
-    (bool allowed, string memory error, uint256 decryptedValue) = mockThresholdNetwork.decryptForTxWithACP(
-      ct,
-      acp
-    );
-    require(allowed, string.concat('CofheClient: decryptForTx failed: ', error));
-
-    bytes memory signature = mockThresholdNetworkSigner.signDecryptResult(ct, decryptedValue);
-    return (ctHash, decryptedValue, signature);
+  /// @notice Same as decryptForTx. Prefer decryptForTx: there is no ACP variant to tell this one apart from.
+  function decryptForTx_withoutACP(bytes32 ctHash) public view returns (bytes32, uint256, bytes memory) {
+    return decryptForTx(ctHash);
   }
 
   // =====================

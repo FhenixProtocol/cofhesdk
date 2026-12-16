@@ -85,7 +85,6 @@ describe.skipIf(!LIVE_TESTS)('Core – Decrypt Tests', () => {
     return new DecryptForTxBuilder({
       config,
       chainId: TEST_CHAIN_ID,
-      account: account.address,
       ctHash,
       _mocksRequestFn: undefined,
     });

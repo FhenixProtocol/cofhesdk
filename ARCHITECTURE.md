@@ -276,8 +276,8 @@ graph TB
     Query["Decrypt Request"]
 
     subgraph Scenarios["Access Control Scenarios"]
-        NoPerm["No ACP Provided"]
-        WithPerm["ACP Provided"]
+        NoPerm["decryptForTx<br/>(never sends an ACP)"]
+        WithPerm["decryptForView<br/>(always sends an ACP)"]
     end
 
     Query --> Scenarios

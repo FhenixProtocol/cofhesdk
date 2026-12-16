@@ -69,7 +69,7 @@ contract MockRandomTest is CofheTest {
     FHE.allowPublic(r);
 
     uint256 ctHash = uint256(ebool.unwrap(r));
-    (bool allowed, , uint256 value) = mockThresholdNetwork.decryptForTxWithoutACP(ctHash);
+    (bool allowed, , uint256 value) = mockThresholdNetwork.decryptForTx(ctHash);
     assertTrue(allowed, 'not allowed');
     bytes memory signature = mockThresholdNetworkSigner.signDecryptResult(ctHash, value);
 

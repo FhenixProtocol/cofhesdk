@@ -59,7 +59,7 @@ describe('mocks decryptForTx errors', () => {
     const result = await cofheMocksDecryptForTx(1n, requestFn);
 
     expect(result.decryptedValue).toBe(5n);
-    expect(asked).toEqual(['decryptForTxWithoutACP']);
+    expect(asked).toEqual(['decryptForTx']);
   });
 
   it('maps NotAllowed to not_publicly_allowed', async () => {
