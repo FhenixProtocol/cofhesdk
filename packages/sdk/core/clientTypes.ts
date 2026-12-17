@@ -4,6 +4,7 @@ import { type CofheConfig } from './config.js';
 import { type DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
 import { type DecryptForTxBuilderUnset } from './decrypt/decryptForTxBuilder.js';
 import { type EncryptInputsBuilderUnset } from './encrypt/encryptInputsBuilder.js';
+import { type PrefetchKeysOptions, type PrefetchKeysResult } from './encrypt/prefetchKeys.js';
 import { type ProvingParams } from './encrypt/provingPaths.js';
 import { type ZkBuilderAndCrsGenerator, type ProvingWorker } from './encrypt/zkPackProveVerify.js';
 import { type FheKeyDeserializer } from './fetchKeys.js';
@@ -74,6 +75,32 @@ export type CofheClient<TConfig extends CofheConfig = CofheConfig> = {
    * rejects the proof. `error.hint` names the fix.
    */
   encryptInputs<T extends EncryptableItem[]>(inputs: [...T]): EncryptInputsBuilderUnset<[...T]>;
+  /**
+   * Gets the FHE keys ready before the first `encryptInputs`, which otherwise downloads them
+   * (several megabytes) while the user waits. Call it when you know an encrypt is coming: on page
+   * load, or when a form with an encrypted field opens.
+   *
+   * It runs the first two steps of an encrypt (`InitTfhe` and `FetchKeys`) where the encrypt will
+   * run them: in the Web Worker when one is used, on the calling thread otherwise. Keys that are
+   * already stored are not downloaded again, and calls that overlap share one download, so it is
+   * safe to call more than once.
+   *
+   * Needs no wallet. Without `chainId` it uses the connected chain. On a mocks chain it does
+   * nothing.
+   *
+   * @example
+   * ```ts
+   * // Before connect: name the chain.
+   * void client.prefetchKeys({ chainId: arbSepolia.id }).catch(console.warn);
+   * ```
+   *
+   * @returns Whether each key had to be downloaded (`false`: it was already stored).
+   *
+   * @throws {CofheError} `CHAIN_ID_UNINITIALIZED` without `chainId` before `connect`,
+   * `UNSUPPORTED_CHAIN` for a chain that is not in `supportedChains`, `FETCH_KEYS_FAILED` when the
+   * keys cannot be downloaded.
+   */
+  prefetchKeys(options?: PrefetchKeysOptions): Promise<PrefetchKeysResult>;
   /**
    * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
    */

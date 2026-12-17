@@ -248,6 +248,21 @@ With Web Workers on (the default in a browser), the page's thread does nothing h
 — roughly 5× faster — if your app is served with the right headers. See
 [Faster Encryption](/reference/faster-encryption).
 
+## Getting the keys ready early
+
+The first encrypt on a device runs `InitTfhe` and downloads the keys in `FetchKeys`, several megabytes, while the user waits. `client.prefetchKeys()` runs those two steps ahead of time, so the first encrypt has nothing left to download.
+
+```typescript
+// On page load, or when a form with an encrypted field opens. No wallet is needed.
+void client.prefetchKeys({ chainId: arbSepolia.id }).catch(console.warn);
+```
+
+- **Which keys**: `chainId` defaults to the connected chain, so name it when you call before `connect`. `securityZone` defaults to 0.
+- **Where it runs**: where the encrypt will run. With Web Workers on, the worker starts TFHE and stores the keys; the page's thread does nothing heavy.
+- **Safe to repeat**: keys that are already stored are not downloaded again, and calls that overlap share one download.
+- **Result**: `{ fheKeyFetchedFromCoFHE, crsFetchedFromCoFHE }`, `false` for a key that was already stored. You can ignore it.
+- **Failure**: it rejects with a `CofheError`, for example `FETCH_KEYS_FAILED` when the device is offline. Nothing is lost: the next encrypt fetches the keys itself.
+
 ## `Encryptable` — typing inputs
 
 Use the `Encryptable` factory to create the items you want to encrypt. Each factory function accepts the plaintext value and an optional `securityZone`.

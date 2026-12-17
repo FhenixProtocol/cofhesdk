@@ -5,6 +5,11 @@ import { createStore } from 'zustand/vanilla';
 import { type Hex, type PublicClient, type WalletClient } from 'viem';
 import { CofheError, CofheErrorCode } from './error.js';
 import { EncryptInputsBuilder, type EncryptInputsBuilderUnset } from './encrypt/encryptInputsBuilder.js';
+import {
+  prefetchKeys as prefetchKeysStandalone,
+  type PrefetchKeysOptions,
+  type PrefetchKeysResult,
+} from './encrypt/prefetchKeys.js';
 import { createKeysStore } from './keyStore.js';
 import { acps } from './acps.js';
 import { DecryptForViewBuilder } from './decrypt/decryptForViewBuilder.js';
@@ -183,6 +188,29 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
 
       _mocksRequestFn: getMocksRequestFn(),
     });
+  }
+
+  // Prefetches that have not settled yet, by chain and security zone. A second call for the same
+  // keys joins the first: nothing is downloaded twice when, say, a component mounts twice.
+  const runningKeyPrefetches = new Map<string, Promise<PrefetchKeysResult>>();
+
+  function prefetchKeys(options: PrefetchKeysOptions = {}): Promise<PrefetchKeysResult> {
+    const chainId = options.chainId ?? connectStore.getState().chainId;
+    const securityZone = options.securityZone ?? 0;
+
+    const key = `${chainId}:${securityZone}`;
+    const running = runningKeyPrefetches.get(key);
+    if (running) return running;
+
+    const started = prefetchKeysStandalone({
+      config: opts.config,
+      chainId,
+      securityZone,
+      proving: opts.proving,
+      keysStorage,
+    }).finally(() => runningKeyPrefetches.delete(key));
+    runningKeyPrefetches.set(key, started);
+    return started;
   }
 
   /** `'uint64'` -> `FheTypes.Uint64`; an `FheTypes` member passes through. */
@@ -508,6 +536,7 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
     connect,
     disconnect,
     encryptInputs,
+    prefetchKeys,
     decryptForView,
     /**
      * @deprecated Use `decryptForView` instead. Kept for backward compatibility.
