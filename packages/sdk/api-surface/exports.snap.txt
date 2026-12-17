@@ -78,6 +78,8 @@ value MOCKS_ZK_VERIFIER_ADDRESS
 value MOCKS_ZK_VERIFIER_SIGNER_ADDRESS
 value MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY
 type  MocksRequestFn
+type  PrefetchKeysOptions
+type  PrefetchKeysResult
 type  Primitive
 type  ProvingWorker
 value setCofheDebugInterceptors
