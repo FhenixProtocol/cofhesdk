@@ -469,12 +469,12 @@ export function createCofheClientBase<TConfig extends CofheConfig>(
       return acps.selectActiveACP(_chainId, _account, hash);
     },
 
-    removeACP: async (hash: string, chainId?: number, account?: string) => {
+    removeACP: (hash: string, chainId?: number, account?: string) => {
       const { chainId: _chainId, account: _account } = _getChainIdAndAccount(chainId, account);
       return acps.removeACP(_chainId, _account, hash);
     },
 
-    removeActiveACP: async (chainId?: number, account?: string) => {
+    removeActiveACP: (chainId?: number, account?: string) => {
       const { chainId: _chainId, account: _account } = _getChainIdAndAccount(chainId, account);
       return acps.removeActiveACP(_chainId, _account);
     },

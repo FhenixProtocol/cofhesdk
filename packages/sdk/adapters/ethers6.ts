@@ -31,7 +31,7 @@ export async function Ethers6Adapter(provider: Provider, signer: Ethers6Signer):
               const { EIP712Domain: _domainType, ...messageTypes } = types;
               return signer.signTypedData(domain, messageTypes, message);
             }
-            // @ts-ignore - ethers6 provider.send is not typed
+            // @ts-expect-error ethers6 does not declare `send` on Provider; the check above found it at runtime
             return provider.send(method, params ?? []);
           },
         })

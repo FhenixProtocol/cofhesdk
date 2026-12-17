@@ -411,6 +411,28 @@ const plaintext = await client
 plaintext;
 ```
 
+### `.setAbortSignal(signal)` — optional
+
+Cancels the decryption, or bounds how long it may take. When the signal aborts, the request in flight is cancelled, a wait between two retries ends, and `execute()` rejects with a `CofheError` whose `code` is `REQUEST_ABORTED`. Pass `AbortSignal.timeout(ms)` for a time limit shorter than the SDK's own five minutes, or the signal of an `AbortController` to cancel when the result is no longer wanted, for example when the user leaves the page.
+
+```ts twoslash
+import { createCofheConfig, createCofheClient } from '@cofhe/sdk/web';
+import { chains } from '@cofhe/sdk/chains';
+
+const config = createCofheConfig({ supportedChains: [chains.sepolia] });
+const client = createCofheClient(config);
+declare const ctHash: `0x${string}`;
+// ---cut---
+const controller = new AbortController();
+
+const pending = client
+  .decryptForView(ctHash, 'uint32')
+  .setAbortSignal(controller.signal) // [!code focus]
+  .execute();
+
+controller.abort(); // pending rejects with REQUEST_ABORTED
+```
+
 ### `.setAccessDeniedRetryTimeout(timeoutMs)` — optional
 
 Keeps asking for up to `timeoutMs` while the network answers that the ACP does not grant access to the handle (`acp_denied`). The default is `0`: that answer fails at once with `ACPDenied`.
@@ -549,5 +571,5 @@ plaintext;
 ## Common pitfalls
 
 - **Missing ACP**: `decryptForView` will fail if there is no active ACP for the current `chainId + account` (or if the ACP you pass doesn’t authorize decrypting that handle).
-- **Wrong `utype`**: you must pass the correct FHE type for the handle. `Bool` and `address` are converted into `boolean` / checksummed `0x...` strings; integer types stay as `bigint`.
+- **Wrong `utype`**: you must pass the correct FHE type for the handle. `Bool` and `address` are converted into `boolean` / checksummed `0x...` strings; integer types stay as `bigint`. A handle read as a value of another shape (a `euint64` as `'bool'`, an `ebool` as `'uint32'`) is rejected with `INVALID_UTYPE` before any request is sent; a different integer width is accepted.
 - **Wrong chain/account**: ACPs are scoped to `chainId + account`. If the user switches wallets or networks, create/select the correct ACP (or set them explicitly via `.setChainId(...)` / `.setAccount(...)`).

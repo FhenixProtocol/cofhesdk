@@ -23,7 +23,8 @@ vi.mock('../decrypt/tnSealOutputV2', async (importOriginal) => ({
 const TEST_PRIVATE_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
 const account = privateKeyToAccount(TEST_PRIVATE_KEY);
 const TEST_CHAIN_ID = 421614;
-const TEST_CT_HASH = '0xabcdef1234567890';
+// The low two bytes are the type (0x04: Uint32) and the security zone (0x00), as in a real handle.
+const TEST_CT_HASH = '0xabcdef1234560400';
 
 const MockCoFheUrl = 'http://localhost:3001';
 
@@ -488,6 +489,48 @@ describe('execute – expired acp (regression, issue #272)', () => {
       seedACP(acp);
 
       await expect(selectViewACP('active acp', acp).execute()).rejects.toThrow('stubbed threshold network');
+      expect(tnSealOutputV2).toHaveBeenCalledOnce();
+    });
+
+    // The plaintext comes back as one integer and the type only decides how it is shown, so a
+    // uint handle read as a bool used to come back as `true` for any value above zero.
+    it.each([
+      ['a bool', FheTypes.Bool],
+      ['an address', FheTypes.Uint160],
+    ])('rejects a uint32 handle read as %s without dispatching', async (_what, utype) => {
+      const acp = createSignedSelfACP(now() + 3600);
+      seedACP(acp);
+
+      await expect(createViewBuilder(utype).withACP().execute()).rejects.toMatchObject({
+        code: CofheErrorCode.InvalidUtype,
+        context: { handleUtype: FheTypes.Uint32, requestedUtype: utype },
+      });
+      expect(tnSealOutputV2).not.toHaveBeenCalled();
+    });
+
+    it('accepts another uint width', async () => {
+      vi.mocked(tnSealOutputV2).mockRejectedValue(new Error('stubbed threshold network'));
+      const acp = createSignedSelfACP(now() + 3600);
+      seedACP(acp);
+
+      await expect(createViewBuilder(FheTypes.Uint64).withACP().execute()).rejects.toThrow('stubbed threshold network');
+    });
+
+    it('passes the abort signal on, and sends nothing for one that is already aborted', async () => {
+      vi.mocked(tnSealOutputV2).mockRejectedValue(new Error('stubbed threshold network'));
+      const acp = createSignedSelfACP(now() + 3600);
+      seedACP(acp);
+
+      const controller = new AbortController();
+      await expect(
+        createViewBuilder(FheTypes.Uint32).withACP().setAbortSignal(controller.signal).execute()
+      ).rejects.toThrow('stubbed threshold network');
+      expect(vi.mocked(tnSealOutputV2).mock.calls[0][0].signal).toBe(controller.signal);
+
+      controller.abort();
+      await expect(
+        createViewBuilder(FheTypes.Uint32).withACP().setAbortSignal(controller.signal).execute()
+      ).rejects.toMatchObject({ code: CofheErrorCode.RequestAborted });
       expect(tnSealOutputV2).toHaveBeenCalledOnce();
     });
   });

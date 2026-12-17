@@ -7,7 +7,7 @@ import { CofheError, CofheErrorCode } from '../error';
 import { acps } from '../acps';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder';
 import { cofheMocksDecryptForTx } from './cofheMocksDecryptForTx';
-import { sleep } from '../utils';
+import { sleepOrAbort, throwIfAborted } from '../request';
 import { type DecryptPollCallbackFunction } from '../types';
 import { tnDecryptV2 } from './tnDecryptV2';
 
@@ -135,6 +135,28 @@ export class DecryptForTxBuilder extends BaseBuilder {
   onPoll(this: DecryptForTxBuilderSelected, callback: DecryptPollCallbackFunction): DecryptForTxBuilderSelected;
   onPoll(callback: DecryptPollCallbackFunction): DecryptForTxBuilder {
     this.pollCallback = callback;
+    return this;
+  }
+
+  /**
+   * @param signal - Aborts `execute()`: the request in flight is cancelled, a wait between retries
+   * ends, and `execute()` rejects with `REQUEST_ABORTED`. Pass `AbortSignal.timeout(ms)` to bound
+   * the whole operation, or the signal of an `AbortController` to cancel it when the result is no
+   * longer wanted (the user left the page).
+   *
+   * Example:
+   * ```typescript
+   * const controller = new AbortController();
+   * const pending = client.decryptForTx(handle).withoutACP().setAbortSignal(controller.signal).execute();
+   * controller.abort(); // pending rejects with REQUEST_ABORTED
+   * ```
+   *
+   * @returns The chainable builder instance.
+   */
+  setAbortSignal(this: DecryptForTxBuilderUnset, signal: AbortSignal): DecryptForTxBuilderUnset;
+  setAbortSignal(this: DecryptForTxBuilderSelected, signal: AbortSignal): DecryptForTxBuilderSelected;
+  setAbortSignal(signal: AbortSignal): DecryptForTxBuilder {
+    this.signal = signal;
     return this;
   }
 
@@ -290,7 +312,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
 
     // Fetch with acp hash
     if (this.acpHash) {
-      const acp = await acps.getACP(this.chainId, this.account, this.acpHash);
+      const acp = acps.getACP(this.chainId, this.account, this.acpHash);
       if (!acp) {
         throw new CofheError({
           code: CofheErrorCode.ACPNotFound,
@@ -307,7 +329,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
     }
 
     // Fetch active acp (default for withACP() with no args)
-    const acp = await acps.getActiveACP(this.chainId, this.account);
+    const acp = acps.getActiveACP(this.chainId, this.account);
     if (!acp) {
       throw new CofheError({
         code: CofheErrorCode.ACPNotFound,
@@ -332,7 +354,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
     // Recommended 1000ms on web
     // Recommended 0ms on hardhat (will be called during tests no need for fake delay)
     const delay = this.config.mocks.decryptDelay;
-    if (delay > 0) await sleep(delay);
+    if (delay > 0) await sleepOrAbort(delay, this.signal, 'decrypt');
 
     const result = await cofheMocksDecryptForTx(this.ctHash, acp, this._mocksRequestFn);
     return result;
@@ -354,6 +376,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
       thresholdNetworkUrl,
       accessDeniedRetryTimeoutMs: this.accessDeniedRetryTimeoutMs,
       onPoll: this.pollCallback,
+      signal: this.signal,
     });
 
     return {
@@ -372,6 +395,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
    */
   async execute(): Promise<DecryptForTxResult> {
     this.assertChainId();
+    throwIfAborted(this.signal, 'decrypt');
 
     // Resolve acp (can be ACP object or null for global allowance)
     const acp = await this.getResolvedACP();

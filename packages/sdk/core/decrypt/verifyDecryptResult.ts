@@ -9,11 +9,10 @@ import {
   type Hex,
   type PublicClient,
 } from 'viem';
+import { parseHandle, type Handle } from '../handle.js';
 import { getTaskManagerAddress } from '../taskManager.js';
 
 const decryptResultSignerAbi = parseAbi(['function decryptResultSigner() view returns (address)']);
-const UINT_TYPE_MASK = 0x7fn;
-const TYPE_BYTE_OFFSET = 8n;
 
 // Upper bound for s in OpenZeppelin's ECDSA.tryRecover (secp256k1 order / 2).
 const SECP256K1_HALF_N = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;
@@ -27,15 +26,10 @@ const isAcceptedByTaskManager = (signature: Hex) => {
   return (v === 27 || v === 28) && s <= SECP256K1_HALF_N;
 };
 
-const getEncryptionTypeFromCtHash = (ctHash: bigint) => Number((ctHash >> TYPE_BYTE_OFFSET) & UINT_TYPE_MASK);
-
-const buildDecryptResultHash = (ctHash: bigint, cleartext: bigint, chainId: number) => {
-  const encryptionType = getEncryptionTypeFromCtHash(ctHash);
-
-  return keccak256(
-    encodePacked(['uint256', 'uint32', 'uint64', 'uint256'], [cleartext, encryptionType, BigInt(chainId), ctHash])
+const buildDecryptResultHash = (handle: Handle, cleartext: bigint, chainId: number) =>
+  keccak256(
+    encodePacked(['uint256', 'uint32', 'uint64', 'uint256'], [cleartext, handle.utype, BigInt(chainId), handle.value])
   );
-};
 
 /**
  * Verifies a decrypt result signature **locally** (no `ctHash`/plaintext sent over RPC).
@@ -74,8 +68,7 @@ export async function verifyDecryptResult(
   if (isAddressEqual(expectedSigner, zeroAddress)) return false;
   if (!isAcceptedByTaskManager(signature)) return false;
 
-  const ctHash = BigInt(handle);
-  const messageHash = buildDecryptResultHash(ctHash, cleartext, chainId);
+  const messageHash = buildDecryptResultHash(parseHandle(handle), cleartext, chainId);
 
   try {
     const recovered = await recoverAddress({ hash: messageHash, signature });
