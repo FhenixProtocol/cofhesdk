@@ -1,0 +1,90 @@
+import { cofheFetch, type CofheRequestContext } from './debug.js';
+import { CofheError, CofheErrorCode } from './error.js';
+
+// The one way the SDK talks to a CoFHE service, and the one place a caller's AbortSignal is
+// honoured. Keep this file free of any import of `config.ts`: the proving worker reaches it
+// through `fetchKeys.ts`, and `config.ts` imports `zod`.
+
+const abortedError = (signal: AbortSignal, op: string): CofheError => {
+  const reason: unknown = signal.reason;
+  // `AbortSignal.timeout(ms)` aborts with a TimeoutError: the same signal bounds and cancels.
+  const timedOut = reason instanceof Error && reason.name === 'TimeoutError';
+  return new CofheError({
+    code: CofheErrorCode.RequestAborted,
+    message: timedOut ? `${op} timed out` : `${op} was aborted`,
+    hint: timedOut
+      ? 'The AbortSignal passed to setAbortSignal(...) timed out. Give it more time, or retry.'
+      : 'The AbortSignal passed to setAbortSignal(...) was aborted.',
+    cause: reason instanceof Error ? reason : undefined,
+    context: { op, timedOut },
+  });
+};
+
+/**
+ * Throws `REQUEST_ABORTED` when `signal` is already aborted. Call it before a step that cannot
+ * be interrupted, so an aborted operation stops at the next step instead of running to the end.
+ */
+export function throwIfAborted(signal: AbortSignal | undefined, op: string): void {
+  if (signal?.aborted) throw abortedError(signal, op);
+}
+
+/**
+ * Resolves or rejects with `promise`, or rejects with `REQUEST_ABORTED` as soon as `signal`
+ * aborts. The work behind `promise` is not stopped: use it for work that has no abort of its own
+ * (a proof in a worker), to release the caller.
+ */
+export function raceAbort<T>(promise: Promise<T>, signal: AbortSignal | undefined, op: string): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(abortedError(signal, op));
+
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortedError(signal, op));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
+/** `setTimeout` as a promise that rejects with `REQUEST_ABORTED` if `signal` aborts first. */
+export function sleepOrAbort(ms: number, signal: AbortSignal | undefined, op: string): Promise<void> {
+  if (!signal) return new Promise((resolve) => setTimeout(resolve, ms));
+  if (signal.aborted) return Promise.reject(abortedError(signal, op));
+
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortedError(signal, op));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * Sends one request and hands the response to `read`. The signal covers both: aborting while the
+ * body is still arriving (a key download is megabytes) rejects as well.
+ *
+ * An abort rejects with `REQUEST_ABORTED`. Any other failure of the request rejects with what
+ * `fetch` threw, for the caller to wrap in the error of its own operation.
+ */
+export async function cofheRequest<T>(
+  url: string,
+  init: RequestInit,
+  ctx: CofheRequestContext & { signal?: AbortSignal | undefined },
+  read: (response: Response) => Promise<T> | T
+): Promise<T> {
+  const { signal, ...requestContext } = ctx;
+  throwIfAborted(signal, requestContext.op);
+
+  try {
+    const response = await cofheFetch(url, signal ? { ...init, signal } : init, requestContext);
+    return await read(response);
+  } catch (error) {
+    // fetch rejects with the signal's reason or an AbortError, depending on the runtime. Either
+    // way an aborted signal is the cause, so the caller gets one error to branch on.
+    if (signal?.aborted) throw abortedError(signal, requestContext.op);
+    throw error;
+  }
+}

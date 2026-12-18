@@ -40,6 +40,14 @@ Sections are grouped by where the error appears: [setup](#setup-and-config), [co
 - A typo, or a key that belongs in a nested object (`acp`, `mocks`, and `react` in `@cofhe/react`).
 - The only required key is `supportedChains`.
 
+### REQUEST_ABORTED
+
+The `AbortSignal` passed to `.setAbortSignal(signal)` aborted before the operation finished. Nothing is wrong with the request itself. `context.timedOut` is `true` when the signal came from `AbortSignal.timeout(ms)`; `error.cause` is the signal's reason.
+
+- Aborted on purpose (the user left the page, a newer request replaced this one): ignore the error.
+- Timed out: give the signal more time, or start the operation again. A first encryption downloads several megabytes of keys, and a decrypt waits for the network to produce the result.
+- An abort during proving in the browser releases the caller at once; the worker finishes the proof it started and discards it.
+
 ### UNSUPPORTED_CHAIN
 
 The chain id is not in the config's `supportedChains`. `context.chainId` is the chain asked for, `context.supportedChainIds` the ones configured.
@@ -160,6 +168,7 @@ The CoFHE verifier did not accept the proof, or could not be reached. `httpStatu
 - A `4xx`: the request was rejected. The message carries the verifier's reason. The proof is bound to the account, chain, security zone and consuming contract, so check those first.
 - A `5xx` other than `500`: a temporary failure that outlasted the SDK's own retries. The SDK already sent the same proof again, up to three times within 30 s. Try again later; do not wrap `encryptInputs` in a retry of your own.
 - A `500`: a fault on the verifier's side that sending the proof again does not fix. The SDK does not retry it. Report it.
+- **`response malformed`** or **`Verifier returned … for … inputs`**: the verifier answered `200` with a body the SDK cannot use: a field is missing, or the ciphertexts are not one per input, each of the type its input was encrypted as. The SDK stops here because `execute()` returns the hashes by position, and a wrong one would only show as a revert when the transaction is sent. Retry once; if it happens again, report it with `error.context`.
 
 ### INIT_TFHE_FAILED
 
@@ -271,6 +280,9 @@ The ACP was signed for one chain and the decrypt targets another. `context` has 
 ### INVALID_UTYPE
 
 `decryptForView` was given a type it cannot decrypt to. Pass `'bool'`, `'uint8'`, `'uint16'`, `'uint32'`, `'uint64'`, `'uint128'` or `'address'` (or the matching `FheTypes` member), the one matching the Solidity type of the handle. The other `FheTypes` members are not supported.
+
+- **`Invalid utype to decrypt to`**: the type is not one of the seven above.
+- **`Handle holds … but it was decrypted as …`**: the type is supported, but the handle holds a value of another shape: a number read as `'bool'` or `'address'`, or the reverse. `context.handleUtype` is the type in the handle and `context.requestedUtype` the one passed. Pass the type of the Solidity variable the handle was read from (`ebool`: `'bool'`, `eaddress`: `'address'`, `euint64`: `'uint64'`). A different uint width is accepted: the value is the same `bigint`.
 
 ### UNSUPPORTED_TYPE
 

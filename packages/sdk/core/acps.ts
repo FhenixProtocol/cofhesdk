@@ -197,7 +197,7 @@ const getOrCreateSelfACP = async (
   const _account = account ?? walletClient.account.address;
 
   // Try to get active acp first
-  const activeACP = await getActiveACP(_chainId, _account);
+  const activeACP = getActiveACP(_chainId, _account);
 
   if (activeACP && activeACP.type === 'self' && ACPUtils.isValid(activeACP, nowSec).valid) {
     return activeACP;
@@ -235,7 +235,7 @@ const getOrCreateSharingACP = async (
   const _account = account ?? walletClient.account.address;
 
   // Try to get active acp first
-  const activeACP = await getActiveACP(_chainId, _account);
+  const activeACP = getActiveACP(_chainId, _account);
 
   if (activeACP && activeACP.type === 'sharing' && ACPUtils.isValid(activeACP, nowSec).valid) {
     return activeACP;
@@ -540,11 +540,9 @@ const removeShareOnChain = async (shareId: Hex, walletClient: WalletClientWithAc
 
 // REMOVE
 
-const removeACP = async (chainId: number, account: string, hash: string): Promise<void> =>
-  acpStore.removeACP(chainId, account, hash);
+const removeACP = (chainId: number, account: string, hash: string): void => acpStore.removeACP(chainId, account, hash);
 
-const removeActiveACP = async (chainId: number, account: string): Promise<void> =>
-  acpStore.removeActiveACPHash(chainId, account);
+const removeActiveACP = (chainId: number, account: string): void => acpStore.removeActiveACPHash(chainId, account);
 
 // EXPORT
 

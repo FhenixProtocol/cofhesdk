@@ -8,6 +8,8 @@ export enum CofheErrorCode {
   InvalidArgument = 'INVALID_ARGUMENT',
   /** `createCofheConfig` rejected the config. `context.issues` lists each rejected key. */
   InvalidConfig = 'INVALID_CONFIG',
+  /** The `AbortSignal` given to `setAbortSignal(...)` aborted, or timed out, before the operation finished. */
+  RequestAborted = 'REQUEST_ABORTED',
   UnknownEnvironment = 'UNKNOWN_ENVIRONMENT',
   InitTfheFailed = 'INIT_TFHE_FAILED',
   InitViemFailed = 'INIT_VIEM_FAILED',

@@ -26,6 +26,9 @@ export abstract class BaseBuilder {
 
   protected _mocksRequestFn: MocksRequestFn | undefined;
 
+  /** Set by the builder's `setAbortSignal(...)`: aborts the requests and waits of `execute()`. */
+  protected signal: AbortSignal | undefined;
+
   constructor(params: BaseBuilderParams) {
     // Check that config is provided
     if (!params.config) {

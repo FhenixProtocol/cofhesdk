@@ -1,17 +1,8 @@
 import { type ACPPublic, type EthEncryptedData } from '@/acps';
-import { cofheFetch } from '../debug.js';
-
 import { CofheError, CofheErrorCode } from '../error.js';
 import { type DecryptPollCallbackFunction } from '../types.js';
-import { sleep } from '../utils.js';
-import {
-  ACCESS_DENIED_RETRY_INTERVAL_MS,
-  classifySubmitResponse,
-  normalizeAccessDeniedRetryTimeoutMs,
-  shouldRetryAccessDenied,
-  submitRetryDelayMs,
-  throwIfSubmitRetryTimedOut,
-} from './submitRetry.js';
+import { parseHandle } from '../handle.js';
+import { normalizeAccessDeniedRetryTimeoutMs, submitWithRetry } from './submitRetry.js';
 
 const SEAL_OUTPUT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes total across submit retries
 
@@ -34,9 +25,44 @@ type SealOutputSubmitResponse = {
   message?: string;
 };
 
+const isByteArray = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255);
+
 /**
- * Converts a number array to Uint8Array
+ * Narrows the JSON of a 200 to the response type. The body is not trusted: a field of the wrong
+ * type is dropped here, so the checks below report it as missing instead of reading into it.
  */
+function assertSealOutputSubmitResponse(value: unknown): SealOutputSubmitResponse {
+  if (value == null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new CofheError({
+      code: CofheErrorCode.SealOutputFailed,
+      message: 'sealOutput submit response must be a JSON object',
+      context: { value },
+    });
+  }
+
+  const v = value as Record<string, unknown>;
+  const sealed = v.sealed as Record<string, unknown> | null | undefined;
+  const bytes = (field: unknown) => (isByteArray(field) ? field : undefined);
+
+  return {
+    request_id: typeof v.request_id === 'string' ? v.request_id : null,
+    is_succeed: typeof v.is_succeed === 'boolean' ? v.is_succeed : undefined,
+    sealed:
+      sealed != null &&
+      typeof sealed === 'object' &&
+      isByteArray(sealed.data) &&
+      isByteArray(sealed.public_key) &&
+      isByteArray(sealed.nonce)
+        ? { data: sealed.data, public_key: sealed.public_key, nonce: sealed.nonce }
+        : undefined,
+    sealed_data: bytes(v.sealed_data),
+    ephemeral_public_key: bytes(v.ephemeral_public_key),
+    nonce: bytes(v.nonce),
+    error_message: typeof v.error_message === 'string' ? v.error_message : undefined,
+  };
+}
+
 function numberArrayToUint8Array(arr: number[]): Uint8Array {
   return new Uint8Array(arr);
 }
@@ -113,150 +139,8 @@ function parseCompletedSealOutputResponse(params: {
 }
 
 /**
- * Submits a sealoutput request to the v2 API and returns the sealed result. A 204 (result not
- * ready) and, when the caller asked for it, an access denial are retried.
+ * Asks the threshold network for the plaintext of a handle, sealed to the sealing key of `acp`.
  */
-async function submitSealOutputRequest(
-  thresholdNetworkUrl: string,
-  ctHash: bigint | string,
-  chainId: number,
-  acp: ACPPublic,
-  overallStartTime: number,
-  accessDeniedRetryTimeoutMs: number,
-  onPoll?: DecryptPollCallbackFunction
-): Promise<EthEncryptedData> {
-  const body = {
-    ct_tempkey: BigInt(ctHash).toString(16).padStart(64, '0'),
-    host_chain_id: chainId,
-    acp,
-  };
-  let attemptIndex = 0;
-  // Only a 204 ends the shorter first wait; an access-denied retry has its own fixed interval.
-  let firstNotReadyWait = true;
-
-  for (;;) {
-    let response: Response;
-    try {
-      response = await cofheFetch(
-        `${thresholdNetworkUrl}/v2/sealoutput`,
-        /*op:sealoutput*/ {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(body),
-        }
-      );
-    } catch (e) {
-      throw new CofheError({
-        code: CofheErrorCode.SealOutputFailed,
-        message: `sealOutput request failed`,
-        hint: 'Ensure the threshold network URL is valid and reachable.',
-        cause: e instanceof Error ? e : undefined,
-        context: {
-          thresholdNetworkUrl,
-          body,
-          attemptIndex,
-        },
-      });
-    }
-
-    const responseClassification = await classifySubmitResponse({
-      response,
-      fallbackErrorCode: CofheErrorCode.SealOutputFailed,
-    });
-
-    if (responseClassification.kind === 'fatal-http') {
-      const elapsedMs = Date.now() - overallStartTime;
-      if (
-        shouldRetryAccessDenied({
-          apiErrorCode: responseClassification.apiErrorCode,
-          elapsedMs,
-          accessDeniedRetryTimeoutMs,
-        })
-      ) {
-        onPoll?.({
-          operation: 'sealoutput',
-          requestId: '',
-          attemptIndex,
-          elapsedMs,
-          intervalMs: ACCESS_DENIED_RETRY_INTERVAL_MS,
-          timeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
-        });
-        await sleep(ACCESS_DENIED_RETRY_INTERVAL_MS);
-        attemptIndex += 1;
-        continue;
-      }
-
-      throw new CofheError({
-        code: responseClassification.cofheErrorCode,
-        apiErrorCode: responseClassification.apiErrorCode,
-        httpStatus: responseClassification.status,
-        message: `sealOutput request failed: ${responseClassification.errorMessage}`,
-        hint: responseClassification.hint ?? 'Check the threshold network URL and request parameters.',
-        context: {
-          thresholdNetworkUrl,
-          status: responseClassification.status,
-          body,
-          attemptIndex,
-        },
-      });
-    }
-
-    if (responseClassification.kind === 'parse-json') {
-      let submitResponse: SealOutputSubmitResponse;
-      try {
-        submitResponse = (await response.json()) as SealOutputSubmitResponse;
-      } catch (e) {
-        throw new CofheError({
-          code: CofheErrorCode.SealOutputFailed,
-          message: `Failed to parse sealOutput submit response`,
-          cause: e instanceof Error ? e : undefined,
-          context: {
-            thresholdNetworkUrl,
-            body,
-            attemptIndex,
-          },
-        });
-      }
-
-      // The network answers a sealoutput in this one response: a 200 carries the result.
-      return parseCompletedSealOutputResponse({
-        value: submitResponse,
-        thresholdNetworkUrl,
-        requestId: submitResponse.request_id,
-      });
-    }
-
-    const elapsedMs = Date.now() - overallStartTime;
-
-    throwIfSubmitRetryTimedOut({
-      operationLabel: 'sealOutput',
-      errorCode: CofheErrorCode.SealOutputFailed,
-      status: responseClassification.status,
-      elapsedMs,
-      overallTimeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
-      thresholdNetworkUrl,
-      body,
-      attemptIndex,
-    });
-
-    const delayMs = submitRetryDelayMs(firstNotReadyWait, SEAL_OUTPUT_TIMEOUT_MS - elapsedMs);
-    onPoll?.({
-      operation: 'sealoutput',
-      requestId: '',
-      attemptIndex,
-      elapsedMs,
-      intervalMs: delayMs,
-      timeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
-    });
-
-    await sleep(delayMs);
-    firstNotReadyWait = false;
-    attemptIndex += 1;
-  }
-}
-
 export async function tnSealOutputV2(params: {
   ctHash: bigint | string;
   chainId: number;
@@ -264,20 +148,35 @@ export async function tnSealOutputV2(params: {
   thresholdNetworkUrl: string;
   accessDeniedRetryTimeoutMs?: number;
   onPoll?: DecryptPollCallbackFunction;
+  signal?: AbortSignal | undefined;
 }): Promise<EthEncryptedData> {
-  const { thresholdNetworkUrl, ctHash, chainId, acp, accessDeniedRetryTimeoutMs, onPoll } = params;
-  const normalizedAccessDeniedRetryTimeoutMs = normalizeAccessDeniedRetryTimeoutMs({
-    timeoutMs: accessDeniedRetryTimeoutMs,
+  const { thresholdNetworkUrl, ctHash, chainId, acp, accessDeniedRetryTimeoutMs, onPoll, signal } = params;
+
+  return submitWithRetry({
+    operation: 'sealoutput',
     operationLabel: 'sealOutput',
     errorCode: CofheErrorCode.SealOutputFailed,
-  });
-  return await submitSealOutputRequest(
     thresholdNetworkUrl,
-    ctHash,
-    chainId,
-    acp,
-    Date.now(),
-    normalizedAccessDeniedRetryTimeoutMs,
-    onPoll
-  );
+    body: {
+      ct_tempkey: parseHandle(ctHash).wire,
+      host_chain_id: chainId,
+      acp,
+    },
+    overallTimeoutMs: SEAL_OUTPUT_TIMEOUT_MS,
+    accessDeniedRetryTimeoutMs: normalizeAccessDeniedRetryTimeoutMs({
+      timeoutMs: accessDeniedRetryTimeoutMs,
+      operationLabel: 'sealOutput',
+      errorCode: CofheErrorCode.SealOutputFailed,
+    }),
+    onPoll,
+    signal,
+    parse: (json) => {
+      const submitResponse = assertSealOutputSubmitResponse(json);
+      return parseCompletedSealOutputResponse({
+        value: submitResponse,
+        thresholdNetworkUrl,
+        requestId: submitResponse.request_id,
+      });
+    },
+  });
 }

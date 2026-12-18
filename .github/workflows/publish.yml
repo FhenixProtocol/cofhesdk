@@ -321,6 +321,18 @@ jobs:
         with:
           version: stable
 
+      # The Version Packages PR that triggers this job only changes versions and changelogs, so
+      # its own checks say little about the code being published. Check that code here, with the
+      # tests that need no secrets and no testnet, before anything reaches npm.
+      - name: Lint and Type Check
+        run: pnpm lint && pnpm check:types
+
+      - name: Install Playwright Chromium
+        run: cd packages/sdk && pnpm exec playwright install chromium --with-deps
+
+      - name: Test
+        run: pnpm exec turbo run test --filter='!@cofhe/integration-matrix'
+
       - name: Publish and Tag with Changesets
         uses: changesets/action@v1
         with:

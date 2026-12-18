@@ -1,18 +1,9 @@
 import { type ACPPublic } from '@/acps';
-import { cofheFetch } from '../debug.js';
-
 import { CofheError, CofheErrorCode } from '../error';
 import { type DecryptPollCallbackFunction } from '../types';
 import { normalizeTnSignature, parseDecryptedBytesToBigInt } from './tnDecryptUtils';
-import { sleep } from '../utils.js';
-import {
-  ACCESS_DENIED_RETRY_INTERVAL_MS,
-  classifySubmitResponse,
-  normalizeAccessDeniedRetryTimeoutMs,
-  shouldRetryAccessDenied,
-  submitRetryDelayMs,
-  throwIfSubmitRetryTimedOut,
-} from './submitRetry.js';
+import { parseHandle } from '../handle.js';
+import { normalizeAccessDeniedRetryTimeoutMs, submitWithRetry } from './submitRetry.js';
 
 const DECRYPT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes total across submit retries
 
@@ -110,158 +101,10 @@ function parseCompletedDecryptResponseV2(params: {
   return { decryptedValue, signature };
 }
 
-async function submitDecryptRequestV2(
-  thresholdNetworkUrl: string,
-  ctHash: bigint | string,
-  chainId: number,
-  acp: ACPPublic | null,
-  overallStartTime: number,
-  accessDeniedRetryTimeoutMs: number,
-  onPoll?: DecryptPollCallbackFunction
-): Promise<{ decryptedValue: bigint; signature: `0x${string}` }> {
-  const body: {
-    ct_tempkey: string;
-    host_chain_id: number;
-    acp?: ACPPublic;
-  } = {
-    ct_tempkey: BigInt(ctHash).toString(16).padStart(64, '0'),
-    host_chain_id: chainId,
-  };
-
-  if (acp) {
-    body.acp = acp;
-  }
-
-  let attemptIndex = 0;
-  // Only a 204 ends the shorter first wait; an access-denied retry has its own fixed interval.
-  let firstNotReadyWait = true;
-
-  for (;;) {
-    let response: Response;
-    try {
-      response = await cofheFetch(
-        `${thresholdNetworkUrl}/v2/decrypt`,
-        /*op:decrypt*/ {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(body),
-        }
-      );
-    } catch (e) {
-      throw new CofheError({
-        code: CofheErrorCode.DecryptFailed,
-        message: `decrypt request failed`,
-        hint: 'Ensure the threshold network URL is valid and reachable.',
-        cause: e instanceof Error ? e : undefined,
-        context: {
-          thresholdNetworkUrl,
-          body,
-          attemptIndex,
-        },
-      });
-    }
-
-    const responseClassification = await classifySubmitResponse({
-      response,
-      fallbackErrorCode: CofheErrorCode.DecryptFailed,
-    });
-
-    if (responseClassification.kind === 'fatal-http') {
-      const elapsedMs = Date.now() - overallStartTime;
-      if (
-        shouldRetryAccessDenied({
-          apiErrorCode: responseClassification.apiErrorCode,
-          elapsedMs,
-          accessDeniedRetryTimeoutMs,
-        })
-      ) {
-        onPoll?.({
-          operation: 'decrypt',
-          requestId: '',
-          attemptIndex,
-          elapsedMs,
-          intervalMs: ACCESS_DENIED_RETRY_INTERVAL_MS,
-          timeoutMs: DECRYPT_TIMEOUT_MS,
-        });
-        await sleep(ACCESS_DENIED_RETRY_INTERVAL_MS);
-        attemptIndex += 1;
-        continue;
-      }
-
-      throw new CofheError({
-        code: responseClassification.cofheErrorCode,
-        apiErrorCode: responseClassification.apiErrorCode,
-        httpStatus: responseClassification.status,
-        message: `decrypt request failed: ${responseClassification.errorMessage}`,
-        hint: responseClassification.hint ?? 'Check the threshold network URL and request parameters.',
-        context: {
-          thresholdNetworkUrl,
-          status: responseClassification.status,
-          body,
-          attemptIndex,
-        },
-      });
-    }
-
-    if (responseClassification.kind === 'parse-json') {
-      let submitResponse: DecryptSubmitResponseV2;
-      let rawJson: unknown;
-      try {
-        rawJson = (await response.json()) as unknown;
-      } catch (e) {
-        throw new CofheError({
-          code: CofheErrorCode.DecryptFailed,
-          message: `Failed to parse decrypt submit response`,
-          cause: e instanceof Error ? e : undefined,
-          context: {
-            thresholdNetworkUrl,
-            body,
-            attemptIndex,
-          },
-        });
-      }
-
-      submitResponse = assertDecryptSubmitResponseV2(rawJson);
-
-      // The network answers a decrypt in this one response: a 200 carries the result.
-      return parseCompletedDecryptResponseV2({
-        value: submitResponse,
-        thresholdNetworkUrl,
-        requestId: submitResponse.request_id,
-      });
-    }
-
-    const elapsedMs = Date.now() - overallStartTime;
-
-    throwIfSubmitRetryTimedOut({
-      operationLabel: 'decrypt',
-      errorCode: CofheErrorCode.DecryptFailed,
-      status: responseClassification.status,
-      elapsedMs,
-      overallTimeoutMs: DECRYPT_TIMEOUT_MS,
-      thresholdNetworkUrl,
-      body,
-      attemptIndex,
-    });
-
-    const delayMs = submitRetryDelayMs(firstNotReadyWait, DECRYPT_TIMEOUT_MS - elapsedMs);
-    onPoll?.({
-      operation: 'decrypt',
-      requestId: '',
-      attemptIndex,
-      elapsedMs,
-      intervalMs: delayMs,
-      timeoutMs: DECRYPT_TIMEOUT_MS,
-    });
-
-    await sleep(delayMs);
-    firstNotReadyWait = false;
-    attemptIndex += 1;
-  }
-}
-
+/**
+ * Asks the threshold network for the plaintext of a handle and the signature a contract verifies
+ * it with. `acp: null` asks for a publicly decryptable handle.
+ */
 export async function tnDecryptV2(params: {
   ctHash: bigint | string;
   chainId: number;
@@ -269,20 +112,35 @@ export async function tnDecryptV2(params: {
   thresholdNetworkUrl: string;
   accessDeniedRetryTimeoutMs?: number;
   onPoll?: DecryptPollCallbackFunction;
+  signal?: AbortSignal | undefined;
 }): Promise<{ decryptedValue: bigint; signature: `0x${string}` }> {
-  const { thresholdNetworkUrl, ctHash, chainId, acp, accessDeniedRetryTimeoutMs, onPoll } = params;
-  const normalizedAccessDeniedRetryTimeoutMs = normalizeAccessDeniedRetryTimeoutMs({
-    timeoutMs: accessDeniedRetryTimeoutMs,
+  const { thresholdNetworkUrl, ctHash, chainId, acp, accessDeniedRetryTimeoutMs, onPoll, signal } = params;
+
+  return submitWithRetry({
+    operation: 'decrypt',
     operationLabel: 'decrypt',
     errorCode: CofheErrorCode.DecryptFailed,
-  });
-  return await submitDecryptRequestV2(
     thresholdNetworkUrl,
-    ctHash,
-    chainId,
-    acp,
-    Date.now(),
-    normalizedAccessDeniedRetryTimeoutMs,
-    onPoll
-  );
+    body: {
+      ct_tempkey: parseHandle(ctHash).wire,
+      host_chain_id: chainId,
+      ...(acp && { acp }),
+    },
+    overallTimeoutMs: DECRYPT_TIMEOUT_MS,
+    accessDeniedRetryTimeoutMs: normalizeAccessDeniedRetryTimeoutMs({
+      timeoutMs: accessDeniedRetryTimeoutMs,
+      operationLabel: 'decrypt',
+      errorCode: CofheErrorCode.DecryptFailed,
+    }),
+    onPoll,
+    signal,
+    parse: (json) => {
+      const submitResponse = assertDecryptSubmitResponseV2(json);
+      return parseCompletedDecryptResponseV2({
+        value: submitResponse,
+        thresholdNetworkUrl,
+        requestId: submitResponse.request_id,
+      });
+    },
+  });
 }

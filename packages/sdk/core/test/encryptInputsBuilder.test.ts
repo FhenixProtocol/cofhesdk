@@ -903,7 +903,10 @@ describe('EncryptInputsBuilder', () => {
   });
 
   describe('the two proving paths', () => {
-    const workerProof = new TextEncoder().encode('{"items":[],"metadata":[]}');
+    // What the fake verifier reads the proven items from: the one uint128 of `createDefaultParams`.
+    const workerProof = new TextEncoder().encode(
+      JSON.stringify({ items: [{ utype: FheTypes.Uint128, data: '100', securityZone: 0 }], metadata: [] })
+    );
     type StepCallback = (step: EncryptStep, context?: EncryptStepCallbackContext) => void;
     const endOf = (calls: Array<Parameters<StepCallback>>, wanted: EncryptStep) =>
       calls.filter(([step, context]) => step === wanted && context?.isEnd).map(([, context]) => context);
@@ -1049,6 +1052,52 @@ describe('EncryptInputsBuilder', () => {
       const failing = (message: string) => async () => {
         throw new Error(message);
       };
+
+      it('does not fall back when the encrypt was aborted: proving here is the last thing wanted', async () => {
+        const controller = new AbortController();
+        // A proof that never finishes, as on a device too slow for the caller's patience.
+        const provingWorker = mockProvingWorker({ prove: () => new Promise<Uint8Array>(() => {}) });
+        const mainThread = mainThreadParts();
+
+        const pending = new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: { mainThread, worker: { instance: provingWorker } },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .setAbortSignal(controller.signal)
+          .execute();
+        const assertion = expect(pending).rejects.toMatchObject({ code: CofheErrorCode.RequestAborted });
+
+        await vi.waitFor(() => expect(provingWorker.prove).toHaveBeenCalled());
+        controller.abort();
+        await assertion;
+
+        expect(mainThread.initTfhe).not.toHaveBeenCalled();
+        expect(mainThread.zkBuilderAndCrsGenerator).not.toHaveBeenCalled();
+      });
+
+      it('rejects a verifier answer that is not for the inputs sent', async () => {
+        // Proves two items where one was asked for: the fake verifier answers with two outputs.
+        const twoItems = new TextEncoder().encode(
+          JSON.stringify({
+            items: [
+              { utype: FheTypes.Uint128, data: '100', securityZone: 0 },
+              { utype: FheTypes.Bool, data: true, securityZone: 0 },
+            ],
+            metadata: [],
+          })
+        );
+        const provingWorker = mockProvingWorker({ prove: async () => twoItems });
+
+        await expect(
+          new EncryptInputsBuilder({
+            ...createDefaultParams(),
+            proving: { mainThread: mainThreadParts(), worker: { instance: provingWorker } },
+          })
+            .setConsumingContract(defaultConsumingContract)
+            .execute()
+        ).rejects.toMatchObject({ code: CofheErrorCode.ZkVerifyFailed, context: { outputs: 2, inputs: 1 } });
+      });
 
       it.each([
         ['starting TFHE', { initTfhe: failing('worker is gone') }],
