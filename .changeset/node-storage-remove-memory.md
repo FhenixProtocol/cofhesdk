@@ -2,4 +2,4 @@
 '@cofhe/sdk': patch
 ---
 
-Node storage's `removeItem` now also drops a value it kept in memory because the filesystem was unavailable (for example a read-only or missing `HOME`). The memory copy used to survive the removal, so cleared FHE keys came back on the next read in the same process.
+Corrects the default Node `fheKeyStorage` to drop a removed value from its in-memory fallback. Previously, when the home directory was not writable, `removeItem` left the value in memory and the next `getItem` in the same process still returned it.
