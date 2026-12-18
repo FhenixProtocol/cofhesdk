@@ -9,7 +9,7 @@ pragma solidity >=0.8.19 <0.9.0;
 
 import { MockACL } from './MockACL.sol';
 import { MockTaskManager } from './MockTaskManager.sol';
-import { ACP, PermissionedUpgradeable } from './Permissioned.sol';
+import { ACP, PermissionedUpgradeable } from '@fhenixprotocol/cofhe-contracts/internal/host-chain/contracts/Permissioned.sol';
 
 /// @dev Used internally by @cofhe/sdk and the @cofhe plugins; not a supported API.
 /// Undocumented and may change in any release.
