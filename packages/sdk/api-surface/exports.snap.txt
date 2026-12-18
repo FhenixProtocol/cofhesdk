@@ -16,7 +16,6 @@ type  CofheOnResponse
 type  CofheRequestContext
 type  CofheRequestOverride
 value CONNECT_STORE_DEFAULTS
-value createKeysStore  @deprecated
 type  DecryptEndpoint
 value DecryptForTxBuilder
 type  DecryptForTxResult
@@ -48,7 +47,6 @@ type  ExternalUint32Hash
 type  ExternalUint64Hash
 type  ExternalUint8Hash
 value FheTypes
-value fheTypeToString  @deprecated
 type  FheTypeValue
 value getCofheDebugInterceptors
 value getTaskManagerAddress
@@ -58,8 +56,6 @@ value isCofheError
 value isEncryptableItem
 value isLastEncryptionStep
 type  IStorage
-type  KeysStorage  @deprecated
-type  KeysStore  @deprecated
 type  LiteralToPrimitive
 value MOCKS_DECRYPT_RESULT_SIGNER_PRIVATE_KEY
 value MOCKS_TASK_MANAGER_ADDRESS
@@ -71,7 +67,6 @@ type  MocksRequestFn
 type  Primitive
 value setCofheDebugInterceptors
 value TASK_MANAGER_ID
-value TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT  @deprecated
 type  TfheThreadsSetting
 type  UnsealedItem
 value verifyDecryptResult

@@ -1,4 +1,4 @@
-226 exports: 186 with a JSDoc, 40 without
+221 exports: 181 with a JSDoc, 40 without
 
 ## @cofhe/sdk (core/index.ts)
 
