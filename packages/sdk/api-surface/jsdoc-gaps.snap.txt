@@ -1,43 +1,11 @@
-240 exports: 157 with a JSDoc, 83 without
+240 exports: 189 with a JSDoc, 51 without
 
 ## @cofhe/sdk (core/index.ts)
-type  CofheClient
-type  CofheClientACPs
-type  CofheClientConnectionState
-value CofheErrorCode
 type  CofheErrorParams
 type  CofheInternalConfig
 value CONNECT_STORE_DEFAULTS
-type  DecryptEndpoint
-value DecryptForTxBuilder
-type  DecryptForTxResult
-value DecryptForViewBuilder
-type  DecryptPollCallbackFunction
-value Encryptable
-type  EncryptableAddress
-type  EncryptableBool
-type  EncryptableItem
-type  EncryptableUint128
-type  EncryptableUint16
-type  EncryptableUint32
-type  EncryptableUint64
-type  EncryptableUint8
 type  EncryptedNumber
-value EncryptInputsBuilder
-type  EncryptSetStateFn
-value EncryptStep
-type  ExternalAddressHash
-type  ExternalUint128Hash
-type  ExternalUint16Hash
-type  ExternalUint32Hash
-type  ExternalUint64Hash
-type  ExternalUint8Hash
 type  FheKeyDeserializer
-value FheTypes
-type  FheTypeValue
-value isEncryptableItem
-value isLastEncryptionStep
-type  IStorage
 type  KeysStorage
 type  KeysStore
 type  LiteralToPrimitive
