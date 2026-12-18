@@ -192,8 +192,11 @@ export const RENAMED_COFHE_CONFIG_KEYS: Record<string, string> = {
 };
 
 /**
- * Throws a migration-shaped error if any pre-ACP config key is present.
+ * Throws a migration-shaped error if any pre-ACP config key is present. Exported so that
+ * `@cofhe/react` rejects its own renamed config keys the same way.
+ *
  * @throws {CofheError} `INVALID_CONFIG`, naming each stale key and its replacement.
+ * @internal Used internally; not a supported API. Undocumented and may change in any release.
  */
 export function assertNoRenamedConfigKeys(config: object, renamedKeys: Record<string, string>, label: string): void {
   const stale = Object.keys(config).filter((key) => key in renamedKeys);

@@ -23,6 +23,12 @@ import type { EncryptableItem, FheTypes, FheTypeValue, FheTypeValueUtypeMap } fr
 import type { CofheConfig } from './config.js';
 import { type MocksRequestFn } from './mockClients.js';
 
+/**
+ * The connection state of a client that has not connected yet. Exported from the package as
+ * `CONNECT_STORE_DEFAULTS`, so that `@cofhe/react` starts from the same state as the SDK.
+ *
+ * @internal Used internally; not a supported API. Undocumented and may change in any release.
+ */
 export const InitialConnectStore: CofheClientConnectionState = {
   connected: false,
   connecting: false,
