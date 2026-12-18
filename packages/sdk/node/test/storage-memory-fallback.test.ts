@@ -44,4 +44,13 @@ describe('createNodeStorage memory fallback', () => {
 
     await expect(storage.getItem('fallback-roundtrip')).resolves.toEqual(value);
   });
+
+  it('removes a value it kept in memory when filesystem storage is unavailable', async () => {
+    const storage = createNodeStorage();
+    await storage.setItem('fallback-remove', { state: { fhe: { 1: { 0: 'key' } }, crs: { 1: 'crs' } }, version: 0 });
+
+    await storage.removeItem('fallback-remove');
+
+    await expect(storage.getItem('fallback-remove')).resolves.toBeNull();
+  });
 });
