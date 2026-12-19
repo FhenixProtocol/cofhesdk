@@ -44,7 +44,10 @@ export type StoredValueDescription = DescriptionBase & {
   /** The view function, or null when the ABI of the contract is missing or has no function with this selector. */
   function: { name: string; signature: string; inputs: ShareLabelParam[] } | null;
   args: ShareLabelArg[];
-  /** The returned field that holds the ctHash, when the ABI names the outputs. */
+  /**
+   * The output that holds the ctHash's return word, when the ABI has the function. An output that
+   * takes several words (a fixed-size array, a static tuple) holds each of them.
+   */
   output: ShareLabelParam | null;
 };
 
@@ -98,6 +101,48 @@ const findEvent = (abi: Abi | undefined, selector: Hex): AbiEvent | undefined =>
       item.type === 'event' && toEventSelector(item).toLowerCase().startsWith(selector.toLowerCase())
   );
 
+const FIXED_ARRAY = /^(.+)\[(\d+)\]$/;
+const DYNAMIC_ARRAY = /\[\]$/;
+
+/**
+ * The number of 32-byte words a parameter takes in the head of ABI-encoded data: one for a
+ * dynamic type (its offset), the sum of its parts for a static tuple or fixed-size array.
+ * Undefined for a dynamic type, so a container of one is dynamic too.
+ */
+const staticWords = (param: AbiParameter): number | undefined => {
+  const { type } = param;
+  if (type === 'bytes' || type === 'string' || DYNAMIC_ARRAY.test(type)) return undefined;
+  const fixed = FIXED_ARRAY.exec(type);
+  if (fixed) {
+    const element = staticWords({ ...param, type: fixed[1] } as AbiParameter);
+    return element === undefined ? undefined : element * Number(fixed[2]);
+  }
+  if (type === 'tuple') {
+    let words = 0;
+    for (const component of (param as { components?: readonly AbiParameter[] }).components ?? []) {
+      const componentWords = staticWords(component);
+      if (componentWords === undefined) return undefined;
+      words += componentWords;
+    }
+    return words;
+  }
+  return 1;
+};
+
+/**
+ * The output whose place in the head of the return data holds 32-byte word `word`. `returnWord`
+ * counts words, not outputs: a `uint256[2]` or a static tuple before the ctHash takes more than one.
+ */
+const outputAtWord = (outputs: readonly AbiParameter[], word: number): AbiParameter | undefined => {
+  let start = 0;
+  for (const output of outputs) {
+    const end = start + (staticWords(output) ?? 1);
+    if (word < end) return output;
+    start = end;
+  }
+  return undefined;
+};
+
 const decodeWord = (input: AbiParameter | undefined, raw: Hex): unknown => {
   if (input == null) return raw;
   try {
@@ -127,7 +172,7 @@ const describeStored = (
     }
     return { ...param, isIssuer: false, raw: arg.value, value: decodeWord(input, arg.value) };
   });
-  const output = fn?.outputs[label.returnWord];
+  const output = fn && outputAtWord(fn.outputs, label.returnWord);
   return {
     ...base,
     kind: 'stored',

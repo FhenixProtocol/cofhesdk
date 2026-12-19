@@ -86,6 +86,59 @@ describe('describeShareMetadata', () => {
     });
   });
 
+  it('names the output that holds the return word when an earlier output takes several words', () => {
+    // `returnWord` counts 32-byte words of the return data, not outputs: a `uint256[2]` and a
+    // static `(uint256,uint256)` tuple each take two words before the ctHash.
+    const abi = parseAbi([
+      'struct Point { uint256 x; uint256 y; }',
+      'function pairThenHandles() view returns (uint256[2] pair, bytes32 first, bytes32 second)',
+      'function pointThenHandle() view returns (Point point, bytes32 handle)',
+      'function listThenHandle() view returns (uint256[] list, bytes32 handle)',
+      'function handles() view returns (bytes32[3] all)',
+    ]);
+    const labelAt = (signature: string, returnWord: number) => ({
+      kind: 'stored' as const,
+      contract: FUSD,
+      selector: toFunctionSelector(signature),
+      args: [],
+      returnWord,
+      block: 1n,
+    });
+    const blob = encodeShareMetadata([
+      labelAt('pairThenHandles()', 2),
+      labelAt('pairThenHandles()', 3),
+      labelAt('pointThenHandle()', 2),
+      // a dynamic output takes one word (its offset) in the head
+      labelAt('listThenHandle()', 1),
+      // a word inside a fixed array: the array is the output that holds it
+      labelAt('handles()', 1),
+    ]);
+    const items = describeShareMetadata(share(blob, SAMPLE.handles.slice(0, 5)), { [FUSD]: abi })!;
+    const outputs = items.map((item) => (item.kind === 'stored' ? item.output : undefined));
+    expect(outputs).toEqual([
+      { name: 'first', type: 'bytes32' },
+      { name: 'second', type: 'bytes32' },
+      { name: 'handle', type: 'bytes32' },
+      { name: 'handle', type: 'bytes32' },
+      { name: 'all', type: 'bytes32[3]' },
+    ]);
+  });
+
+  it('leaves the output null when the return word is past the outputs', () => {
+    const blob = encodeShareMetadata([
+      {
+        kind: 'stored',
+        contract: FUSD,
+        selector: toFunctionSelector('allowanceAt(address,uint256)'),
+        args: [{ type: 'issuer' }, { type: 'word', value: padHex('0x07', { size: 32 }) }],
+        returnWord: 2,
+        block: 1n,
+      },
+    ]);
+    const [item] = describeShareMetadata(share(blob, [SAMPLE.handles[0]]), { [FUSD]: TOKEN_ABI })!;
+    expect(item).toMatchObject({ kind: 'stored', function: { name: 'allowanceAt' }, output: null });
+  });
+
   it('leaves an item raw without an ABI, and never throws for it', () => {
     const items = describeShareMetadata(share(SAMPLE.blob))!;
     expect(items[0]).toMatchObject({ kind: 'stored', function: null, output: null, selector: BALANCE_OF });
