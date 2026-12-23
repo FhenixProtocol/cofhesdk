@@ -70,6 +70,26 @@ export type ProvingPath = {
 };
 
 /**
+ * A failure of the proving worker itself, on the worker path. Only this makes an encrypt fall
+ * back to the calling thread: what the calling thread checks on that path (the inputs, the keys
+ * target) would fail the same way there, so it is thrown as it is.
+ */
+export class ProvingWorkerFailure extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = 'ProvingWorkerFailure';
+  }
+}
+
+const fromWorker = async <R>(call: () => Promise<R>): Promise<R> => {
+  try {
+    return await call();
+  } catch (error) {
+    throw new ProvingWorkerFailure(error);
+  }
+};
+
+/**
  * The proof is made in a worker, which leaves the page responsive.
  *
  * The worker does everything heavy by itself: it runs its own TFHE, it fetches, validates and
@@ -86,10 +106,16 @@ export function workerProvingPath(params: {
   const { items, target, worker } = params;
 
   return {
-    initTfhe: () => worker.initTfhe(),
-    fetchKeys: () => worker.fetchKeys(target()),
+    initTfhe: () => fromWorker(() => worker.initTfhe()),
+    fetchKeys: () => {
+      const keys = target();
+      return fromWorker(() => worker.fetchKeys(keys));
+    },
     pack: () => assertZkPackable(items),
-    prove: (metadata) => worker.prove(target(), items, metadata),
+    prove: (metadata) => {
+      const keys = target();
+      return fromWorker(() => worker.prove(keys, items, metadata));
+    },
   };
 }
 
