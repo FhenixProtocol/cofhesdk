@@ -27,6 +27,7 @@ export const ACP_REVOKER_ABI = parseAbi([
   'function revokeSingle(uint256 id)',
   'function revokeAllExisting()',
   'function disabled(address issuer, uint256 id) view returns (bool)',
+  'function revokeAllAt(address issuer) view returns (uint256)',
 ]);
 
 // SHARE (on-chain, via the ACPShareRegistry)

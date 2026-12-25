@@ -252,12 +252,15 @@ const getOrCreateSharingACP = async (
  *    after the latest block's timestamp (`blockTimestamp` when the caller already fetched it)
  *  - revoker: injected only when the options carry NO revoker pair. The contract is the
  *    config's `defaultRevoker` for the chain, else the one the ACL serves; the id
- *    (`revokerData`) is the latest block's timestamp ("every acp revocable by default")
+ *    (`revokerData`) is the latest block's timestamp, bumped to `revokeAllAt(issuer) + 1`
+ *    when `revokeAllAt(issuer) >= latest` so an ACP created right after `revokeAllExisting()`
+ *    is not born permanently revoked ("every acp revocable by default")
  *  - contracts: injected only when the options carry NO scope fields at all —
  *    injecting scope makes the created acp non-global by default
  */
 const applyACPDefaultsFromChain = async <
   T extends {
+    issuer?: string;
     expiration?: number;
     revokerData?: number;
     revokerContract?: string;
@@ -285,8 +288,33 @@ const applyACPDefaultsFromChain = async <
     const defaultRevoker =
       acpConfig?.defaultRevoker?.[chainId] ?? (await getAclServedAddresses(publicClient, chainId)).defaultRevoker;
     if (defaultRevoker != null) {
+      let revokerData = await latestBlockTimestamp();
+      if (options.issuer != null && options.issuer !== '') {
+        let revokeAllAt: bigint | undefined;
+        try {
+          revokeAllAt = await publicClient.readContract({
+            address: defaultRevoker as Hex,
+            abi: ACP_REVOKER_ABI,
+            functionName: 'revokeAllAt',
+            args: [options.issuer as Hex],
+          });
+        } catch (err) {
+          // Custom revokers implementing only IPermissionCustomIdValidator may not expose revokeAllAt.
+          // Rethrow transient RPC/network failures instead of silently falling back to a revoked id.
+          if (!isMissingRevokeAllAtError(err)) throw err;
+        }
+        if (revokeAllAt != null && revokeAllAt > 0n && revokeAllAt >= BigInt(revokerData)) {
+          const nextId = Number(revokeAllAt + 1n);
+          if (!Number.isSafeInteger(nextId)) {
+            throw new Error(
+              `ACP defaults cannot represent revokerData ${(revokeAllAt + 1n).toString()} as a safe integer`
+            );
+          }
+          revokerData = nextId;
+        }
+      }
       result.revokerContract = defaultRevoker;
-      result.revokerData = await latestBlockTimestamp();
+      result.revokerData = revokerData;
     }
   }
 
@@ -297,6 +325,56 @@ const applyACPDefaultsFromChain = async <
   }
 
   return result;
+};
+
+const REVERT_ERROR_NAMES = new Set([
+  'ContractFunctionRevertedError',
+  'ContractFunctionZeroDataError',
+  'ExecutionRevertedError',
+]);
+
+const REVERT_MESSAGE_RE =
+  /execution reverted|reverted with(?:out)?|vm exception while processing transaction:\s*reverted|function selector was not recognized|could not decode result data\s*\(\s*value="0x"|returned no data \("0x"\)|return data:\s*0x[a-f0-9]{8,}|custom error\s+0x[a-f0-9]{8,}/i;
+
+/**
+ * True when reading `revokeAllAt` failed because the revoker contract reverted or returned
+ * empty data (`"0x"`), e.g. a custom revoker that does not implement `revokeAllAt`.
+ * Returns false for transient RPC/transport errors and generic decode/provider failures
+ * so callers rethrow them instead of falling back to a potentially revoked id.
+ */
+const isMissingRevokeAllAtError = (err: unknown): boolean => {
+  if (err == null || typeof err !== 'object') return false;
+
+  const isRevertNode = (node: unknown): boolean => {
+    if (node == null || typeof node !== 'object') return false;
+    const rec = node as { name?: unknown; code?: unknown; value?: unknown };
+    if (typeof rec.name === 'string' && REVERT_ERROR_NAMES.has(rec.name)) return true;
+    if (rec.code === 'BAD_DATA' && rec.value === '0x') return true;
+    return false;
+  };
+
+  const walk = (err as { walk?: unknown }).walk;
+  if (typeof walk === 'function') {
+    try {
+      if (walk.call(err, isRevertNode)) return true;
+    } catch {
+      // Ignore defective custom walk implementations and fall through to property inspection.
+    }
+  }
+
+  const seen = new Set<object>();
+  let cur: unknown = err;
+  while (cur != null && typeof cur === 'object' && !seen.has(cur)) {
+    seen.add(cur);
+    if (isRevertNode(cur)) return true;
+    const rec = cur as { details?: unknown; shortMessage?: unknown; message?: unknown; cause?: unknown };
+    for (const field of [rec.details, rec.shortMessage, rec.message]) {
+      if (typeof field === 'string' && REVERT_MESSAGE_RE.test(field)) return true;
+    }
+    cur = rec.cause;
+  }
+
+  return false;
 };
 
 /**
