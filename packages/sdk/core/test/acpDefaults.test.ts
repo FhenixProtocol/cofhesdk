@@ -179,20 +179,35 @@ describe('applyACPDefaults', () => {
     expect(await acps.applyACPDefaultsFromChain(opts({}), undefined, noAclClient(), CHAIN)).toEqual({});
   });
 
-  it('bumps revokerData past revokeAllAt when created in the same block as revokeAllExisting', async () => {
-    const latestBlockTimestamp = 1_700_000_000;
-    const publicClient = {
-      readContract: vi.fn(({ functionName }: { functionName: string }) => {
-        if (functionName === 'revokeAllAt') return Promise.resolve(BigInt(latestBlockTimestamp));
-        return Promise.reject(new Error(`unexpected read: ${functionName}`));
-      }),
-      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
-    } as any;
+  it('waits for a block past revokeAllAt when created in the same block as revokeAllExisting', async () => {
+    vi.useFakeTimers();
+    try {
+      const latestBlockTimestamp = 1_700_000_000;
+      // Same block as revokeAllExisting, then the next block two seconds later.
+      const getBlock = vi
+        .fn()
+        .mockResolvedValueOnce({ timestamp: BigInt(latestBlockTimestamp) })
+        .mockResolvedValueOnce({ timestamp: BigInt(latestBlockTimestamp) })
+        .mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp + 2) });
+      const publicClient = {
+        readContract: vi.fn(({ functionName }: { functionName: string }) => {
+          if (functionName === 'revokeAllAt') return Promise.resolve(BigInt(latestBlockTimestamp));
+          return Promise.reject(new Error(`unexpected read: ${functionName}`));
+        }),
+        getBlock,
+      } as any;
 
-    const result = await acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+      const pending = acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+      await vi.advanceTimersByTimeAsync(5_000);
+      const result = await pending;
 
-    expect(result.revokerContract).toBe(REVOKER);
-    expect(result.revokerData).toBe(latestBlockTimestamp + 1);
+      expect(result.revokerContract).toBe(REVOKER);
+      // Not revokeAllAt + 1 while that second is still in the future: the chain's own timestamp.
+      expect(result.revokerData).toBe(latestBlockTimestamp + 2);
+      expect(getBlock.mock.calls.length).toBeGreaterThanOrEqual(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the latest block timestamp when revokeAllAt is strictly in the past', async () => {
@@ -210,19 +225,31 @@ describe('applyACPDefaults', () => {
     expect(result.revokerData).toBe(latestBlockTimestamp);
   });
 
-  it('bumps revokerData past revokeAllAt when a lagging RPC returns an older block', async () => {
-    const latestBlockTimestamp = 1_700_000_000;
-    const publicClient = {
-      readContract: vi.fn(({ functionName }: { functionName: string }) => {
-        if (functionName === 'revokeAllAt') return Promise.resolve(1_700_000_002n);
-        return Promise.reject(new Error(`unexpected read: ${functionName}`));
-      }),
-      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
-    } as any;
+  it('waits until the chain passes revokeAllAt when a lagging RPC returns an older block', async () => {
+    vi.useFakeTimers();
+    try {
+      const latestBlockTimestamp = 1_700_000_000;
+      const getBlock = vi
+        .fn()
+        .mockResolvedValueOnce({ timestamp: BigInt(latestBlockTimestamp) })
+        .mockResolvedValueOnce({ timestamp: 1_700_000_002n })
+        .mockResolvedValue({ timestamp: 1_700_000_004n });
+      const publicClient = {
+        readContract: vi.fn(({ functionName }: { functionName: string }) => {
+          if (functionName === 'revokeAllAt') return Promise.resolve(1_700_000_002n);
+          return Promise.reject(new Error(`unexpected read: ${functionName}`));
+        }),
+        getBlock,
+      } as any;
 
-    const result = await acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+      const pending = acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+      await vi.advanceTimersByTimeAsync(5_000);
+      const result = await pending;
 
-    expect(result.revokerData).toBe(1_700_000_003);
+      expect(result.revokerData).toBe(1_700_000_004);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('falls back to the latest block timestamp if a custom revoker reverts on revokeAllAt', async () => {
@@ -352,19 +379,27 @@ describe('applyACPDefaults', () => {
     ).rejects.toThrow(rpcError);
   });
 
-  it('rejects revokeAllAt + 1 outside JavaScript safe integer range', async () => {
-    const latestBlockTimestamp = 1_700_000_000;
-    const publicClient = {
-      readContract: vi.fn(({ functionName }: { functionName: string }) => {
-        if (functionName === 'revokeAllAt') return Promise.resolve(BigInt(Number.MAX_SAFE_INTEGER));
-        return Promise.reject(new Error(`unexpected read: ${functionName}`));
-      }),
-      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
-    } as any;
+  it('fails loudly when the chain does not advance past revokeAllAt before the timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const latestBlockTimestamp = 1_700_000_000;
+      const publicClient = {
+        readContract: vi.fn(({ functionName }: { functionName: string }) => {
+          if (functionName === 'revokeAllAt') return Promise.resolve(BigInt(latestBlockTimestamp));
+          return Promise.reject(new Error(`unexpected read: ${functionName}`));
+        }),
+        getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+      } as any;
 
-    await expect(
-      acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN)
-    ).rejects.toThrow(/ACP defaults cannot represent revokerData .* as a safe integer/);
+      const pending = acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+      const assertion = expect(pending).rejects.toThrow(
+        /timed out waiting for a block timestamp after revokeAllAt 1700000000/
+      );
+      await vi.advanceTimersByTimeAsync(130_000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
