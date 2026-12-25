@@ -274,7 +274,11 @@ describe('applyACPDefaults', () => {
     const latestBlockTimestamp = 1_700_000_000;
     const errors = [
       new ExecutionRevertedError({ message: 'execution reverted' }),
-      Object.assign(new Error('call revert exception'), { code: 'CALL_EXCEPTION' }),
+      Object.assign(new Error('execution reverted'), { code: 'CALL_EXCEPTION' }),
+      Object.assign(new Error('could not decode result data (value="0x", info={})'), {
+        code: 'BAD_DATA',
+        value: '0x',
+      }),
       new Error('VM Exception while processing transaction: reverted without a reason string'),
     ];
 
@@ -306,6 +310,29 @@ describe('applyACPDefaults', () => {
 
     expect(result.revokerContract).toBe(REVOKER);
     expect(result.revokerData).toBe(latestBlockTimestamp);
+  });
+
+  it('rethrows generic decode and provider failures instead of treating them as a missing revoker method', async () => {
+    const latestBlockTimestamp = 1_700_000_000;
+    const errors = [
+      Object.assign(new Error('could not decode result data (value="0x1234", info={})'), {
+        code: 'BAD_DATA',
+        value: '0x1234',
+      }),
+      Object.assign(new Error('missing revert data'), { code: 'CALL_EXCEPTION' }),
+      new Error('could not decode result data'),
+    ];
+
+    for (const err of errors) {
+      const publicClient = {
+        readContract: vi.fn().mockRejectedValue(err),
+        getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+      } as any;
+
+      await expect(
+        acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN)
+      ).rejects.toThrow(err);
+    }
   });
 
   it('rethrows non-revert RpcRequestError when reading revokeAllAt', async () => {

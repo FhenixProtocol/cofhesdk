@@ -333,26 +333,23 @@ const REVERT_ERROR_NAMES = new Set([
   'ExecutionRevertedError',
 ]);
 
-const REVERT_ERROR_CODES = new Set<string | number>(['CALL_EXCEPTION', 'BAD_DATA']);
-
 const REVERT_MESSAGE_RE =
-  /execution reverted|reverted with(?:out)?|vm exception while processing transaction:\s*reverted|function selector was not recognized|could not decode result data|returned no data \("0x"\)|return data:\s*0x[a-f0-9]+|custom error\s+0x[a-f0-9]{8,}/i;
+  /execution reverted|reverted with(?:out)?|vm exception while processing transaction:\s*reverted|function selector was not recognized|could not decode result data\s*\(\s*value="0x"|returned no data \("0x"\)|return data:\s*0x[a-f0-9]{8,}|custom error\s+0x[a-f0-9]{8,}/i;
 
 /**
  * True when reading `revokeAllAt` failed because the revoker contract reverted or returned
- * empty/undecodable data (e.g. a custom revoker that does not implement `revokeAllAt`).
- * Returns false for transient RPC/transport errors so callers rethrow them.
+ * empty data (`"0x"`), e.g. a custom revoker that does not implement `revokeAllAt`.
+ * Returns false for transient RPC/transport errors and generic decode/provider failures
+ * so callers rethrow them instead of falling back to a potentially revoked id.
  */
 const isMissingRevokeAllAtError = (err: unknown): boolean => {
   if (err == null || typeof err !== 'object') return false;
 
   const isRevertNode = (node: unknown): boolean => {
     if (node == null || typeof node !== 'object') return false;
-    const rec = node as { name?: unknown; code?: unknown };
+    const rec = node as { name?: unknown; code?: unknown; value?: unknown };
     if (typeof rec.name === 'string' && REVERT_ERROR_NAMES.has(rec.name)) return true;
-    if ((typeof rec.code === 'string' || typeof rec.code === 'number') && REVERT_ERROR_CODES.has(rec.code)) {
-      return true;
-    }
+    if (rec.code === 'BAD_DATA' && rec.value === '0x') return true;
     return false;
   };
 
