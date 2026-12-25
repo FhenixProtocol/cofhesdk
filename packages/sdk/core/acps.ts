@@ -252,12 +252,15 @@ const getOrCreateSharingACP = async (
  *    after the latest block's timestamp (`blockTimestamp` when the caller already fetched it)
  *  - revoker: injected only when the options carry NO revoker pair. The contract is the
  *    config's `defaultRevoker` for the chain, else the one the ACL serves; the id
- *    (`revokerData`) is the latest block's timestamp ("every acp revocable by default")
+ *    (`revokerData`) is the latest block's timestamp, bumped to `revokeAllAt(issuer) + 1`
+ *    when `revokeAllAt(issuer) >= latest` so an ACP created right after `revokeAllExisting()`
+ *    is not born permanently revoked ("every acp revocable by default")
  *  - contracts: injected only when the options carry NO scope fields at all —
  *    injecting scope makes the created acp non-global by default
  */
 const applyACPDefaultsFromChain = async <
   T extends {
+    issuer?: string;
     expiration?: number;
     revokerData?: number;
     revokerContract?: string;
@@ -285,8 +288,31 @@ const applyACPDefaultsFromChain = async <
     const defaultRevoker =
       acpConfig?.defaultRevoker?.[chainId] ?? (await getAclServedAddresses(publicClient, chainId)).defaultRevoker;
     if (defaultRevoker != null) {
+      let revokerData = await latestBlockTimestamp();
+      if (options.issuer != null && options.issuer !== '') {
+        let revokeAllAt: bigint | undefined;
+        try {
+          revokeAllAt = await publicClient.readContract({
+            address: defaultRevoker as Hex,
+            abi: ACP_REVOKER_ABI,
+            functionName: 'revokeAllAt',
+            args: [options.issuer as Hex],
+          });
+        } catch {
+          // Custom revokers implementing only IPermissionCustomIdValidator may not expose revokeAllAt.
+        }
+        if (revokeAllAt != null && revokeAllAt > 0n && revokeAllAt >= BigInt(revokerData)) {
+          const nextId = Number(revokeAllAt + 1n);
+          if (!Number.isSafeInteger(nextId)) {
+            throw new Error(
+              `ACP defaults cannot represent revokerData ${(revokeAllAt + 1n).toString()} as a safe integer`
+            );
+          }
+          revokerData = nextId;
+        }
+      }
       result.revokerContract = defaultRevoker;
-      result.revokerData = await latestBlockTimestamp();
+      result.revokerData = revokerData;
     }
   }
 

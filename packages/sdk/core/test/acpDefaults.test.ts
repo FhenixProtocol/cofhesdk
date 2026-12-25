@@ -3,6 +3,7 @@ import { acps } from '../acps.js';
 import { clearTaskManagerAddressCache } from '../taskManager.js';
 
 type ScopeOpts = {
+  issuer?: string;
   expiration?: number;
   revokerData?: number;
   revokerContract?: string;
@@ -13,6 +14,7 @@ type ScopeOpts = {
 const opts = (o: ScopeOpts): ScopeOpts => o;
 
 const CHAIN = 31337;
+const ISSUER = '0x00000000000000000000000000000000000000ee' as `0x${string}`;
 const REVOKER = '0x00000000000000000000000000000000000000aa' as `0x${string}`;
 const ACL_REVOKER = '0x00000000000000000000000000000000000000cc' as `0x${string}`;
 const CONTRACT_A = '0x00000000000000000000000000000000000000bb' as `0x${string}`;
@@ -167,6 +169,80 @@ describe('applyACPDefaults', () => {
   it('no-op for chains without defaults and for missing config', async () => {
     expect(await acps.applyACPDefaultsFromChain(opts({}), acpConfig, noAclClient(), 999)).toEqual({});
     expect(await acps.applyACPDefaultsFromChain(opts({}), undefined, noAclClient(), CHAIN)).toEqual({});
+  });
+
+  it('bumps revokerData past revokeAllAt when created in the same block as revokeAllExisting', async () => {
+    const latestBlockTimestamp = 1_700_000_000;
+    const publicClient = {
+      readContract: vi.fn(({ functionName }: { functionName: string }) => {
+        if (functionName === 'revokeAllAt') return Promise.resolve(BigInt(latestBlockTimestamp));
+        return Promise.reject(new Error(`unexpected read: ${functionName}`));
+      }),
+      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+    } as any;
+
+    const result = await acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+
+    expect(result.revokerContract).toBe(REVOKER);
+    expect(result.revokerData).toBe(latestBlockTimestamp + 1);
+  });
+
+  it('keeps the latest block timestamp when revokeAllAt is strictly in the past', async () => {
+    const latestBlockTimestamp = 1_700_000_005;
+    const publicClient = {
+      readContract: vi.fn(({ functionName }: { functionName: string }) => {
+        if (functionName === 'revokeAllAt') return Promise.resolve(1_700_000_000n);
+        return Promise.reject(new Error(`unexpected read: ${functionName}`));
+      }),
+      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+    } as any;
+
+    const result = await acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+
+    expect(result.revokerData).toBe(latestBlockTimestamp);
+  });
+
+  it('bumps revokerData past revokeAllAt when a lagging RPC returns an older block', async () => {
+    const latestBlockTimestamp = 1_700_000_000;
+    const publicClient = {
+      readContract: vi.fn(({ functionName }: { functionName: string }) => {
+        if (functionName === 'revokeAllAt') return Promise.resolve(1_700_000_002n);
+        return Promise.reject(new Error(`unexpected read: ${functionName}`));
+      }),
+      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+    } as any;
+
+    const result = await acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+
+    expect(result.revokerData).toBe(1_700_000_003);
+  });
+
+  it('falls back to the latest block timestamp if a custom revoker does not expose revokeAllAt', async () => {
+    const latestBlockTimestamp = 1_700_000_000;
+    const publicClient = {
+      readContract: vi.fn().mockRejectedValue(new Error('execution reverted')),
+      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+    } as any;
+
+    const result = await acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+
+    expect(result.revokerContract).toBe(REVOKER);
+    expect(result.revokerData).toBe(latestBlockTimestamp);
+  });
+
+  it('rejects revokeAllAt + 1 outside JavaScript safe integer range', async () => {
+    const latestBlockTimestamp = 1_700_000_000;
+    const publicClient = {
+      readContract: vi.fn(({ functionName }: { functionName: string }) => {
+        if (functionName === 'revokeAllAt') return Promise.resolve(BigInt(Number.MAX_SAFE_INTEGER));
+        return Promise.reject(new Error(`unexpected read: ${functionName}`));
+      }),
+      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+    } as any;
+
+    await expect(
+      acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN)
+    ).rejects.toThrow(/ACP defaults cannot represent revokerData .* as a safe integer/);
   });
 });
 
