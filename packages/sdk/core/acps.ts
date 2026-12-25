@@ -252,9 +252,9 @@ const getOrCreateSharingACP = async (
  *    after the latest block's timestamp (`blockTimestamp` when the caller already fetched it)
  *  - revoker: injected only when the options carry NO revoker pair. The contract is the
  *    config's `defaultRevoker` for the chain, else the one the ACL serves; the id
- *    (`revokerData`) is the latest block's timestamp; when `revokeAllAt(issuer) >= latest`
- *    it waits for a block whose timestamp is past `revokeAllAt(issuer)` so an ACP created right
- *    after `revokeAllExisting()` is neither mass-revoked nor future-dated ("every acp revocable by default")
+ *    (`revokerData`) is the latest block's timestamp, bumped to `revokeAllAt(issuer) + 1`
+ *    when `revokeAllAt(issuer) >= latest` so an ACP created right after `revokeAllExisting()`
+ *    is not born permanently revoked ("every acp revocable by default")
  *  - contracts: injected only when the options carry NO scope fields at all —
  *    injecting scope makes the created acp non-global by default
  */
@@ -304,11 +304,13 @@ const applyACPDefaultsFromChain = async <
           if (!isMissingRevokeAllAtError(err)) throw err;
         }
         if (revokeAllAt != null && revokeAllAt > 0n && revokeAllAt >= BigInt(revokerData)) {
-          // `revokeAllAt + 1` would be ahead of the chain clock, and `ACPTimestampRevoker.disabled`
-          // rejects future-dated ids (`id > block.timestamp`) until the chain catches up; it would
-          // also borrow the id that later ACPs get in that second. Wait for a block whose timestamp
-          // is past `revokeAllAt` and use that block's timestamp instead.
-          revokerData = await waitForBlockTimestampAfter(publicClient, revokeAllAt);
+          const nextId = Number(revokeAllAt + 1n);
+          if (!Number.isSafeInteger(nextId)) {
+            throw new Error(
+              `ACP defaults cannot represent revokerData ${(revokeAllAt + 1n).toString()} as a safe integer`
+            );
+          }
+          revokerData = nextId;
         }
       }
       result.revokerContract = defaultRevoker;
@@ -382,31 +384,6 @@ const isMissingRevokeAllAtError = (err: unknown): boolean => {
  * off from the chain (or a chain with sparse blocks) would otherwise make a freshly
  * created acp unusable.
  */
-/** How often to re-read the latest block while waiting for the chain clock to pass `revokeAllAt`. */
-const REVOKE_ALL_WAIT_POLL_MS = 1_000;
-/** Upper bound on that wait, so a chain that stops producing blocks fails loudly instead of hanging. */
-const REVOKE_ALL_WAIT_TIMEOUT_MS = 120_000;
-
-/**
- * Polls the latest block until its timestamp is strictly greater than `revokeAllAt`, and returns
- * that timestamp. The result is `> revokeAllAt` (not mass-revoked) and `<= block.timestamp`
- * (not future-dated), so a default ACP created right after `revokeAllExisting()` is usable at once.
- */
-const waitForBlockTimestampAfter = async (publicClient: PublicClient, revokeAllAt: bigint): Promise<number> => {
-  const deadline = Date.now() + REVOKE_ALL_WAIT_TIMEOUT_MS;
-  for (;;) {
-    const timestamp = await getLatestBlockTimestamp(publicClient);
-    if (BigInt(timestamp) > revokeAllAt) return timestamp;
-    if (Date.now() >= deadline) {
-      throw new Error(
-        `ACP defaults timed out waiting for a block timestamp after revokeAllAt ${revokeAllAt.toString()} ` +
-          `(latest block timestamp ${timestamp}); retry creating the ACP once the chain advances`
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, REVOKE_ALL_WAIT_POLL_MS));
-  }
-};
-
 const getLatestBlockTimestamp = async (publicClient: PublicClient): Promise<number> => {
   const block = await publicClient.getBlock();
   const timestamp = Number(block.timestamp);
