@@ -28,6 +28,7 @@ import {
 
 import { type Hex, type PublicClient, zeroAddress } from 'viem';
 import type { WalletClientWithAccount } from './utils.js';
+import { revertErrorName } from '../acps/onchain-utils.js';
 
 // HELPERS
 
@@ -298,8 +299,10 @@ const applyACPDefaultsFromChain = async <
             functionName: 'revokeAllAt',
             args: [options.issuer as Hex],
           });
-        } catch {
+        } catch (err) {
           // Custom revokers implementing only IPermissionCustomIdValidator may not expose revokeAllAt.
+          // Rethrow transient RPC/network failures instead of silently falling back to a revoked id.
+          if (!isMissingRevokeAllAtError(err)) throw err;
         }
         if (revokeAllAt != null && revokeAllAt > 0n && revokeAllAt >= BigInt(revokerData)) {
           const nextId = Number(revokeAllAt + 1n);
@@ -332,6 +335,15 @@ const applyACPDefaultsFromChain = async <
  * off from the chain (or a chain with sparse blocks) would otherwise make a freshly
  * created acp unusable.
  */
+const isMissingRevokeAllAtError = (err: unknown): boolean => {
+  if (revertErrorName(err, ACP_REVOKER_ABI) !== undefined) return true;
+  const walk = (err as { walk?: (fn: (e: unknown) => boolean) => unknown } | null)?.walk;
+  if (typeof walk === 'function') {
+    return Boolean(walk.call(err, (e) => (e as { name?: string })?.name === 'ContractFunctionZeroDataError'));
+  }
+  return false;
+};
+
 const getLatestBlockTimestamp = async (publicClient: PublicClient): Promise<number> => {
   const block = await publicClient.getBlock();
   const timestamp = Number(block.timestamp);
