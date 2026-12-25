@@ -56,6 +56,7 @@ const getBlock = vi.fn();
 const publicClient = {
   getChainId: vi.fn().mockResolvedValue(CHAIN_ID),
   getBlock,
+  readContract: vi.fn().mockResolvedValue(0n),
 } as unknown as PublicClient;
 
 const connectedClient = async (defaultACPExpiration?: number): Promise<CofheClient> => {

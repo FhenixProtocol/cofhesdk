@@ -71,7 +71,7 @@ const toACPTuple = (acp: ACPPublic) => ({
  * Hardhat-style 'reverted with custom error' detail, or raw return data. `undefined` when the
  * failure is not a contract revert (e.g. a network error).
  */
-export function revertErrorName(err: unknown, abi: readonly any[]): string | undefined {
+function revertErrorName(err: unknown, abi: readonly any[]): string | undefined {
   // Viem revert. Matched by name, not `instanceof`: the public client may come from another copy of
   // viem than this package (an app bringing its own), and then no class check ever matches.
   const walk = (err as { walk?: (fn: (e: unknown) => boolean) => unknown } | null)?.walk;

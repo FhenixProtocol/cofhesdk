@@ -28,7 +28,6 @@ import {
 
 import { type Hex, type PublicClient, zeroAddress } from 'viem';
 import type { WalletClientWithAccount } from './utils.js';
-import { revertErrorName } from '../acps/onchain-utils.js';
 
 // HELPERS
 
@@ -328,6 +327,59 @@ const applyACPDefaultsFromChain = async <
   return result;
 };
 
+const REVERT_ERROR_NAMES = new Set([
+  'ContractFunctionRevertedError',
+  'ContractFunctionZeroDataError',
+  'ExecutionRevertedError',
+]);
+
+const REVERT_ERROR_CODES = new Set<string | number>(['CALL_EXCEPTION', 'BAD_DATA']);
+
+const REVERT_MESSAGE_RE =
+  /execution reverted|reverted with(?:out)?|vm exception while processing transaction:\s*reverted|function selector was not recognized|could not decode result data|returned no data \("0x"\)|return data:\s*0x[a-f0-9]+|custom error\s+0x[a-f0-9]{8,}/i;
+
+/**
+ * True when reading `revokeAllAt` failed because the revoker contract reverted or returned
+ * empty/undecodable data (e.g. a custom revoker that does not implement `revokeAllAt`).
+ * Returns false for transient RPC/transport errors so callers rethrow them.
+ */
+const isMissingRevokeAllAtError = (err: unknown): boolean => {
+  if (err == null || typeof err !== 'object') return false;
+
+  const isRevertNode = (node: unknown): boolean => {
+    if (node == null || typeof node !== 'object') return false;
+    const rec = node as { name?: unknown; code?: unknown };
+    if (typeof rec.name === 'string' && REVERT_ERROR_NAMES.has(rec.name)) return true;
+    if ((typeof rec.code === 'string' || typeof rec.code === 'number') && REVERT_ERROR_CODES.has(rec.code)) {
+      return true;
+    }
+    return false;
+  };
+
+  const walk = (err as { walk?: unknown }).walk;
+  if (typeof walk === 'function') {
+    try {
+      if (walk.call(err, isRevertNode)) return true;
+    } catch {
+      // Ignore defective custom walk implementations and fall through to property inspection.
+    }
+  }
+
+  const seen = new Set<object>();
+  let cur: unknown = err;
+  while (cur != null && typeof cur === 'object' && !seen.has(cur)) {
+    seen.add(cur);
+    if (isRevertNode(cur)) return true;
+    const rec = cur as { details?: unknown; shortMessage?: unknown; message?: unknown; cause?: unknown };
+    for (const field of [rec.details, rec.shortMessage, rec.message]) {
+      if (typeof field === 'string' && REVERT_MESSAGE_RE.test(field)) return true;
+    }
+    cur = rec.cause;
+  }
+
+  return false;
+};
+
 /**
  * The chain-aware time source for acp defaults: the latest block timestamp, not the
  * local clock. The chain checks both against `block.timestamp` of the LAST block (the
@@ -335,15 +387,6 @@ const applyACPDefaultsFromChain = async <
  * off from the chain (or a chain with sparse blocks) would otherwise make a freshly
  * created acp unusable.
  */
-const isMissingRevokeAllAtError = (err: unknown): boolean => {
-  if (revertErrorName(err, ACP_REVOKER_ABI) !== undefined) return true;
-  const walk = (err as { walk?: (fn: (e: unknown) => boolean) => unknown } | null)?.walk;
-  if (typeof walk === 'function') {
-    return Boolean(walk.call(err, (e) => (e as { name?: string })?.name === 'ContractFunctionZeroDataError'));
-  }
-  return false;
-};
-
 const getLatestBlockTimestamp = async (publicClient: PublicClient): Promise<number> => {
   const block = await publicClient.getBlock();
   const timestamp = Number(block.timestamp);

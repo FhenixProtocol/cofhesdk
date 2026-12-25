@@ -1,4 +1,10 @@
-import { ContractFunctionRevertedError, ContractFunctionZeroDataError, HttpRequestError } from 'viem';
+import {
+  ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
+  ExecutionRevertedError,
+  HttpRequestError,
+  RpcRequestError,
+} from 'viem';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { ACP_REVOKER_ABI } from '../../acps/registry.js';
 import { acps } from '../acps.js';
@@ -254,6 +260,61 @@ describe('applyACPDefaults', () => {
   it('rethrows transient RPC errors when reading revokeAllAt instead of silently falling back', async () => {
     const latestBlockTimestamp = 1_700_000_000;
     const rpcError = new HttpRequestError({ url: 'http://rpc', status: 429 });
+    const publicClient = {
+      readContract: vi.fn().mockRejectedValue(rpcError),
+      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+    } as any;
+
+    await expect(
+      acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN)
+    ).rejects.toThrow(rpcError);
+  });
+
+  it('falls back when a custom revoker fails with ExecutionRevertedError or unnormalized provider revert', async () => {
+    const latestBlockTimestamp = 1_700_000_000;
+    const errors = [
+      new ExecutionRevertedError({ message: 'execution reverted' }),
+      Object.assign(new Error('call revert exception'), { code: 'CALL_EXCEPTION' }),
+      new Error('VM Exception while processing transaction: reverted without a reason string'),
+    ];
+
+    for (const err of errors) {
+      const publicClient = {
+        readContract: vi.fn().mockRejectedValue(err),
+        getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+      } as any;
+
+      const result = await acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+
+      expect(result.revokerContract).toBe(REVOKER);
+      expect(result.revokerData).toBe(latestBlockTimestamp);
+    }
+  });
+
+  it('falls back without throwing when a custom revoker reverts with unrecognized custom error bytes', async () => {
+    const latestBlockTimestamp = 1_700_000_000;
+    const unknownCustomError = Object.assign(new Error('Contract call failed'), {
+      details:
+        'Error: VM Exception while processing transaction: reverted with an unrecognized custom error (return data: 0xdeadbeef)',
+    });
+    const publicClient = {
+      readContract: vi.fn().mockRejectedValue(unknownCustomError),
+      getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
+    } as any;
+
+    const result = await acps.applyACPDefaultsFromChain(opts({ issuer: ISSUER }), acpConfig, publicClient, CHAIN);
+
+    expect(result.revokerContract).toBe(REVOKER);
+    expect(result.revokerData).toBe(latestBlockTimestamp);
+  });
+
+  it('rethrows non-revert RpcRequestError when reading revokeAllAt', async () => {
+    const latestBlockTimestamp = 1_700_000_000;
+    const rpcError = new RpcRequestError({
+      body: { method: 'eth_call' },
+      error: { code: -32005, message: 'rate limit exceeded' },
+      url: 'http://rpc',
+    });
     const publicClient = {
       readContract: vi.fn().mockRejectedValue(rpcError),
       getBlock: vi.fn().mockResolvedValue({ timestamp: BigInt(latestBlockTimestamp) }),
