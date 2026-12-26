@@ -1,18 +1,17 @@
 /* eslint-disable no-dupe-class-members */
 import { hardhat } from '@/chains';
-import { type ACP, type ACPPublic, ACPUtils } from '@/acps';
+import { type ACP, ACPUtils } from '@/acps';
 
-import { FheTypes } from '../types';
 import { getThresholdNetworkUrlOrThrow } from '../config';
 import { CofheError, CofheErrorCode } from '../error';
 import { acps } from '../acps';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder';
 import { cofheMocksDecryptForTx } from './cofheMocksDecryptForTx';
-import { getPublicClientChainID, sleep } from '../utils';
+import { sleep } from '../utils';
 import { type DecryptPollCallbackFunction } from '../types';
 import { tnDecryptV2 } from './tnDecryptV2';
 
-const DEFAULT_404_RETRY_TIMEOUT_MS = 10_000;
+const DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS = 0;
 
 /**
  * API
@@ -42,6 +41,11 @@ type DecryptForTxBuilderParams = BaseBuilderParams & {
   ctHash: bigint | string;
 };
 
+/**
+ * What `client.decryptForTx(...).execute()` resolves to: the handle, its plain value, and the
+ * Threshold Network's signature over both. Pass `decryptedValue` and `signature` to the contract call
+ * that publishes or verifies the result on-chain.
+ */
 export type DecryptForTxResult = {
   ctHash: bigint | string;
   decryptedValue: bigint;
@@ -58,22 +62,25 @@ export type DecryptForTxBuilderUnset = Omit<DecryptForTxBuilder, 'execute'>;
 
 export type DecryptForTxBuilderSelected = Omit<DecryptForTxBuilder, 'withACP' | 'withoutACP'>;
 
+/**
+ * The builder that `client.decryptForTx(handle)` returns: it decrypts a value together with a
+ * signature that a contract can verify. You do not construct it yourself. Import the class only to
+ * type a variable or a helper that takes the builder.
+ */
 export class DecryptForTxBuilder extends BaseBuilder {
   private ctHash: bigint | string;
   private acpHash?: string;
   private acp?: ACP;
   private acpSelection: DecryptForTxACPSelection = 'unset';
   private pollCallback?: DecryptPollCallbackFunction;
-  private retry404TimeoutMs = DEFAULT_404_RETRY_TIMEOUT_MS;
+  private accessDeniedRetryTimeoutMs = DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS;
 
   constructor(params: DecryptForTxBuilderParams) {
     super({
       config: params.config,
-      publicClient: params.publicClient,
-      walletClient: params.walletClient,
       chainId: params.chainId,
       account: params.account,
-      requireConnected: params.requireConnected,
+      _mocksRequestFn: params._mocksRequestFn,
     });
 
     this.ctHash = params.ctHash;
@@ -82,7 +89,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
   /**
    * @param chainId - Chain to decrypt values from. Used to fetch the threshold network URL and use the correct acp.
    *
-   * If not provided, the chainId will be fetched from the connected publicClient.
+   * Overrides the chainId this builder was created with.
    *
    * Example:
    * ```typescript
@@ -107,7 +114,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
   /**
    * @param account - Account to decrypt values from. Used to fetch the correct acp.
    *
-   * If not provided, the account will be fetched from the connected walletClient.
+   * Overrides the account this builder was created with.
    *
    * Example:
    * ```typescript
@@ -129,6 +136,11 @@ export class DecryptForTxBuilder extends BaseBuilder {
     return this.account;
   }
 
+  /**
+   * Registers a callback that runs before each retry of the request: while the network answers
+   * that the result is not ready yet (204), or that access is denied inside the window set by
+   * `setAccessDeniedRetryTimeout`.
+   */
   onPoll(this: DecryptForTxBuilderUnset, callback: DecryptPollCallbackFunction): DecryptForTxBuilderUnset;
   onPoll(this: DecryptForTxBuilderSelected, callback: DecryptPollCallbackFunction): DecryptForTxBuilderSelected;
   onPoll(callback: DecryptPollCallbackFunction): DecryptForTxBuilder {
@@ -136,20 +148,46 @@ export class DecryptForTxBuilder extends BaseBuilder {
     return this;
   }
 
+  /**
+   * @deprecated Has no effect. A 404 from the network is never retried: it means the network has
+   * no ciphertext for the handle, which waiting does not fix. Will be removed in a future major
+   * release.
+   */
   set404RetryTimeout(this: DecryptForTxBuilderUnset, timeoutMs: number): DecryptForTxBuilderUnset;
+  /**
+   * @deprecated Has no effect. A 404 from the network is never retried: it means the network has
+   * no ciphertext for the handle, which waiting does not fix. Will be removed in a future major
+   * release.
+   */
   set404RetryTimeout(this: DecryptForTxBuilderSelected, timeoutMs: number): DecryptForTxBuilderSelected;
-  set404RetryTimeout(timeoutMs: number): DecryptForTxBuilder {
+  set404RetryTimeout(_timeoutMs: number): DecryptForTxBuilder {
+    return this;
+  }
+
+  /**
+   * Keep asking for up to `timeoutMs` while the network answers that access to the handle is
+   * denied (no grant for the ACP, or the handle is not publicly decryptable). Off by default
+   * (0): that answer is normally final.
+   *
+   * Use it when you decrypt a handle right after the transaction that grants access to it. The
+   * network reads grants from the chain and can be a block behind your own RPC; until it has
+   * seen the transaction it answers "denied" for a handle you are about to be allowed to read.
+   */
+  setAccessDeniedRetryTimeout(this: DecryptForTxBuilderUnset, timeoutMs: number): DecryptForTxBuilderUnset;
+  setAccessDeniedRetryTimeout(this: DecryptForTxBuilderSelected, timeoutMs: number): DecryptForTxBuilderSelected;
+  setAccessDeniedRetryTimeout(timeoutMs: number): DecryptForTxBuilder {
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
       throw new CofheError({
-        code: CofheErrorCode.InternalError,
-        message: 'decryptForTx: set404RetryTimeout(timeoutMs) expects a finite number greater than or equal to 0.',
+        code: CofheErrorCode.InvalidArgument,
+        message:
+          'decryptForTx: setAccessDeniedRetryTimeout(timeoutMs) expects a finite number greater than or equal to 0.',
         context: {
           timeoutMs,
         },
       });
     }
 
-    this.retry404TimeoutMs = timeoutMs;
+    this.accessDeniedRetryTimeoutMs = timeoutMs;
     return this;
   }
 
@@ -168,7 +206,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
   withACP(acpOrACPHash?: ACP | string): DecryptForTxBuilderSelected {
     if (this.acpSelection === 'with-acp') {
       throw new CofheError({
-        code: CofheErrorCode.InternalError,
+        code: CofheErrorCode.InvalidArgument,
         message: 'decryptForTx: withACP() can only be selected once.',
         hint: 'Choose the acp mode once. If you need a different acp, start a new decryptForTx() builder chain.',
       });
@@ -176,7 +214,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
 
     if (this.acpSelection === 'without-acp') {
       throw new CofheError({
-        code: CofheErrorCode.InternalError,
+        code: CofheErrorCode.InvalidArgument,
         message: 'decryptForTx: cannot call withACP() after withoutACP() has been selected.',
         hint: 'Choose exactly one acp mode: either call .withACP(...) or .withoutACP(), but not both.',
       });
@@ -208,7 +246,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
   withoutACP(): DecryptForTxBuilderSelected {
     if (this.acpSelection === 'without-acp') {
       throw new CofheError({
-        code: CofheErrorCode.InternalError,
+        code: CofheErrorCode.InvalidArgument,
         message: 'decryptForTx: withoutACP() can only be selected once.',
         hint: 'Choose the acp mode once. If you need a different mode, start a new decryptForTx() builder chain.',
       });
@@ -216,7 +254,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
 
     if (this.acpSelection === 'with-acp') {
       throw new CofheError({
-        code: CofheErrorCode.InternalError,
+        code: CofheErrorCode.InvalidArgument,
         message: 'decryptForTx: cannot call withoutACP() after withACP() has been selected.',
         hint: 'Choose exactly one acp mode: either call .withACP(...) or .withoutACP(), but not both.',
       });
@@ -244,7 +282,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
   private async getResolvedACP(): Promise<ACP | null> {
     if (this.acpSelection === 'unset') {
       throw new CofheError({
-        code: CofheErrorCode.InternalError,
+        code: CofheErrorCode.InvalidArgument,
         message: 'decryptForTx: missing acp selection; call withACP(...) or withoutACP() before execute().',
         hint: 'Call .withACP() to use the active acp, or .withoutACP() for global allowance.',
       });
@@ -298,7 +336,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
    * On hardhat, interact with MockThresholdNetwork contract
    */
   private async mocksDecryptForTx(acp: ACP | null): Promise<DecryptForTxResult> {
-    this.assertPublicClient();
+    this.assertMocksRequestFn();
 
     // Configurable delay before decrypting to simulate the CoFHE decrypt processing time
     // Recommended 1000ms on web
@@ -306,7 +344,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
     const delay = this.config.mocks.decryptDelay;
     if (delay > 0) await sleep(delay);
 
-    const result = await cofheMocksDecryptForTx(this.ctHash, 0 as FheTypes, acp, this.publicClient);
+    const result = await cofheMocksDecryptForTx(this.ctHash, acp, this._mocksRequestFn);
     return result;
   }
 
@@ -315,7 +353,6 @@ export class DecryptForTxBuilder extends BaseBuilder {
    */
   private async productionDecryptForTx(acp: ACP | null): Promise<DecryptForTxResult> {
     this.assertChainId();
-    this.assertPublicClient();
 
     const thresholdNetworkUrl = await this.getThresholdNetworkUrl();
 
@@ -325,7 +362,7 @@ export class DecryptForTxBuilder extends BaseBuilder {
       chainId: this.chainId,
       acp: wireAcp,
       thresholdNetworkUrl,
-      retry404TimeoutMs: this.retry404TimeoutMs,
+      accessDeniedRetryTimeoutMs: this.accessDeniedRetryTimeoutMs,
       onPoll: this.pollCallback,
     });
 
@@ -344,6 +381,8 @@ export class DecryptForTxBuilder extends BaseBuilder {
    * - `withoutACP()` (global allowance)
    */
   async execute(): Promise<DecryptForTxResult> {
+    this.assertChainId();
+
     // Resolve acp (can be ACP object or null for global allowance)
     const acp = await this.getResolvedACP();
 
@@ -352,7 +391,8 @@ export class DecryptForTxBuilder extends BaseBuilder {
       // Ensure acp validity
       ACPUtils.validate(acp);
 
-      if (this.chainId !== undefined && this.chainId !== acp._signedDomain?.chainId) {
+      // Ensure ACP signed domain matches chainId
+      if (this.chainId !== acp._signedDomain?.chainId) {
         throw new CofheError({
           code: CofheErrorCode.ChainIdMismatch,
           message: `decryptForTx: builder chainId (${this.chainId}) does not match ACP signed chainId (${acp._signedDomain?.chainId})`,
@@ -362,33 +402,12 @@ export class DecryptForTxBuilder extends BaseBuilder {
           },
         });
       }
+    }
 
-      // Extract chainId from signed acp
-      const chainId = acp._signedDomain!.chainId;
-      if (this.chainId === undefined) {
-        this.chainId = chainId;
-      }
-
-      if (chainId === hardhat.id) {
-        return await this.mocksDecryptForTx(acp);
-      } else {
-        return await this.productionDecryptForTx(acp);
-      }
+    if (this.chainId === hardhat.id) {
+      return await this.mocksDecryptForTx(acp);
     } else {
-      // Global allowance - no acp
-      // If chainId not set, try to get it from publicClient
-      if (!this.chainId) {
-        this.assertPublicClient();
-        this.chainId = await getPublicClientChainID(this.publicClient);
-      }
-
-      this.assertChainId();
-
-      if (this.chainId === hardhat.id) {
-        return await this.mocksDecryptForTx(null);
-      } else {
-        return await this.productionDecryptForTx(null);
-      }
+      return await this.productionDecryptForTx(acp);
     }
   }
 }

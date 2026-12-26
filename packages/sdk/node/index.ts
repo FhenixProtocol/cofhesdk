@@ -1,16 +1,13 @@
 // Node.js specific functionality only
 
-import {
-  createCofheClientBase,
-  createCofheConfigBase,
-  type CofheClient,
-  type CofheConfig,
-  type CofheInputConfig,
-  type ZkBuilderAndCrsGenerator,
-  type FheKeyDeserializer,
-  TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT,
-} from '@/core';
+import { createCofheClientBase } from '../core/client.js';
+import { createCofheConfigBase } from '../core/config.js';
+import { type CofheClient, type CofheConfig, type CofheInputConfig } from '@/core';
+import type { ZkBuilderAndCrsGenerator } from '../core/encrypt/zkPackProveVerify.js';
+import type { FheKeyDeserializer } from '../core/fetchKeys.js';
+import { TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT } from '../core/consts.js';
 import { fromHexString } from '../core/utils.js';
+import { validatingOnce } from '../core/fetchKeys.js';
 
 // Import node-specific storage (internal use only)
 import { createNodeStorage } from './storage.js';
@@ -41,19 +38,19 @@ const _deserializeCompactPkeCrs = (buff: string): CompactPkeCrs => {
 
 /**
  * Serializer for TFHE public keys
- * Validates that the buffer can be deserialized into a TfheCompactPublicKey
+ * Validates that the buffer can be deserialized into a TfheCompactPublicKey (once per key)
  */
-const tfhePublicKeyDeserializer: FheKeyDeserializer = (buff: string): void => {
+const tfhePublicKeyDeserializer: FheKeyDeserializer = validatingOnce((buff: string): void => {
   _deserializeTfhePublicKey(buff);
-};
+});
 
 /**
  * Serializer for Compact PKE CRS
- * Validates that the buffer can be deserialized into ZkCompactPkePublicParams
+ * Validates that the buffer can be deserialized into ZkCompactPkePublicParams (once per key)
  */
-const compactPkeCrsDeserializer: FheKeyDeserializer = (buff: string): void => {
+const compactPkeCrsDeserializer: FheKeyDeserializer = validatingOnce((buff: string): void => {
   _deserializeCompactPkeCrs(buff);
-};
+});
 
 /**
  * Creates a ZK builder and CRS from FHE public key and CRS buffers
@@ -68,7 +65,14 @@ const zkBuilderAndCrsGenerator: ZkBuilderAndCrsGenerator = (fhe: string, crs: st
 };
 
 /**
- * Creates a CoFHE configuration for Node.js with filesystem storage as default
+ * The first step of using the SDK in Node.js: turns your settings (at least `supportedChains`) into
+ * the config that `createCofheClient` takes. Keys are stored on the filesystem unless you pass your own
+ * `fheKeyStorage`, or `null` to not persist them.
+ *
+ * @example
+ * const config = createCofheConfig({ supportedChains: [arbSepolia] });
+ * const client = createCofheClient(config);
+ *
  * @param config - The CoFHE input configuration (fheKeyStorage will default to filesystem if not provided)
  * @returns The CoFHE configuration with Node.js defaults applied
  */
@@ -81,17 +85,22 @@ export function createCofheConfig(config: CofheInputConfig): CofheConfig {
 }
 
 /**
- * Creates a CoFHE client instance for Node.js with node-tfhe automatically configured
- * TFHE will be initialized automatically on first encryption - no manual setup required
+ * Creates the CoFHE client for Node.js: the object you encrypt inputs and decrypt values with. Call
+ * `client.connect(publicClient, walletClient)` before using it. TFHE is set up on the first
+ * encryption, with no manual step.
+ *
+ * @example
+ * const client = createCofheClient(createCofheConfig({ supportedChains: [arbSepolia] }));
+ * await client.connect(publicClient, walletClient);
+ *
  * @param config - The CoFHE configuration (use createCofheConfig to create with Node.js defaults)
  * @returns The CoFHE client instance
  */
-export function createCofheClient(config: CofheConfig): CofheClient {
+export function createCofheClient<TConfig extends CofheConfig>(config: TConfig): CofheClient<TConfig> {
   return createCofheClientBase({
     config,
-    zkBuilderAndCrsGenerator,
-    tfhePublicKeyDeserializer,
-    compactPkeCrsDeserializer,
-    initTfhe,
+    proving: {
+      mainThread: { initTfhe, tfhePublicKeyDeserializer, compactPkeCrsDeserializer, zkBuilderAndCrsGenerator },
+    },
   });
 }

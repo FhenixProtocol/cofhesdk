@@ -2,7 +2,6 @@ import type { HardhatRuntimeEnvironmentHooks, NetworkHooks } from 'hardhat/types
 import type { HardhatRuntimeEnvironment } from 'hardhat/types/hre';
 import { FileBuildResultType } from 'hardhat/types/solidity';
 import { createPublicClient, createWalletClient, custom, type PublicClient, type WalletClient } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
 
 import type { ArtifactManager } from 'hardhat/types/artifacts';
 import type { HardhatConfig } from 'hardhat/types/config';
@@ -14,7 +13,7 @@ import {
   MockZkVerifierArtifact,
   MockThresholdNetworkArtifact,
 } from '@cofhe/mock-contracts';
-import { MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY, type CofheInputConfig } from '@cofhe/sdk';
+import { type CofheInputConfig, type MocksRequestFn } from '@cofhe/sdk';
 import { createCofheConfig, createCofheClient } from '@cofhe/sdk/node';
 import { hardhat as hardhatChain } from '@cofhe/sdk/chains';
 
@@ -29,18 +28,45 @@ import type { CofheConnection } from '../type-extensions.js';
 function createCofheConnection(
   publicClient: PublicClient,
   walletClient: WalletClient,
-  /** Reusable transport factory derived from the walletClient's request method */
-  transport: ReturnType<typeof custom>,
   artifacts: ArtifactManager,
   deployedMockContracts: DeployedMockContracts,
   /** The resolved `cofhe` config, which `mocks.deployMocks` falls back to */
   pluginConfig: HardhatConfig['cofhe']
 ): CofheConnection {
+  const requestFn: MocksRequestFn = publicClient.request;
+  const mockContracts = {
+    MockCoFHEAddressBook: {
+      address: deployedMockContracts.MockCoFHEAddressBook,
+      abi: MockCoFHEAddressBookArtifact.abi,
+    },
+    MockTaskManager: { address: deployedMockContracts.MockTaskManager, abi: MockTaskManagerArtifact.abi },
+    MockACL: { address: deployedMockContracts.MockACL, abi: MockACLArtifact.abi },
+    MockZkVerifier: { address: deployedMockContracts.MockZkVerifier, abi: MockZkVerifierArtifact.abi },
+    MockThresholdNetwork: {
+      address: deployedMockContracts.MockThresholdNetwork,
+      abi: MockThresholdNetworkArtifact.abi,
+    },
+  };
+
+  function updateMockContractAddresses(deployed: DeployedMockContracts): void {
+    if (
+      deployed.MockCoFHEAddressBook === undefined ||
+      deployed.MockTaskManager === undefined ||
+      deployed.MockACL === undefined ||
+      deployed.MockZkVerifier === undefined ||
+      deployed.MockThresholdNetwork === undefined
+    ) {
+      return;
+    }
+    mockContracts.MockCoFHEAddressBook.address = deployed.MockCoFHEAddressBook;
+    mockContracts.MockTaskManager.address = deployed.MockTaskManager;
+    mockContracts.MockACL.address = deployed.MockACL;
+    mockContracts.MockZkVerifier.address = deployed.MockZkVerifier;
+    mockContracts.MockThresholdNetwork.address = deployed.MockThresholdNetwork;
+  }
+
   return {
     async createConfig(config: Partial<CofheInputConfig> = {}) {
-      const zkvAccount = privateKeyToAccount(MOCKS_ZK_VERIFIER_SIGNER_PRIVATE_KEY);
-      const zkvWalletClient = createWalletClient({ account: zkvAccount, transport });
-
       return createCofheConfig({
         environment: 'hardhat',
         supportedChains: [hardhatChain],
@@ -51,7 +77,7 @@ function createCofheConnection(
         },
         _internal: {
           ...config._internal,
-          zkvWalletClient,
+          mocksRequestFn: requestFn,
         },
       });
     },
@@ -76,7 +102,7 @@ function createCofheConnection(
         const [addr] = await walletClient.getAddresses();
         if (!addr) throw new Error('createClientWithBatteries: no accounts available on this connection');
         address = addr;
-        signerClient = createWalletClient({ account: address, transport });
+        signerClient = createWalletClient({ account: address, transport: custom({ request: requestFn }) });
       }
 
       const config = await this.createConfig();
@@ -88,7 +114,7 @@ function createCofheConnection(
 
     mocks: {
       async deployMocks(options?: DeployMocksArgs) {
-        await deployMocks(
+        const deployed = await deployMocks(
           { publicClient, walletClient, artifacts },
           {
             gasWarning: pluginConfig.gasWarning,
@@ -97,6 +123,7 @@ function createCofheConnection(
             ...options,
           }
         );
+        updateMockContractAddresses(deployed);
       },
 
       async withLogs(closureName: string, closure: () => Promise<void>) {
@@ -121,17 +148,7 @@ function createCofheConnection(
         await mock_expectPlaintext(publicClient, ctHash, expectedValue);
       },
 
-      MockCoFHEAddressBook: {
-        address: deployedMockContracts.MockCoFHEAddressBook,
-        abi: MockCoFHEAddressBookArtifact.abi,
-      },
-      MockTaskManager: { address: deployedMockContracts.MockTaskManager, abi: MockTaskManagerArtifact.abi },
-      MockACL: { address: deployedMockContracts.MockACL, abi: MockACLArtifact.abi },
-      MockZkVerifier: { address: deployedMockContracts.MockZkVerifier, abi: MockZkVerifierArtifact.abi },
-      MockThresholdNetwork: {
-        address: deployedMockContracts.MockThresholdNetwork,
-        abi: MockThresholdNetworkArtifact.abi,
-      },
+      ...mockContracts,
     },
   };
 }
@@ -176,26 +193,28 @@ const hreHooks: Partial<HardhatRuntimeEnvironmentHooks> = {
       }
     }
 
-    // Register a permanent newConnection handler so that every network.connect()
-    // call automatically deploys mocks and attaches conn.cofhe.
+    // Register a permanent newConnection handler so that in-process networks
+    // automatically deploy mocks and every connection gets conn.cofhe.
     const networkHandlers: Partial<NetworkHooks> = {
       async newConnection(context, next) {
         const conn = await next(context);
         const transport = custom(conn.provider);
         const publicClient = createPublicClient({ transport });
         const walletClient = createWalletClient({ transport });
-        // Derive a reusable transport factory by wrapping the walletClient's
-        // request method — lets us create account-bound clients later.
-        const connTransport = custom({ request: (args: any) => (walletClient as any).request(args) });
 
-        const deployedMockContracts = await deployMocks(
-          { publicClient, walletClient, artifacts: hre.artifacts },
-          {
-            gasWarning: hre.config.cofhe.gasWarning,
-            mocksDeployVerbosity: hre.config.cofhe.mocksDeployVerbosity,
-            logMocks: hre.config.cofhe.logMocks,
-          }
-        );
+        // An HTTP provider's self-reported RPC capabilities are not a trust signal.
+        // HTTP connections can still opt in explicitly with cofhe.mocks.deployMocks().
+        const deployedMockContracts =
+          conn.networkConfig.type === 'edr-simulated'
+            ? await deployMocks(
+                { publicClient, walletClient, artifacts: hre.artifacts },
+                {
+                  gasWarning: hre.config.cofhe.gasWarning,
+                  mocksDeployVerbosity: hre.config.cofhe.mocksDeployVerbosity,
+                  logMocks: hre.config.cofhe.logMocks,
+                }
+              )
+            : ({} as DeployedMockContracts);
 
         // With gasSummary enabled, track this connection so its adjusted-gas rows are
         // dumped at process exit for the `test` task to merge and print. Connections
@@ -214,7 +233,6 @@ const hreHooks: Partial<HardhatRuntimeEnvironmentHooks> = {
         (conn as any).cofhe = createCofheConnection(
           publicClient,
           walletClient,
-          connTransport,
           hre.artifacts,
           deployedMockContracts,
           hre.config.cofhe

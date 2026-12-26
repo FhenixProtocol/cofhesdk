@@ -1,14 +1,15 @@
 import { type CofheChain } from '@/chains';
 
 import { z } from 'zod';
-import { type WalletClient } from 'viem';
 import { CofheError, CofheErrorCode } from './error.js';
 import { type IStorage, type TfheThreadsSetting } from './types.js';
+import { type MocksRequestFn } from './mockClients.js';
 
 export type CofheEnvironment = 'node' | 'hardhat' | 'web' | 'react';
 
 /**
- * Usable config type inferred from the schema
+ * The finished config: what `createCofheConfig` returns and `createCofheClient` takes, with every
+ * default filled in. Use it to type a variable or a parameter that holds one.
  */
 export type CofheConfig = {
   /** Environment that the SDK is running in */
@@ -101,7 +102,7 @@ export type CofheConfig = {
 };
 
 export type CofheInternalConfig = {
-  zkvWalletClient?: WalletClient;
+  mocksRequestFn?: MocksRequestFn;
 };
 
 /**
@@ -169,13 +170,14 @@ export const CofheConfigSchema = z.object({
   /** Internal configuration */
   _internal: z
     .object({
-      zkvWalletClient: z.any().optional(),
+      mocksRequestFn: z.any().optional(),
     })
     .optional(),
 });
 
 /**
- * Input config type inferred from the schema
+ * What you pass to `createCofheConfig`: `supportedChains` is required, the rest is optional. Use it to
+ * type a config object that you build before the call.
  */
 export type CofheInputConfig = z.input<typeof CofheConfigSchema>;
 
@@ -190,22 +192,34 @@ export const RENAMED_COFHE_CONFIG_KEYS: Record<string, string> = {
 };
 
 /**
- * Throws a migration-shaped error if any pre-ACP config key is present.
- * @throws {Error} Naming each stale key and its replacement.
+ * Throws a migration-shaped error if any pre-ACP config key is present. Exported so that
+ * `@cofhe/react` rejects its own renamed config keys the same way.
+ *
+ * @throws {CofheError} `INVALID_CONFIG`, naming each stale key and its replacement.
+ * @internal Used internally; not a supported API. Undocumented and may change in any release.
  */
 export function assertNoRenamedConfigKeys(config: object, renamedKeys: Record<string, string>, label: string): void {
   const stale = Object.keys(config).filter((key) => key in renamedKeys);
   if (stale.length === 0) return;
 
   const renames = stale.map((key) => `\`${key}\` is now \`${renamedKeys[key]}\``).join('; ');
-  throw new Error(`Invalid ${label}: ${renames}. See the v0.7.0 migration guide.`);
+  throw new CofheError({
+    code: CofheErrorCode.InvalidConfig,
+    message: `Invalid ${label}: ${renames}. See the v0.7.0 migration guide.`,
+    hint: `Rename ${stale.map((key) => `\`${key}\` to \`${renamedKeys[key]}\``).join(', ')}.`,
+    context: { renamedKeys: Object.fromEntries(stale.map((key) => [key, renamedKeys[key]])) },
+  });
 }
 
 /**
  * Creates and validates a cofhe configuration (base implementation)
+ *
+ * Not exported from the package. `@cofhe/sdk/node` and `@cofhe/sdk/web` wrap it as
+ * `createCofheConfig`.
+ *
  * @param config - The configuration object to validate
  * @returns The validated configuration
- * @throws {Error} If the configuration is invalid
+ * @throws {CofheError} `INVALID_CONFIG` if the configuration is invalid
  */
 export function createCofheConfigBase(config: CofheInputConfig): CofheConfig {
   assertNoRenamedConfigKeys(config, RENAMED_COFHE_CONFIG_KEYS, 'cofhe configuration');
@@ -216,15 +230,20 @@ export function createCofheConfigBase(config: CofheInputConfig): CofheConfig {
   const result = CofheConfigSchema.strict().safeParse(config);
 
   if (!result.success) {
-    throw new Error(`Invalid cofhe configuration: ${z.prettifyError(result.error)}`, { cause: result.error });
+    // No `cause`: CofheError appends the cause's message, and zod's is the raw issue JSON.
+    throw new CofheError({
+      code: CofheErrorCode.InvalidConfig,
+      message: `Invalid cofhe configuration: ${z.prettifyError(result.error)}`,
+      hint: 'Fix the keys listed above. Unknown keys are rejected, so check for typos and for keys renamed in a newer version.',
+      context: { issues: result.error.issues },
+    });
   }
 
   return result.data;
 }
 
 /**
- * Access the CofheConfig object directly by providing the key.
- * This is powerful when you use OnchainKit utilities outside of the React context.
+ * Reads one key of a `CofheConfig`. Same as `config[key]`.
  */
 export const getCofheConfigItem = <K extends keyof CofheConfig>(config: CofheConfig, key: K): CofheConfig[K] => {
   return config[key];

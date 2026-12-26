@@ -1,3 +1,4 @@
+import type { UseMutationResult } from '@tanstack/react-query';
 import { usePortalPersisted } from '@/stores/portalPersisted.js';
 import { useInternalMutation } from '../../providers/index.js';
 import { useCofheClient } from '../useCofheClient.js';
@@ -21,7 +22,7 @@ type CreateACPExpiration =
       expirationSeconds?: undefined;
     };
 
-export type CreateACPArgs = (
+export type UseCofheCreateACPVariables = (
   | {
       name: string;
       isSelf: true;
@@ -34,16 +35,23 @@ export type CreateACPArgs = (
 ) &
   CreateACPExpiration;
 
-type Input = {
+/** @deprecated Use `UseCofheCreateACPVariables`. */
+export type CreateACPArgs = UseCofheCreateACPVariables;
+
+export type UseCofheCreateACPParameters = {
   onSuccess?: () => void;
   onError?: (error: Error) => void;
 };
+export type UseCofheCreateACPReturnType = UseMutationResult<void, Error, UseCofheCreateACPVariables>;
 
-export const useCofheCreateACP = ({ onSuccess, onError }: Input = {}) => {
+export const useCofheCreateACP = ({
+  onSuccess,
+  onError,
+}: UseCofheCreateACPParameters = {}): UseCofheCreateACPReturnType => {
   const cofheClient = useCofheClient();
   const { setHasCreatedFirstACP } = usePortalPersisted();
 
-  return useInternalMutation<void, Error, CreateACPArgs>({
+  return useInternalMutation<void, Error, UseCofheCreateACPVariables>({
     onSuccess,
     onError,
     onSettled: () => {

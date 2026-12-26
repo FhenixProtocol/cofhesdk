@@ -1,0 +1,53 @@
+221 exports: 181 with a JSDoc, 40 without
+
+## @cofhe/sdk (core/index.ts)
+
+## @cofhe/sdk/adapters (adapters/index.ts)
+
+## @cofhe/sdk/chains (chains/index.ts)
+
+## @cofhe/sdk/acps (acps/index.ts)
+value _acpStore
+type  AclServedAddresses
+value ACP_SHARE_REGISTRY_ABI
+value ACP_SHARE_TUPLE_ABI
+value ACP_STORE_DEFAULTS
+type  ACPScopeOptions
+value acpStore
+value addressNotZeroSchema
+value addressSchema
+value bytesNotEmptySchema
+value bytesSchema
+value clearStaleStore
+type  CreateSelfACPOptions
+type  CreateSharingACPOptions
+type  EIP712Domain
+type  EIP712Message
+type  EIP712Types
+type  EthEncryptedData
+type  EventValueDescription
+type  Expand
+value getAclAddress
+value getACP
+value getACPs
+value getActiveACP
+value getActiveACPHash
+type  RecipientACP
+value removeACP
+value removeActiveACPHash
+value resetStore
+type  SelfACP
+type  SelfACPOptions
+value setACP
+value setActiveACPHash
+type  ShareLabel
+type  ShareLabelDescription
+type  SharingACP
+type  SharingACPOptions
+value SignatureTypes
+type  StoredValueDescription
+type  UnlabelledDescription
+
+## @cofhe/sdk/node (node/index.ts)
+
+## @cofhe/sdk/web (web/index.ts)

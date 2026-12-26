@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useCofheCreateACP, type CreateACPArgs } from './useCofheCreateACP';
+import { useCofheCreateACP, type UseCofheCreateACPVariables } from './useCofheCreateACP';
 
 export interface UseACPFormOptions {
   isDelegate?: boolean;
@@ -70,7 +70,7 @@ export function useACPForm(options: UseACPFormOptions = {}): UseACPFormResult {
     }
     try {
       // Counted from the latest block, which the ACL checks expiry against, not from the local clock.
-      const args: CreateACPArgs = isDelegate
+      const args: UseCofheCreateACPVariables = isDelegate
         ? { name: nameToUse, isSelf: false, receiver: receiver.trim() as `0x${string}`, durationSeconds }
         : { name: nameToUse, isSelf: true, durationSeconds };
 

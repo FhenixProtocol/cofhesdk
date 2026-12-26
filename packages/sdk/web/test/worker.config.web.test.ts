@@ -7,7 +7,11 @@ import type { PublicClient, WalletClient } from 'viem';
 import { createPublicClient, createWalletClient, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { arbitrumSepolia as viemArbitrumSepolia } from 'viem/chains';
-import { createCofheClient, createCofheConfig, createCofheClientWithCustomWorker } from '../index.js';
+import { createCofheClient, createCofheConfig } from '../index.js';
+import { createCofheClientWithProvingWorker } from '../testing.js';
+
+/** A proving worker in which every step fails the given way. */
+const failingWorker = (fail: () => Promise<never>) => ({ initTfhe: fail, fetchKeys: fail, prove: fail });
 
 const TEST_PRIVATE_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
 
@@ -60,21 +64,11 @@ describe('@cofhe/sdk/web - Worker Configuration Tests', () => {
 
       expect(result).toBeDefined();
 
-      // Check that worker was attempted
+      // The real worker made the proof: no fallback to the main thread.
       expect(proveContext).toBeDefined();
       expect(proveContext.useWorker).toBe(true);
-      // Note: Workers may fail to initialize in Playwright test environment
-      // due to WASM module loading issues. Verify fallback works correctly.
-      expect(proveContext.usedWorker).toBeDefined();
-      // The test cannot load tfhe module, so the worker fallback occurs.
-      // The real test is to check that usedWorker is true
-      // TBD: Find a way to test this in the test environment.
-
-      // Log if fallback occurred for debugging
-      if (!proveContext.usedWorker) {
-        console.log('Worker fallback occurred (expected in test env):', proveContext.workerFailedError);
-        expect(proveContext.workerFailedError).toBeDefined();
-      }
+      expect(proveContext.workerFailedError).toBeUndefined();
+      expect(proveContext.usedWorker).toBe(true);
     }, 120000);
 
     it('should disable workers when useWorkers: false', async () => {
@@ -218,7 +212,7 @@ describe('@cofhe/sdk/web - Worker Configuration Tests', () => {
       };
 
       // Inject the failing worker into the client
-      const client = createCofheClientWithCustomWorker(config, failingWorkerFn);
+      const client = createCofheClientWithProvingWorker(config, failingWorker(failingWorkerFn));
       await client.connect(publicClient, walletClient);
 
       // Track step callbacks to verify fallback
@@ -255,7 +249,7 @@ describe('@cofhe/sdk/web - Worker Configuration Tests', () => {
         throw new Error('Worker unavailable');
       };
 
-      const client = createCofheClientWithCustomWorker(config, failingWorkerFn);
+      const client = createCofheClientWithProvingWorker(config, failingWorker(failingWorkerFn));
       await client.connect(publicClient, walletClient);
 
       let proveContext: any;
@@ -291,7 +285,7 @@ describe('@cofhe/sdk/web - Worker Configuration Tests', () => {
         throw new Error('Async worker failure');
       };
 
-      const client = createCofheClientWithCustomWorker(config, asyncFailingWorkerFn);
+      const client = createCofheClientWithProvingWorker(config, failingWorker(asyncFailingWorkerFn));
       await client.connect(publicClient, walletClient);
 
       let proveContext: any;

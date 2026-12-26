@@ -87,7 +87,32 @@ await publicClient.waitForTransactionReceipt({ hash });
 
 ## Automatic argument wiring with `@cofhe/abi`
 
-For contracts with a mix of plain and encrypted arguments, `@cofhe/abi`'s `extractEncryptableValues`/`insertEncryptedValues` will detect the `external*` parameters and inject the signature for you, so you can call `encryptInputs` and build the final call args from the ABI alone — see the `@cofhe/react` `useCofheEncryptAndWriteContract` hook for a ready-made version of this pattern.
+For a function with a mix of plain and encrypted arguments, `@cofhe/abi` finds the `external*` parameters in the ABI for you. You pass plain values, and it puts the hashes and the signature in the right slots:
+
+```ts
+import { extractEncryptableValues, insertEncryptedValues } from '@cofhe/abi';
+
+// The values as you would write them: the plain amount, and the number to encrypt.
+// The signature parameter is left out; it is filled in below.
+const args = [100n, 42n] as const;
+
+// 1) Pick out the values the contract expects encrypted
+const encryptables = extractEncryptableValues(abi, 'add', args);
+
+// 2) Encrypt them: [hash, signature]
+const encrypted = await cofheClient
+  .encryptInputs(encryptables)
+  .setConsumingContract(contractAddress)
+  .execute();
+
+// 3) Put the hash and the signature back into the arguments
+const encryptedArgs = insertEncryptedValues(abi, 'add', args, encrypted);
+
+// 4) Send the transaction
+await walletClient.writeContract({ address: contractAddress, abi, functionName: 'add', args: encryptedArgs });
+```
+
+Here `abi` is the JSON ABI the compiler produced for `function add(uint256 a, externalEuint32 b, bytes signature)`. It must be that ABI, because the helpers read its `internalType` fields. In a React app the steps are the same: `useCofheEncrypt` for step 2 and `useCofheWriteContract` for step 4.
 
 :::info
 The helpers take the `bytes` immediately after the encrypted parameters as the signature slot, so

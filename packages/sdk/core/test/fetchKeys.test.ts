@@ -4,11 +4,29 @@
 import { sepolia, arbSepolia } from '@/chains';
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fetchKeys } from '../fetchKeys.js';
-import { type CofheConfig, createCofheConfigBase } from '../config.js';
+import { fetchKeysFromUrl, validatingOnce, type FheKeyDeserializer } from '../fetchKeys.js';
+import { type CofheConfig, createCofheConfigBase, getCoFheUrlOrThrow } from '../config.js';
 import { createKeysStore, type KeysStorage } from '../keyStore.js';
 
-describe('fetchKeys', () => {
+/** `fetchKeysFromUrl`, for the chain's CoFHE URL in `config`. */
+const fetchKeys = async (
+  config: CofheConfig,
+  chainId: number,
+  securityZone: number,
+  tfhePublicKeyDeserializer: FheKeyDeserializer,
+  compactPkeCrsDeserializer: FheKeyDeserializer,
+  keysStorage?: KeysStorage | null
+) =>
+  fetchKeysFromUrl(
+    getCoFheUrlOrThrow(config, chainId),
+    chainId,
+    securityZone,
+    tfhePublicKeyDeserializer,
+    compactPkeCrsDeserializer,
+    keysStorage
+  );
+
+describe('fetchKeysFromUrl', () => {
   let config: CofheConfig;
   let mockTfhePublicKeyDeserializer: any;
   let mockCompactPkeCrsDeserializer: any;
@@ -134,9 +152,17 @@ describe('fetchKeys', () => {
   });
 
   it('should not reuse a cached CRS from a different security zone', async () => {
-    // CoFHE serves a distinct CRS per security zone, so a zone 0 CRS must not satisfy zone 1
+    // The CRS is cached per security zone, so a zone 0 CRS must not satisfy zone 1. The network
+    // serves zone 0 only, so the reply for zone 1 is faked here: this is a test of the cache key.
     const zone0Crs = '0x2345678901';
+    const zone1Crs = '0x3456789012';
+    const zone1PublicKey = '0x' + '45'.repeat(8000); // fetchKeys rejects a key shorter than 15000 characters
     keysStorage.setCrs(sepolia.id, 0, zone0Crs);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const body = String(url).endsWith('/GetCrs') ? { crs: zone1Crs } : { publicKey: zone1PublicKey };
+      return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+    });
 
     const [, [crs, crsFetchedFromCoFHE]] = await fetchKeys(
       config,
@@ -148,7 +174,12 @@ describe('fetchKeys', () => {
     );
 
     expect(crsFetchedFromCoFHE).toBe(true);
-    expect(crs).not.toEqual(zone0Crs);
+    expect(crs).toEqual(zone1Crs);
+
+    // The CRS was requested for zone 1, and cached under zone 1
+    const crsCall = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/GetCrs'));
+    expect(JSON.parse(String(crsCall?.[1]?.body))).toEqual({ securityZone: 1 });
+    expect(keysStorage.getCrs(sepolia.id, 1)).toEqual(zone1Crs);
 
     // The zone 0 entry is untouched
     expect(keysStorage.getCrs(sepolia.id, 0)).toEqual(zone0Crs);
@@ -179,6 +210,66 @@ describe('fetchKeys', () => {
 
     expect(retrievedKey).toEqual(mockCachedKey);
     expect(retrievedCrs).toEqual(mockCachedCrs);
+  });
+
+  describe('with deserializers wrapped in validatingOnce, as the platforms pass them', () => {
+    const fetchCachedWith = (tfhePublicKey: (key: string) => void, compactPkeCrs: (key: string) => void) => () =>
+      fetchKeys(config, sepolia.id, 0, tfhePublicKey, compactPkeCrs, keysStorage);
+
+    it('validates a cached key once, not on every call', async () => {
+      keysStorage.setFheKey(sepolia.id, 0, '0x1234567890');
+      keysStorage.setCrs(sepolia.id, 0, '0x2345678901');
+      const fetchCached = fetchCachedWith(
+        validatingOnce(mockTfhePublicKeyDeserializer),
+        validatingOnce(mockCompactPkeCrsDeserializer)
+      );
+
+      await fetchCached();
+      await fetchCached();
+      await fetchCached();
+
+      expect(mockTfhePublicKeyDeserializer).toHaveBeenCalledTimes(1);
+      expect(mockCompactPkeCrsDeserializer).toHaveBeenCalledTimes(1);
+    });
+
+    it('validates again when the cached key changes', async () => {
+      keysStorage.setFheKey(sepolia.id, 0, '0x1234567890');
+      keysStorage.setCrs(sepolia.id, 0, '0x2345678901');
+      const fetchCached = fetchCachedWith(
+        validatingOnce(mockTfhePublicKeyDeserializer),
+        validatingOnce(mockCompactPkeCrsDeserializer)
+      );
+
+      await fetchCached();
+      keysStorage.setFheKey(sepolia.id, 0, '0xabcdef');
+      await fetchCached();
+
+      expect(mockTfhePublicKeyDeserializer).toHaveBeenCalledTimes(2);
+      expect(mockTfhePublicKeyDeserializer).toHaveBeenLastCalledWith('0xabcdef');
+      expect(mockCompactPkeCrsDeserializer).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not remember a key the deserializer rejected', async () => {
+      const rejecting = vi.fn(() => {
+        throw new Error('bad key');
+      });
+      const once = validatingOnce(rejecting);
+
+      expect(() => once('0xbad')).toThrow('bad key');
+      expect(() => once('0xbad')).toThrow('bad key');
+      expect(rejecting).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not validate again when the app goes back to a key it accepted before', async () => {
+      const deserializer = vi.fn();
+      const once = validatingOnce(deserializer);
+
+      once('0xchainA');
+      once('0xchainB');
+      once('0xchainA');
+
+      expect(deserializer).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('should throw error for unsupported chain ID', async () => {

@@ -68,7 +68,7 @@ export type EncryptInputsOptions = {
   onStepChange?: (step: EncryptStep, context?: EncryptStepCallbackContext) => void;
 };
 
-export type EncryptInputsVariables<T extends readonly EncryptableItem[] = readonly EncryptableItem[]> = {
+export type UseCofheEncryptVariables<T extends readonly EncryptableItem[] = readonly EncryptableItem[]> = {
   items: T;
   /**
    * The contract that will consume the resulting hashes+signature. Required: the verifier binds
@@ -99,34 +99,42 @@ function assertEncryptInputsResult<T extends readonly EncryptableItem[]>(
   }
 }
 
-export type UseCofheEncryptOptions = Omit<
-  UseMutationOptions<readonly `0x${string}`[], Error, EncryptInputsVariables, void>,
+/** @deprecated Use `UseCofheEncryptVariables`. */
+export type EncryptInputsVariables<T extends readonly EncryptableItem[] = readonly EncryptableItem[]> =
+  UseCofheEncryptVariables<T>;
+
+export type UseCofheEncryptParameters = Omit<
+  UseMutationOptions<readonly `0x${string}`[], Error, UseCofheEncryptVariables, void>,
   'mutationFn'
 >;
+/** @deprecated Use `UseCofheEncryptParameters`. */
+export type UseCofheEncryptOptions = UseCofheEncryptParameters;
+
+export type UseCofheEncryptReturnType = UseMutationResult<
+  readonly `0x${string}`[],
+  Error,
+  UseCofheEncryptVariables,
+  void
+> & {
+  encryptInputsAsync: <const T extends readonly EncryptableItem[]>(
+    variables: UseCofheEncryptVariables<T>
+  ) => Promise<EncryptInputsResult<T>>;
+  encryptInputs: (variables: UseCofheEncryptVariables) => void;
+  isEncrypting: boolean;
+  stepsState: StepsState;
+};
 
 /**
  * Low-level mutation hook: encrypt a list of EncryptableItems into a batch-verified result
  * (per-item hashes followed by one shared signature authenticating the whole batch).
  *
  */
-export function useCofheEncrypt(options?: UseCofheEncryptOptions): UseMutationResult<
-  readonly `0x${string}`[],
-  Error,
-  EncryptInputsVariables,
-  void
-> & {
-  encryptInputsAsync: <const T extends readonly EncryptableItem[]>(
-    variables: EncryptInputsVariables<T>
-  ) => Promise<EncryptInputsResult<T>>;
-  encryptInputs: (variables: EncryptInputsVariables) => void;
-  isEncrypting: boolean;
-  stepsState: StepsState;
-} {
+export function useCofheEncrypt(options?: UseCofheEncryptParameters): UseCofheEncryptReturnType {
   const client = useCofheContext().client;
   const stepsState = useStepsState();
   const { onStep: handleStepStateChange, onSetKey: handleStepSetKey } = stepsState;
 
-  const mutation = useInternalMutation<readonly `0x${string}`[], Error, EncryptInputsVariables, void>({
+  const mutation = useInternalMutation<readonly `0x${string}`[], Error, UseCofheEncryptVariables, void>({
     ...options,
     mutationKey: options?.mutationKey ?? ['cofhe', 'encryptInputs'],
     mutationFn: async (variables) => {
@@ -159,7 +167,7 @@ export function useCofheEncrypt(options?: UseCofheEncryptOptions): UseMutationRe
 
   return {
     ...mutation,
-    encryptInputsAsync: async <const T extends readonly EncryptableItem[]>(variables: EncryptInputsVariables<T>) => {
+    encryptInputsAsync: async <const T extends readonly EncryptableItem[]>(variables: UseCofheEncryptVariables<T>) => {
       const result = await mutation.mutateAsync(variables);
       assertEncryptInputsResult(variables.items, result);
       return result;

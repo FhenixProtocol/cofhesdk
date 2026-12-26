@@ -1,17 +1,15 @@
 import { type ACP, ACPUtils } from '@/acps';
 
-import { type PublicClient } from 'viem';
 import { MockThresholdNetworkAbi } from './MockThresholdNetworkAbi.js';
-import { FheTypes } from '../types.js';
 import { CofheError, CofheErrorCode } from '../error.js';
 import { MOCKS_THRESHOLD_NETWORK_ADDRESS } from '../consts.js';
 import { mapApiErrorCodeToCofheErrorCode, mockRejectionToApiErrorCode } from './apiError.js';
+import { createMocksPublicClient, type MocksRequestFn } from '../mockClients.js';
 
 export async function cofheMocksDecryptForView(
   ctHash: bigint | string,
-  utype: FheTypes,
   acp: ACP,
-  publicClient: PublicClient
+  _mocksRequestFn: MocksRequestFn
 ): Promise<bigint> {
   const wireAcp = ACPUtils.getPublic(acp, true);
   const permissionWithBigInts = {
@@ -20,11 +18,13 @@ export async function cofheMocksDecryptForView(
     revokerData: BigInt(wireAcp.revokerData),
   };
 
-  const [allowed, error, result] = await publicClient.readContract({
+  const mocksPublicClient = createMocksPublicClient(_mocksRequestFn);
+
+  const [allowed, error, result] = await mocksPublicClient.readContract({
     address: MOCKS_THRESHOLD_NETWORK_ADDRESS,
     abi: MockThresholdNetworkAbi,
     functionName: 'querySealOutput',
-    args: [BigInt(ctHash), BigInt(utype), permissionWithBigInts],
+    args: [BigInt(ctHash), permissionWithBigInts],
   });
 
   if (error != '' || allowed == false) {

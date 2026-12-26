@@ -6,34 +6,18 @@ import {
   Encryptable,
   type EncryptableUint128,
   EncryptStep,
+  type EncryptStepCallbackContext,
   type TfheInitializer,
 } from '../types.js';
 import { CofheError, CofheErrorCode } from '../error.js';
 import { fromHexString, toHexString } from '../utils.js';
-import { type PublicClient, createPublicClient, http, type WalletClient, createWalletClient, isAddress } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
-import { arbitrumSepolia } from 'viem/chains';
+import { isAddress } from 'viem';
 import { type CofheConfig, createCofheConfigBase } from '../config.js';
-import { type ZkBuilderAndCrsGenerator } from '../encrypt/zkPackProveVerify.js';
+import { type ProvingWorker, type ZkBuilderAndCrsGenerator } from '../encrypt/zkPackProveVerify.js';
 import { type KeysStorage, createKeysStore } from '../keyStore.js';
 import { type FheKeyDeserializer } from '../fetchKeys.js';
 
 const MockZkVerifierUrl = 'http://localhost:3001';
-
-// Test private keys (well-known test keys from Anvil/Hardhat)
-const BOB_PRIVATE_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80'; // Bob - always issuer
-
-// Create real viem clients for Arbitrum Sepolia
-const publicClient: PublicClient = createPublicClient({
-  chain: arbitrumSepolia,
-  transport: http(),
-});
-
-const bobWalletClient: WalletClient = createWalletClient({
-  chain: arbitrumSepolia,
-  transport: http(),
-  account: privateKeyToAccount(BOB_PRIVATE_KEY),
-});
 
 const stringifyWithBigInt = (obj: any): string => JSON.stringify(obj, (_, v) => (typeof v === 'bigint' ? `${v}n` : v));
 
@@ -242,6 +226,13 @@ describe('EncryptInputsBuilder', () => {
   const defaultSender = '0x1234567890123456789012345678901234567890';
   const defaultChainId = 1;
   const defaultConsumingContract = '0xbeefbeefbeefbeefbeefbeefbeefbeefbeefbeef';
+  /** The main-thread path's parts, as plain mocks. */
+  const defaultMainThread = () => ({
+    tfhePublicKeyDeserializer: mockTfhePublicKeyDeserializer,
+    compactPkeCrsDeserializer: mockCompactPkeCrsDeserializer,
+    zkBuilderAndCrsGenerator: mockZkBuilderAndCrsGenerator,
+    initTfhe: mockInitTfhe,
+  });
   const createDefaultParams = () => {
     return {
       inputs: [Encryptable.uint128(100n)] as [EncryptableUint128],
@@ -249,16 +240,10 @@ describe('EncryptInputsBuilder', () => {
       chainId: defaultChainId,
 
       config: createMockCofheConfig(defaultChainId, MockZkVerifierUrl),
-      publicClient: publicClient,
-      walletClient: bobWalletClient,
 
-      tfhePublicKeyDeserializer: mockTfhePublicKeyDeserializer,
-      compactPkeCrsDeserializer: mockCompactPkeCrsDeserializer,
-      zkBuilderAndCrsGenerator: mockZkBuilderAndCrsGenerator,
-      initTfhe: mockInitTfhe,
-      zkProveWorkerFn: undefined,
+      proving: { mainThread: defaultMainThread() },
       keysStorage: keysStorage,
-      requireConnected: vi.fn(),
+      _mocksRequestFn: undefined,
     };
   };
 
@@ -305,7 +290,12 @@ describe('EncryptInputsBuilder', () => {
       try {
         new EncryptInputsBuilder({
           ...createDefaultParams(),
-          tfhePublicKeyDeserializer: undefined as unknown as FheKeyDeserializer,
+          proving: {
+            mainThread: {
+              ...defaultMainThread(),
+              tfhePublicKeyDeserializer: undefined as unknown as FheKeyDeserializer,
+            },
+          },
         });
       } catch (error) {
         expect(error).toBeInstanceOf(CofheError);
@@ -318,7 +308,12 @@ describe('EncryptInputsBuilder', () => {
       try {
         new EncryptInputsBuilder({
           ...createDefaultParams(),
-          compactPkeCrsDeserializer: undefined as unknown as FheKeyDeserializer,
+          proving: {
+            mainThread: {
+              ...defaultMainThread(),
+              compactPkeCrsDeserializer: undefined as unknown as FheKeyDeserializer,
+            },
+          },
         });
       } catch (error) {
         expect(error).toBeInstanceOf(CofheError);
@@ -330,7 +325,12 @@ describe('EncryptInputsBuilder', () => {
       try {
         await new EncryptInputsBuilder({
           ...createDefaultParams(),
-          initTfhe: vi.fn().mockRejectedValue(new Error('Failed to initialize TFHE')),
+          proving: {
+            mainThread: {
+              ...defaultMainThread(),
+              initTfhe: vi.fn().mockRejectedValue(new Error('Failed to initialize TFHE')),
+            },
+          },
         })
           .setConsumingContract(defaultConsumingContract)
           .execute();
@@ -343,7 +343,6 @@ describe('EncryptInputsBuilder', () => {
     it('should not throw an error if initTfhe is set', async () => {
       const result = await new EncryptInputsBuilder({
         ...createDefaultParams(),
-        initTfhe: mockInitTfhe,
       })
         .setConsumingContract(defaultConsumingContract)
         .execute();
@@ -900,6 +899,295 @@ describe('EncryptInputsBuilder', () => {
 
       expect(Array.isArray(result)).toBe(true);
       expect(result).toHaveLength(2);
+    });
+  });
+
+  describe('the two proving paths', () => {
+    const workerProof = new TextEncoder().encode('{"items":[],"metadata":[]}');
+    type StepCallback = (step: EncryptStep, context?: EncryptStepCallbackContext) => void;
+    const endOf = (calls: Array<Parameters<StepCallback>>, wanted: EncryptStep) =>
+      calls.filter(([step, context]) => step === wanted && context?.isEnd).map(([, context]) => context);
+
+    /** A proving worker in which every step succeeds, unless a step is replaced. */
+    const mockProvingWorker = (replace: Partial<ProvingWorker> = {}) => ({
+      initTfhe: vi.fn(replace.initTfhe ?? (async () => ({ tfheInitializationExecuted: true }))),
+      fetchKeys: vi.fn(
+        replace.fetchKeys ?? (async () => ({ fheKeyFetchedFromCoFHE: false, crsFetchedFromCoFHE: false }))
+      ),
+      prove: vi.fn(replace.prove ?? (async () => workerProof)),
+    });
+
+    /** The parts only the main-thread path uses, as spies. */
+    const mainThreadParts = () => ({
+      initTfhe: vi.fn(mockInitTfhe),
+      tfhePublicKeyDeserializer: vi.fn(mockTfhePublicKeyDeserializer),
+      compactPkeCrsDeserializer: vi.fn(mockCompactPkeCrsDeserializer),
+      zkBuilderAndCrsGenerator: vi.fn(mockZkBuilderAndCrsGenerator),
+    });
+
+    describe('worker path', () => {
+      it('does nothing heavy on this thread: no TFHE, no keys, no packing', async () => {
+        const provingWorker = mockProvingWorker();
+        const mainThread = mainThreadParts();
+        const onStep = vi.fn<StepCallback>();
+
+        await new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: { mainThread, worker: { instance: provingWorker } },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .onStep(onStep)
+          .execute();
+
+        expect(mainThread.initTfhe).not.toHaveBeenCalled();
+        expect(mainThread.tfhePublicKeyDeserializer).not.toHaveBeenCalled();
+        expect(mainThread.compactPkeCrsDeserializer).not.toHaveBeenCalled();
+        expect(mainThread.zkBuilderAndCrsGenerator).not.toHaveBeenCalled();
+
+        const proveEnds = endOf(onStep.mock.calls, EncryptStep.Prove);
+        expect(proveEnds).toEqual([expect.objectContaining({ usedWorker: true })]);
+        expect(proveEnds[0]?.workerFailedError).toBeUndefined();
+      });
+
+      it('has the worker do each step, telling it which keys to use', async () => {
+        const provingWorker = mockProvingWorker();
+        const target = { coFheUrl: MockZkVerifierUrl, chainId: defaultChainId, securityZone: 0 };
+
+        await new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: { mainThread: defaultMainThread(), worker: { instance: provingWorker } },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .execute();
+
+        expect(provingWorker.initTfhe).toHaveBeenCalledTimes(1);
+        expect(provingWorker.fetchKeys).toHaveBeenCalledExactlyOnceWith(target);
+        expect(provingWorker.prove).toHaveBeenCalledExactlyOnceWith(target, expect.any(Array), expect.any(Uint8Array));
+      });
+
+      it('reports every step, with what the worker said about it', async () => {
+        const provingWorker = mockProvingWorker({
+          fetchKeys: async () => ({ fheKeyFetchedFromCoFHE: true, crsFetchedFromCoFHE: true }),
+        });
+        const onStep = vi.fn<StepCallback>();
+
+        await new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: { mainThread: defaultMainThread(), worker: { instance: provingWorker } },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .onStep(onStep)
+          .execute();
+
+        expect(endOf(onStep.mock.calls, EncryptStep.InitTfhe)).toEqual([
+          expect.objectContaining({ tfheInitializationExecuted: true }),
+        ]);
+        expect(endOf(onStep.mock.calls, EncryptStep.FetchKeys)).toEqual([
+          expect.objectContaining({ fheKeyFetchedFromCoFHE: true, crsFetchedFromCoFHE: true }),
+        ]);
+        // The Pack step is still reported, so a progress display keeps its five steps.
+        expect(endOf(onStep.mock.calls, EncryptStep.Pack)).toEqual([expect.objectContaining({ packedInWorker: true })]);
+      });
+
+      it('rejects a value outside its type before the worker is asked to prove', async () => {
+        const provingWorker = mockProvingWorker();
+
+        const outOfRange = new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          inputs: [{ ...Encryptable.uint8(1n), data: 256n }] as unknown as [EncryptableUint128],
+          proving: { mainThread: defaultMainThread(), worker: { instance: provingWorker } },
+        }).setConsumingContract(defaultConsumingContract);
+
+        await expect(outOfRange.execute()).rejects.toThrow();
+        expect(provingWorker.prove).not.toHaveBeenCalled();
+      });
+
+      it('enforces the bit limit before the worker is asked to prove', async () => {
+        const provingWorker = mockProvingWorker();
+
+        const tooManyBits = new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          // 17 x 128 bits = 2176 bits, over the 2048-bit limit.
+          inputs: Array.from({ length: 17 }, () => Encryptable.uint128(1n)) as unknown as [EncryptableUint128],
+          proving: { mainThread: defaultMainThread(), worker: { instance: provingWorker } },
+        }).setConsumingContract(defaultConsumingContract);
+
+        await expect(tooManyBits.execute()).rejects.toMatchObject({ code: CofheErrorCode.ZkPackFailed });
+        expect(provingWorker.prove).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('main-thread path', () => {
+      it('is used, and the worker left alone, when workers are off', async () => {
+        const provingWorker = mockProvingWorker();
+        const mainThread = mainThreadParts();
+        const onStep = vi.fn<StepCallback>();
+
+        await new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: { mainThread, worker: { instance: provingWorker } },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .setUseWorker(false)
+          .onStep(onStep)
+          .execute();
+
+        expect(provingWorker.initTfhe).not.toHaveBeenCalled();
+        expect(provingWorker.fetchKeys).not.toHaveBeenCalled();
+        expect(provingWorker.prove).not.toHaveBeenCalled();
+
+        expect(mainThread.initTfhe).toHaveBeenCalledTimes(1);
+        expect(mainThread.zkBuilderAndCrsGenerator).toHaveBeenCalledTimes(1);
+        expect(endOf(onStep.mock.calls, EncryptStep.Pack)).toEqual([
+          expect.objectContaining({ packedInWorker: false }),
+        ]);
+        expect(endOf(onStep.mock.calls, EncryptStep.Prove)).toEqual([expect.objectContaining({ usedWorker: false })]);
+      });
+    });
+
+    describe('falling back from the worker', () => {
+      const failing = (message: string) => async () => {
+        throw new Error(message);
+      };
+
+      it.each([
+        ['starting TFHE', { initTfhe: failing('worker is gone') }],
+        ['fetching the keys', { fetchKeys: failing('worker is gone') }],
+        ['proving', { prove: failing('worker is gone') }],
+      ] as const)('does the whole encrypt on this thread when the worker fails %s', async (_when, replace) => {
+        const provingWorker = mockProvingWorker(replace);
+        const mainThread = mainThreadParts();
+        const onStep = vi.fn<StepCallback>();
+
+        const result = await new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: { mainThread, worker: { instance: provingWorker } },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .onStep(onStep)
+          .execute();
+
+        expect(result).toBeDefined();
+        // The main-thread path starts from the beginning, whatever the worker had already done.
+        expect(mainThread.initTfhe).toHaveBeenCalledTimes(1);
+        expect(mainThread.zkBuilderAndCrsGenerator).toHaveBeenCalledTimes(1);
+        expect(endOf(onStep.mock.calls, EncryptStep.Prove)).toEqual([
+          expect.objectContaining({ usedWorker: false, workerFailedError: 'worker is gone' }),
+        ]);
+      });
+
+      it("reports the steps of both runs: the worker's up to the failed one, then the main thread's from the start", async () => {
+        const provingWorker = mockProvingWorker({ fetchKeys: failing('worker is gone') });
+        const onStep = vi.fn<StepCallback>();
+
+        await new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: { mainThread: defaultMainThread(), worker: { instance: provingWorker } },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .onStep(onStep)
+          .execute();
+
+        const events = onStep.mock.calls
+          .filter(([step]) => step !== EncryptStep.Verify)
+          .map(([step, context]) => [
+            step,
+            context?.isStart ? 'start' : 'end',
+            context?.inWorker ? 'worker' : context?.workerFailedError ? 'fallback' : 'main thread',
+          ]);
+        expect(events).toEqual([
+          [EncryptStep.InitTfhe, 'start', 'worker'],
+          [EncryptStep.InitTfhe, 'end', 'worker'],
+          // The failed step has a start and no end.
+          [EncryptStep.FetchKeys, 'start', 'worker'],
+          [EncryptStep.InitTfhe, 'start', 'fallback'],
+          [EncryptStep.InitTfhe, 'end', 'fallback'],
+          [EncryptStep.FetchKeys, 'start', 'fallback'],
+          [EncryptStep.FetchKeys, 'end', 'fallback'],
+          [EncryptStep.Pack, 'start', 'fallback'],
+          [EncryptStep.Pack, 'end', 'fallback'],
+          [EncryptStep.Prove, 'start', 'fallback'],
+          [EncryptStep.Prove, 'end', 'fallback'],
+        ]);
+      });
+
+      it('says on every event of the fallback run why the worker failed', async () => {
+        const provingWorker = mockProvingWorker({ prove: failing('worker is gone') });
+        const onStep = vi.fn<StepCallback>();
+
+        await new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: { mainThread: defaultMainThread(), worker: { instance: provingWorker } },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .onStep(onStep)
+          .execute();
+
+        const fallbackContexts = onStep.mock.calls
+          .map(([, context]) => context)
+          .filter((context) => context?.inWorker === false);
+        expect(fallbackContexts).toHaveLength(8);
+        for (const context of fallbackContexts) {
+          expect(context).toMatchObject({ inWorker: false, workerFailedError: 'worker is gone' });
+        }
+      });
+
+      it('marks no event as a fallback when the main thread was the first choice', async () => {
+        const onStep = vi.fn<StepCallback>();
+
+        await new EncryptInputsBuilder({ ...createDefaultParams(), proving: { mainThread: defaultMainThread() } })
+          .setConsumingContract(defaultConsumingContract)
+          .onStep(onStep)
+          .execute();
+
+        const pathEvents = onStep.mock.calls
+          .filter(([step]) => step !== EncryptStep.Verify)
+          .map(([, context]) => context);
+        expect(pathEvents).toHaveLength(8);
+        for (const context of pathEvents) {
+          expect(context).toMatchObject({ inWorker: false });
+          expect(context?.workerFailedError).toBeUndefined();
+        }
+      });
+
+      it('does not go back to the worker once it has failed', async () => {
+        const provingWorker = mockProvingWorker({ initTfhe: failing('worker is gone') });
+
+        await new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: { mainThread: defaultMainThread(), worker: { instance: provingWorker } },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .execute();
+
+        expect(provingWorker.fetchKeys).not.toHaveBeenCalled();
+        expect(provingWorker.prove).not.toHaveBeenCalled();
+      });
+
+      it('takes the keys the worker stored instead of downloading them again', async () => {
+        // This thread holds no keys: only the worker's store has them.
+        keysStorage = createKeysStore(null);
+        const readWorkerStoredKeys = vi.fn(async () => ({ fheKey: '0x1234567890', crs: '0x1234567890' }));
+        const provingWorker = mockProvingWorker({ prove: failing('worker is gone') });
+        const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+        await new EncryptInputsBuilder({
+          ...createDefaultParams(),
+          proving: {
+            mainThread: defaultMainThread(),
+            worker: { instance: provingWorker, readStoredKeys: readWorkerStoredKeys },
+          },
+        })
+          .setConsumingContract(defaultConsumingContract)
+          .execute();
+
+        expect(readWorkerStoredKeys).toHaveBeenCalledExactlyOnceWith(defaultChainId, 0);
+        expect(keysStorage.getFheKey(defaultChainId, 0)).toBe('0x1234567890');
+        expect(keysStorage.getCrs(defaultChainId, 0)).toBe('0x1234567890');
+        const keyDownloads = fetchSpy.mock.calls.filter(([url]) => /GetNetworkPublicKey|GetCrs/.test(String(url)));
+        expect(keyDownloads).toEqual([]);
+        fetchSpy.mockRestore();
+      });
     });
   });
 

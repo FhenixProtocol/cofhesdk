@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { PublicClient } from 'viem';
 
-import { getTaskManagerAddress, clearTaskManagerAddressCache } from '../taskManager.js';
+import { getTaskManagerAddress, isCofheEnabled, clearTaskManagerAddressCache } from '../taskManager.js';
 import { COFHE_ADDRESS_BOOK_ADDRESS, TASK_MANAGER_ID } from '../consts.js';
 import { CofheErrorCode, isCofheError } from '../error.js';
 
@@ -53,5 +53,42 @@ describe('getTaskManagerAddress', () => {
 
     expect(await getTaskManagerAddress(client)).to.equal(TM);
     expect(client.readContract).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('isCofheEnabled', () => {
+  beforeEach(() => clearTaskManagerAddressCache());
+
+  const clientWithFlag = (flag: () => boolean) =>
+    fakeClient(async ({ functionName }: { functionName: string }) => (functionName === 'getTm' ? TM : flag()));
+
+  it('reads isEnabled() on the resolved Task Manager', async () => {
+    const client = clientWithFlag(() => true);
+
+    expect(await isCofheEnabled(client)).to.equal(true);
+    expect(client.readContract).toHaveBeenLastCalledWith(
+      expect.objectContaining({ address: TM, functionName: 'isEnabled' })
+    );
+  });
+
+  it('reads the flag again on every call, and the address only once', async () => {
+    let enabled = true;
+    const client = clientWithFlag(() => enabled);
+
+    expect(await isCofheEnabled(client)).to.equal(true);
+    enabled = false;
+    expect(await isCofheEnabled(client)).to.equal(false);
+
+    const calls = client.readContract.mock.calls.map(([args]) => (args as { functionName: string }).functionName);
+    expect(calls).to.deep.equal(['getTm', 'isEnabled', 'isEnabled']);
+  });
+
+  it('throws TASK_MANAGER_UNRESOLVED when the Task Manager cannot be resolved', async () => {
+    const client = fakeClient(async () => {
+      throw new Error('returned no data ("0x")');
+    });
+
+    const error = await isCofheEnabled(client).catch((e: unknown) => e);
+    expect((error as any).code).to.equal(CofheErrorCode.TaskManagerUnresolved);
   });
 });

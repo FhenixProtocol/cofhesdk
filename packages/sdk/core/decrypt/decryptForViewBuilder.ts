@@ -14,7 +14,7 @@ import { tnSealOutputV2 } from './tnSealOutputV2.js';
 import { sleep } from '../utils.js';
 import { type DecryptPollCallbackFunction } from '../types.js';
 
-const DEFAULT_404_RETRY_TIMEOUT_MS = 10_000;
+const DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS = 0;
 
 /**
  * API
@@ -44,22 +44,25 @@ type DecryptForViewBuilderParams<U extends FheTypes> = BaseBuilderParams & {
   acp?: ACP;
 };
 
+/**
+ * The builder that `client.decryptForView(handle, type)` returns: it decrypts a value for display, for
+ * an account that holds an ACP for it. You do not construct it yourself. Import the class only to type
+ * a variable or a helper that takes the builder.
+ */
 export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
   private ctHash: bigint | string;
   private utype: U;
   private acpHash?: string;
   private acp?: ACP;
   private pollCallback?: DecryptPollCallbackFunction;
-  private retry404TimeoutMs = DEFAULT_404_RETRY_TIMEOUT_MS;
+  private accessDeniedRetryTimeoutMs = DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS;
 
   constructor(params: DecryptForViewBuilderParams<U>) {
     super({
       config: params.config,
-      publicClient: params.publicClient,
-      walletClient: params.walletClient,
       chainId: params.chainId,
       account: params.account,
-      requireConnected: params.requireConnected,
+      _mocksRequestFn: params._mocksRequestFn,
     });
 
     this.ctHash = params.ctHash;
@@ -71,7 +74,7 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
   /**
    * @param chainId - Chain to decrypt values from. Used to fetch the threshold network URL and use the correct acp.
    *
-   * If not provided, the chainId will be fetched from the connected publicClient.
+   * Overrides the chainId this builder was created with.
    *
    * Example:
    * ```typescript
@@ -94,7 +97,7 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
   /**
    * @param account - Account to decrypt values from. Used to fetch the correct acp.
    *
-   * If not provided, the account will be fetched from the connected walletClient.
+   * Overrides the account this builder was created with.
    *
    * Example:
    * ```typescript
@@ -114,23 +117,46 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
     return this.account;
   }
 
+  /**
+   * Registers a callback that runs before each retry of the request: while the network answers
+   * that the result is not ready yet (204), or that access is denied inside the window set by
+   * `setAccessDeniedRetryTimeout`.
+   */
   onPoll(callback: DecryptPollCallbackFunction): DecryptForViewBuilder<U> {
     this.pollCallback = callback;
     return this;
   }
 
-  set404RetryTimeout(timeoutMs: number): DecryptForViewBuilder<U> {
+  /**
+   * @deprecated Has no effect. A 404 from the network is never retried: it means the network has
+   * no ciphertext for the handle, which waiting does not fix. Will be removed in a future major
+   * release.
+   */
+  set404RetryTimeout(_timeoutMs: number): DecryptForViewBuilder<U> {
+    return this;
+  }
+
+  /**
+   * Keep asking for up to `timeoutMs` while the network answers that the ACP does not grant
+   * access to the handle. Off by default (0): that answer is normally final.
+   *
+   * Use it when you decrypt a handle right after the transaction that grants access to it. The
+   * network reads grants from the chain and can be a block behind your own RPC; until it has
+   * seen the transaction it answers "denied" for a handle you are about to be allowed to read.
+   */
+  setAccessDeniedRetryTimeout(timeoutMs: number): DecryptForViewBuilder<U> {
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
       throw new CofheError({
-        code: CofheErrorCode.InternalError,
-        message: 'decryptForView: set404RetryTimeout(timeoutMs) expects a finite number greater than or equal to 0.',
+        code: CofheErrorCode.InvalidArgument,
+        message:
+          'decryptForView: setAccessDeniedRetryTimeout(timeoutMs) expects a finite number greater than or equal to 0.',
         context: {
           timeoutMs,
         },
       });
     }
 
-    this.retry404TimeoutMs = timeoutMs;
+    this.accessDeniedRetryTimeoutMs = timeoutMs;
     return this;
   }
 
@@ -268,7 +294,7 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
    * On hardhat, interact with MockZkVerifier contract instead of CoFHE
    */
   private async mocksSealOutput(acp: ACP): Promise<bigint> {
-    this.assertPublicClient();
+    this.assertMocksRequestFn();
 
     // Configurable delay before decrypting the output to simulate the CoFHE decrypt processing time
     // Recommended 1000ms on web
@@ -276,7 +302,7 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
     const mocksDecryptDelay = this.config.mocks.decryptDelay;
     if (mocksDecryptDelay > 0) await sleep(mocksDecryptDelay);
 
-    return cofheMocksDecryptForView(this.ctHash, this.utype, acp, this.publicClient);
+    return cofheMocksDecryptForView(this.ctHash, acp, this._mocksRequestFn);
   }
 
   /**
@@ -284,7 +310,6 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
    */
   private async productionSealOutput(acp: ACP): Promise<bigint> {
     this.assertChainId();
-    this.assertPublicClient();
 
     const thresholdNetworkUrl = await this.getThresholdNetworkUrl();
     const wireAcp = ACPUtils.getPublic(acp, true);
@@ -294,7 +319,7 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
       chainId: this.chainId,
       acp: wireAcp,
       thresholdNetworkUrl,
-      retry404TimeoutMs: this.retry404TimeoutMs,
+      accessDeniedRetryTimeoutMs: this.accessDeniedRetryTimeoutMs,
       onPoll: this.pollCallback,
     });
     return ACPUtils.unseal(acp, sealed);
@@ -322,6 +347,8 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
    * @returns The unsealed item.
    */
   async execute(): Promise<UnsealedItem<U>> {
+    this.assertChainId();
+
     // Ensure utype is valid
     this.validateUtypeOrThrow();
 
@@ -331,7 +358,8 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
     // Ensure acp validity
     ACPUtils.validate(acp);
 
-    if (this.chainId !== undefined && this.chainId !== acp._signedDomain?.chainId) {
+    // Ensure ACP signed domain matches chainId
+    if (this.chainId !== acp._signedDomain?.chainId) {
       throw new CofheError({
         code: CofheErrorCode.ChainIdMismatch,
         message: `decryptForView: builder chainId (${this.chainId}) does not match ACP signed chainId (${acp._signedDomain?.chainId})`,
@@ -342,19 +370,9 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
       });
     }
 
-    // Extract chainId from signed acp
-    // Use this chainId to fetch the threshold network URL since this.chainId may be undefined
-    const chainId = acp._signedDomain!.chainId;
-    if (this.chainId === undefined) {
-      this.chainId = chainId;
-    }
-
-    // Check acp validity on-chain
-    // TODO: ACPUtils.validateOnChain(acp, this.publicClient);
-
     let unsealed: bigint;
 
-    if (chainId === hardhat.id) {
+    if (this.chainId === hardhat.id) {
       unsealed = await this.mocksSealOutput(acp);
     } else {
       unsealed = await this.productionSealOutput(acp);

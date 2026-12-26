@@ -81,6 +81,41 @@ function compactBlobs(value: unknown): unknown {
 
 export type CofheSimulateWriteContractParams = CofheSimulateWriteContractCallArgs;
 
+/** What `useCofheSimulateWriteContract` takes: the arguments of viem's `simulateContract`. */
+export type UseCofheSimulateWriteContractParameters<
+  TAbi extends Abi | readonly unknown[] = Abi,
+  TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'> = ContractFunctionName<
+    TAbi,
+    'nonpayable' | 'payable'
+  >,
+  TArgs extends ContractFunctionArgs<TAbi, 'nonpayable' | 'payable', TFunctionName> = ContractFunctionArgs<
+    TAbi,
+    'nonpayable' | 'payable',
+    TFunctionName
+  >,
+  TChainOverride extends Chain | undefined = Chain | undefined,
+> = CofheSimulateWriteContractCallArgs<TAbi, TFunctionName, TArgs, TChainOverride>;
+
+/** The data of a simulation: the return type of viem's `simulateContract`. */
+export type UseCofheSimulateWriteContractData<
+  TAbi extends Abi | readonly unknown[] = Abi,
+  TFunctionName extends ContractFunctionName<TAbi, 'nonpayable' | 'payable'> = ContractFunctionName<
+    TAbi,
+    'nonpayable' | 'payable'
+  >,
+  TArgs extends ContractFunctionArgs<TAbi, 'nonpayable' | 'payable', TFunctionName> = ContractFunctionArgs<
+    TAbi,
+    'nonpayable' | 'payable',
+    TFunctionName
+  >,
+  TChainOverride extends Chain | undefined = Chain | undefined,
+> = CofheSimulateWriteContractData<TAbi, TFunctionName, TArgs, TChainOverride>;
+
+export type UseCofheSimulateWriteContractReturnType<TSelectedData = UseCofheSimulateWriteContractData> = UseQueryResult<
+  TSelectedData,
+  Error
+>;
+
 export type UseCofheSimulateWriteContractQueryOptions<TData, TSelectedData> = Omit<
   UseQueryOptions<TData, Error, TSelectedData>,
   'queryKey' | 'queryFn'
@@ -128,12 +163,12 @@ export function useCofheSimulateWriteContract<
   TChainOverride extends Chain | undefined = Chain | undefined,
   TSelectedData = CofheSimulateWriteContractData<TAbi, TFunctionName, TArgs, TChainOverride>,
 >(
-  callArgs?: CofheSimulateWriteContractCallArgs<TAbi, TFunctionName, TArgs, TChainOverride>,
+  callArgs?: UseCofheSimulateWriteContractParameters<TAbi, TFunctionName, TArgs, TChainOverride>,
   queryOptions?: UseCofheSimulateWriteContractQueryOptions<
     CofheSimulateWriteContractData<TAbi, TFunctionName, TArgs, TChainOverride>,
     TSelectedData
   >
-): UseQueryResult<TSelectedData, Error> {
+): UseCofheSimulateWriteContractReturnType<TSelectedData> {
   const walletClient = useCofheWalletClient();
   const publicClient = useCofhePublicClient();
   const cofheChainId = useCofheChainId();

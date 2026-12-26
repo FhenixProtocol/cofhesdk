@@ -7,7 +7,7 @@ Use this when your app submits a transaction that should appear alongside built-
 ## Add a transaction from React
 
 ```tsx
-import { useCofheTransactions } from '@cofhe/react';
+import { useCofheTransactions } from '@cofhe/react/internal';
 
 function VerifyKycButton({
   account,
@@ -45,7 +45,7 @@ New transactions are stored as `pending` with the current timestamp. While `Cofh
 ## Add a transaction outside React render flow
 
 ```ts
-import { addCofheTransaction } from '@cofhe/react';
+import { addCofheTransaction } from '@cofhe/react/internal';
 
 addCofheTransaction({
   hash,
@@ -120,7 +120,8 @@ The SDK normalizes `tokenTags` for matching. Token-specific views include transa
 If you want a custom Activity row, register a renderer on `CofheProvider`. The renderer key is the transaction `actionType`.
 
 ```tsx
-import { CofheProvider, type TransactionRendererProps, type Transaction } from '@cofhe/react';
+import { CofheProvider } from '@cofhe/react';
+import { type TransactionRendererProps, type Transaction } from '@cofhe/react/internal';
 
 type KycTransaction = Transaction & {
   actionType: 'custom-kyc-verification';

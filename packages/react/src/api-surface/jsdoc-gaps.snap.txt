@@ -1,0 +1,85 @@
+163 exports: 85 with a JSDoc, 78 without
+
+## @cofhe/react (src/index.ts)
+value CofheProvider
+type  CofheProviderProps
+type  UseCofheACPsParameters
+type  UseCofheACPsReturnType
+type  UseCofheActiveACPReturnType
+value useCofheClient
+type  UseCofheClientReturnType
+value useCofheConnection
+type  UseCofheConnectionReturnType
+value useCofheCreateACP
+type  UseCofheCreateACPParameters
+type  UseCofheCreateACPReturnType
+type  UseCofheCreateACPVariables
+type  UseCofheEnabledReturnType
+type  UseCofheEncryptParameters
+type  UseCofheEncryptReturnType
+type  UseCofheEncryptVariables
+type  UseCofheImportSharedParameters
+type  UseCofheImportSharedReturnType
+type  UseCofheIncomingSharesParameters
+type  UseCofheIncomingSharesReturnType
+type  UseCofheReadContractQueryOptions
+type  UseCofheReadContractsQueryOptions
+type  UseCofheReadContractsReturnType
+value useCofheRemoveACP
+type  UseCofheRemoveACPParameters
+type  UseCofheRemoveShareParameters
+type  UseCofheRevokeACPParameters
+value useCofheSelectACP
+type  UseCofheSelectACPParameters
+type  UseCofheShareLabelsReturnType
+type  UseCofheShareOnChainParameters
+type  UseCofheShareOnChainReturnType
+value useCofheSimulateWriteContract
+type  UseCofheSimulateWriteContractQueryOptions
+type  UseCofheSimulateWriteContractReturnType
+type  UseCofheTaskManagerAddressReturnType
+type  UseCofheWriteContractParameters
+type  UseCofheWriteContractReturnType
+
+## @cofhe/react/internal (src/internal.ts)
+type  ACPState
+value actionToString
+value addCofheTransaction
+type  AddCofheTransactionInput
+type  BuiltInTransactionActionType
+type  CofheReadContractsContract
+type  ConfidentialToken
+type  CustomTransactionActionType
+type  DecryptionActivityResult
+type  DecryptionActivityRow
+type  DecryptStageState
+value getCofheTokenShieldCallArgs
+value getCofheTokenUnshieldCallArgs
+value isCustomTransactionActionType
+type  JsonValue
+type  NewTransaction
+value statusToString
+type  Transaction
+type  TransactionActionString
+value TransactionActionType
+type  TransactionRenderer
+type  TransactionRendererProps
+type  TransactionRenderers
+value TransactionStatus
+type  TransactionStatusString
+type  TransactionStore
+value useCofheContext
+value useCofheTokenLists
+value useCofheTokens
+value useCofheTokensClaimable
+value useCofheTokenTransactions
+value useCofheTokenTransfer
+value useCofheTokenUnshield
+value useCofheTransactions
+value useCustomTokensStore
+value useInternalQueryClient
+value useTokenAllowance
+value useTransactionStore
+
+## @cofhe/react/ui (src/ui-base.ts)
+value FheTypesList

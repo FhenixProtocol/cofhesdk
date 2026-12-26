@@ -3,16 +3,16 @@ import { cofheLogger } from '@/utils/debug';
 import { useInternalQueryClient } from '@/providers';
 import type { CofheFirstReturnFheType, CofheReturnType, EncryptedReturnTypeByUtype } from '@cofhe/abi';
 import { FheTypes, type DecryptPollCallbackContext, type UnsealedItem } from '@cofhe/sdk';
-import { type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
+import { type UseQueryOptions } from '@tanstack/react-query';
 import { type Abi, type Address, type ContractFunctionArgs, type ContractFunctionName } from 'viem';
-import { constructCofheDecryptQueryKey, useCofheDecrypt } from './useCofheDecrypt';
+import { constructCofheDecryptQueryKey, useCofheDecrypt, type UseCofheDecryptReturnType } from './useCofheDecrypt';
 import { useCofheChainId } from './useCofheConnection';
-import { isHandleOutOfScope, useCofheEffectiveACP, type CofheACPInput } from './useCofheACPScope';
+import { useCofheEffectiveACP, type CofheACPInput } from './useCofheACPScope';
 import {
   useCofheReadContract,
   type CofheReadChainParams,
   type UseCofheReadContractQueryOptions,
-  type UseCofheReadContractResult,
+  type UseCofheReadContractReturnType,
 } from './useCofheReadContract';
 import type { CofheDecryptMeta } from '@/meta';
 
@@ -57,6 +57,10 @@ const onPoll = (context: DecryptPollCallbackContext) => {
  *
  * ACP: the read gates on, and the value decrypts with, `acp` if given, else the enclosing
  * `<CofheACPScope>`, else the active ACP.
+ *
+ * @deprecated Use `useCofheReadContract` and pass its `data` to `useCofheDecrypt` as `input`. The
+ *   decrypt result reports what this hook did: `isUninitialized` (here `isKnownZero`) and
+ *   `isOutOfScope`. This hook will be removed in a future major version.
  */
 // TODO: useCofheReadContractAndDecrypt only works for a scenario when the contract function returns a signle plain encrypted value (i.e. not struct etc)
 export function useCofheReadContractAndDecrypt<
@@ -92,8 +96,8 @@ export function useCofheReadContractAndDecrypt<
     meta?: CofheDecryptMeta;
   } = {}
 ): {
-  encrypted: UseCofheReadContractResult<TAbi, TfunctionName>;
-  decrypted: UseQueryResult<TDecryptedSelectedData, Error>;
+  encrypted: UseCofheReadContractReturnType<TAbi, TfunctionName>;
+  decrypted: UseCofheDecryptReturnType<TDecryptedSelectedData>;
   disabledDueToMissingValidACP: boolean;
   /** The read is pinned to a `chainId` the client able to serve it is not on (see `CofheReadChainParams`). */
   disabledDueToWrongChain: boolean;
@@ -143,12 +147,6 @@ export function useCofheReadContractAndDecrypt<
   const currentCtHash = asEncryptedReturnType?.ctHash?.toString();
   const currentUtype = asEncryptedReturnType?.utype;
 
-  // A read that succeeds with a 0 handle is a known zero — there is no ciphertext, so the decrypt
-  // query stays disabled (see useCofheDecrypt) and never yields a value. Surface it explicitly so
-  // callers render a clear `0` instead of mistaking the absent value for a fault.
-  const isKnownZero = asEncryptedReturnType != null && BigInt(asEncryptedReturnType.ctHash) === 0n;
-  const isOutOfScope = decryptACP.scoped && isHandleOutOfScope(decryptACP.acp, currentCtHash);
-
   // Evict a superseded decrypt (a ctHash that is no longer the active input, e.g.
   // because the read now errors or produced a different handle) so it can't linger
   // in the cache as a phantom "fetched → …" entry disagreeing with the live read.
@@ -194,7 +192,8 @@ export function useCofheReadContractAndDecrypt<
     isReadError,
     isDecryptError,
     isValueStale,
-    isKnownZero,
-    isOutOfScope,
+    // Both come from the decrypt stage, which is the one that does not send the request.
+    isKnownZero: decrypted.isUninitialized,
+    isOutOfScope: decrypted.isOutOfScope,
   };
 }

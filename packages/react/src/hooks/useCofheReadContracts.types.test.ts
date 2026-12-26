@@ -55,6 +55,11 @@ function typeOnly(readContracts: ReadContracts, account: `0x${string}` | undefin
   });
   expectTypeOf(tuple.data?.[0]?.result).toEqualTypeOf<bigint | undefined>();
   expectTypeOf(tuple.data?.[1]?.result).toEqualTypeOf<number | undefined>();
+
+  // `status` narrows a response: a success always has its result, a failure always has its error.
+  const first = tuple.data?.[0];
+  if (first?.status === 'success') expectTypeOf(first.result).toEqualTypeOf<bigint>();
+  if (first?.status === 'failure') expectTypeOf(first.error).toEqualTypeOf<Error>();
   // An `euint64` output is the encrypted value, never a bigint — the cast that hid the stablecoin
   // regression is a compile error now.
   type EncryptedResult = NonNullable<NonNullable<NonNullable<typeof tuple.data>[2]>['result']>;

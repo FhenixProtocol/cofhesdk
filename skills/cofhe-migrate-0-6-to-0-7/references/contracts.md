@@ -204,8 +204,7 @@ The `sharedEuint64` return is the other half of the same migration — see
 [confidential-tokens.md](confidential-tokens.md) if the project actually depends on that library
 rather than merely resembling it.
 
-`@cofhe/abi` (`extractEncryptableValues` / `insertEncryptedValues`, and
-`useCofheEncryptAndWriteContract`) follows the same rule: it takes the `bytes` immediately after the
+`@cofhe/abi` (`extractEncryptableValues` / `insertEncryptedValues`) follows the same rule: it takes the `bytes` immediately after the
 contiguous run of `external*` parameters as the signature slot, so ERC-7984-style `*AndCall` wires
 up automatically. The one shape it rejects is `external*` parameters that are **not adjacent** to
 each other — they share a single signature, so there is no unambiguous slot to pair them with.

@@ -139,7 +139,8 @@ npm install @cofhe/react @cofhe/sdk
 ```
 
 ```tsx
-import { CofheProvider, CofheEncryptInput } from '@cofhe/react';
+import { CofheProvider } from '@cofhe/react';
+import { CofheEncryptInput } from '@cofhe/react/ui';
 import { createCofheClient, createCofheConfig } from '@cofhe/sdk/web';
 import { sepolia } from '@cofhe/sdk/chains';
 

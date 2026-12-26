@@ -3,14 +3,15 @@ export { useCofheAutoConnect } from './useCofheAutoConnect';
 export { useCofheClient } from './useCofheClient';
 export { useCofheConnect } from './useCofheConnect';
 export { useCofheConnection, useCofhePublicClient, useCofheWalletClient } from './useCofheConnection';
-export { useCofheEnabled, type UseCofheEnabledOptions, type UseCofheEnabledResult } from './useCofheEnabled';
 export { useCofheTaskManagerAddress } from './useCofheTaskManagerAddress';
+export { useCofheEnabled } from './useCofheEnabled';
 export { useCofheEncrypt } from './useCofheEncrypt';
 export { useCofheActiveACP, useCofheACPs, useCofheAllACPs, useCofheRemoveACP, useCofheSelectACP } from './useCofheACPs';
 export { useCofheReadContract, type UseCofheReadContractQueryOptions } from './useCofheReadContract';
 export {
   useCofheReadContracts,
   type CofheReadContractsContract,
+  type CofheReadContractsResponse,
   type CofheReadContractsItem,
   type CofheReadContractsData,
   type CofheReadContractsEntry,
@@ -76,7 +77,6 @@ export {
   type UseTokensWithPublicBalancesInput,
   type UseTokensWithPublicBalancesResult,
 } from './useTokensWithPublicBalances';
-export { useTransactionReceiptsByHash, type UseTransactionReceiptsByHashInput } from './useTransactionReceiptsByHash';
 
 export {
   useCoingeckoContractMarketChartRange,

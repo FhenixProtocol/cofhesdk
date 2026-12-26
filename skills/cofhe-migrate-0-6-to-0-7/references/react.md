@@ -8,15 +8,17 @@ four of the five renamed config keys live under `react`.
 Exported from the package barrel — a project can import these, so a rename here is a real
 compile error:
 
-| Before                           | After                         |
-| -------------------------------- | ----------------------------- |
-| `useCofheActivePermit`           | `useCofheActiveACP`           |
-| `useCofheAllPermits`             | `useCofheAllACPs`             |
-| `useCofheRemovePermit`           | `useCofheRemoveACP`           |
-| `useCofheSelectPermit`           | `useCofheSelectACP`           |
-| `useCofheCreatePermit`           | `useCofheCreateACP`           |
-| `useCofheNavigateToCreatePermit` | `useCofheNavigateToCreateACP` |
-| type `PermitState`               | `ACPState`                    |
+| Before                 | After               |
+| ---------------------- | ------------------- |
+| `useCofheActivePermit` | `useCofheActiveACP` |
+| `useCofheAllPermits`   | `useCofheAllACPs`   |
+| `useCofheRemovePermit` | `useCofheRemoveACP` |
+| `useCofheSelectPermit` | `useCofheSelectACP` |
+| `useCofheCreatePermit` | `useCofheCreateACP` |
+| type `PermitState`     | `ACPState`          |
+
+`useCofheNavigateToCreatePermit` has no replacement. It only opened the floating button's create
+page, and the renamed hook is not available as a public interface.
 
 ## Not importable — do not go hunting for these
 
@@ -115,19 +117,33 @@ const result = await encrypt({
 The return type changed with it — `readonly EncryptedItemInput[]` is now
 ``readonly `0x${string}`[]`` holding `[...hashes, signature]`. See [encrypt-inputs.md](encrypt-inputs.md).
 
-## `useCofheEncryptAndWriteContract` — unchanged
+## `useCofheEncryptAndWriteContract` — no longer exported
 
-It defaults `consumingContract` to the write's target address, since that is already known. No
-change needed at call sites. An explicit `encryptionOptions.consumingContract` still wins.
+Later releases of `@cofhe/react` do not export this hook. Replace a call with the two hooks it was
+built from: encrypt with `useCofheEncrypt`, then write with `useCofheWriteContract`.
 
 ```tsx
-// works exactly as before
+// BEFORE
 const { encryptAndWrite } = useCofheEncryptAndWriteContract();
 await encryptAndWrite({
   params: { address: contractAddress, abi, functionName: 'setValue' },
   args: [Encryptable.uint32(5n)],
 });
+
+// AFTER
+const { encryptInputsAsync } = useCofheEncrypt();
+const { writeContractAsync } = useCofheWriteContract();
+
+const [hash, signature] = await encryptInputsAsync({
+  items: [Encryptable.uint32(5n)],
+  consumingContract: contractAddress,
+});
+await writeContractAsync({ address: contractAddress, abi, functionName: 'setValue', args: [hash, signature] });
 ```
+
+The old hook defaulted `consumingContract` to the written contract; now it is passed explicitly.
+For a function with several plain and encrypted arguments, `extractEncryptableValues` and
+`insertEncryptedValues` from `@cofhe/abi` place the hashes and the signature for you.
 
 ## `CofheEncryptInput` — new required prop
 
@@ -148,8 +164,9 @@ These landed alongside the rename and change runtime behaviour without any compi
 - **`useCofheToken` no longer probes on-chain.** It resolves against what the client already knows
   — configured token lists, imported tokens, the chain's default token — and returns `undefined`
   for anything else. Its options parameter is deprecated and unused. If you relied on the
-  on-chain interface probe for unlisted addresses, call `useResolvedCofheToken` explicitly. The
-  new `useKnownCofheToken({ chainId, address })` is the non-probing resolver.
+  on-chain interface probe for unlisted addresses, no exported hook does that probe any more: add
+  the token to a configured token list. The new `useKnownCofheToken({ chainId, address })` is the
+  non-probing resolver.
 - **Only successful queries are persisted.** Previously an errored query could be dehydrated and
   restored in its failed state, which never refetched — leaving a permanent error across reloads.
   Errored entries are now dropped from the snapshot.
@@ -173,9 +190,8 @@ reasons.
   unclaimed claims, and every one carries `decryptedAmount == 0`. Any app-side
   `decryptedAmount > 0n` test is dead logic that reports "pending" forever.
 - **A hand-rolled claim submission must submit `claim.id` and decrypt `claim.ctHash`.** Two
-  different `Hex` values, both required. `useCofheTokenClaimUnshielded` /
-  `getCofheTokenClaimUnshieldedCallArgs` already do this; anything bypassing them needs checking,
-  because the selector is unchanged and a swap fails only on chain.
+  different `Hex` values, both required. `useCofheTokenClaimUnshielded` already does this; anything
+  bypassing it needs checking, because the selector is unchanged and a swap fails only on chain.
 - **Any locally declared claim-struct ABI must be updated** to `(bytes32 id, address to, bytes32
 ctHash, uint64 decryptedAmount, bool claimed)`. Both shapes are five static slots, so an old
   declaration decodes without complaint and yields misaligned nonsense.

@@ -2,7 +2,7 @@ import { QueryClient, type Query, type QueryKey } from '@tanstack/react-query';
 import { persistQueryClientRestore, persistQueryClientSubscribe } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { useEffect } from 'react';
-import { createSsrStorage, hasDOM } from '@cofhe/sdk/web';
+import { createNoOpStorage, hasDOM } from '@cofhe/sdk/web';
 
 export function isPersistedQuery(options: { meta?: unknown; queryKey?: QueryKey }): boolean {
   const meta = options.meta as { persist?: boolean } | undefined;
@@ -48,7 +48,7 @@ function deserializeWithBigInt(serialized: string): any {
 }
 
 const storage = !hasDOM
-  ? createSsrStorage()
+  ? createNoOpStorage()
   : persistenceConfig.storage === 'localStorage'
     ? window.localStorage
     : window.sessionStorage;

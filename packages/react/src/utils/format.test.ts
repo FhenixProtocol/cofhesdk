@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTokenAmount, quantizeAmount, scaleAmount } from './format';
+import { formatTokenAmount, quantizeAmount } from './format';
 import { getConfidentialDecimals, getPublicDecimals, getPublicSymbol, normalizeToken } from '../types/token';
 
 const token = normalizeToken({
@@ -52,20 +52,6 @@ describe('decimals accessors', () => {
     expect(getPublicDecimals(dual18)).toBe(18);
     expect(getConfidentialDecimals(dual18)).toBe(6);
     expect(dual18.extensions.fhenix.confidentialDecimals).toBe(6);
-  });
-});
-
-describe('scaleAmount', () => {
-  it('is identity for equal decimals', () => {
-    expect(scaleAmount(123n, 6, 6)).toBe(123n);
-  });
-
-  it('scales down with truncation', () => {
-    expect(scaleAmount(1_000_000_000_000_999_999n, 18, 6)).toBe(1_000_000n);
-  });
-
-  it('scales up exactly', () => {
-    expect(scaleAmount(1_500_000n, 6, 18)).toBe(1_500_000_000_000_000_000n);
   });
 });
 

@@ -1,10 +1,10 @@
 import type { Abi, Chain, ContractFunctionArgs, ContractFunctionName, WriteContractReturnType } from 'viem';
 import { type CofheInputArgsPreTransform, extractEncryptableValues, insertEncryptedValues } from '@cofhe/abi';
 import type { EncryptableItem } from '@cofhe/sdk';
-import { useCofheEncrypt, type EncryptInputsOptions, type UseCofheEncryptOptions } from './useCofheEncrypt';
+import { useCofheEncrypt, type EncryptInputsOptions, type UseCofheEncryptParameters } from './useCofheEncrypt';
 import {
   useCofheWriteContract,
-  type useCofheWriteContractOptions,
+  type UseCofheWriteContractParameters,
   type WalletWriteContractParams,
 } from './useCofheWriteContract';
 
@@ -94,8 +94,8 @@ export function useCofheEncryptAndWriteContract<TExtraVars = unknown>({
   encrypingMutationOptions,
   writingMutationOptions,
 }: {
-  encrypingMutationOptions?: UseCofheEncryptOptions;
-  writingMutationOptions?: useCofheWriteContractOptions<TExtraVars>;
+  encrypingMutationOptions?: UseCofheEncryptParameters;
+  writingMutationOptions?: UseCofheWriteContractParameters<TExtraVars>;
 } = {}) {
   const encryption = useCofheEncrypt(encrypingMutationOptions);
   const write = useCofheWriteContract<TExtraVars>(writingMutationOptions);

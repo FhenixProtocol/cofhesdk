@@ -16,7 +16,7 @@ const SHARE_LABEL_CHECKS_KEY = 'cofhe-share-label-checks';
 /** A label as described from the blob, with its check: `pending` until the chain answers. */
 export type CofheShareLabel = ShareLabelDescription & { check: ShareLabelCheck | 'pending' };
 
-export type UseCofheShareLabelsResult = {
+export type UseCofheShareLabelsReturnType = {
   /** One item per handle, in order; null for a share without labels. */
   labels: CofheShareLabel[] | null;
   /** The blob could not be decoded: the labels are unusable, the share itself is not affected. */
@@ -24,6 +24,14 @@ export type UseCofheShareLabelsResult = {
   /** Checks are still running. */
   isVerifying: boolean;
 };
+
+/** @deprecated Use `UseCofheShareLabelsReturnType`. */
+export type UseCofheShareLabelsResult = UseCofheShareLabelsReturnType;
+
+/** The share whose labels are described: one read from the registry, or an imported ACP. */
+export type UseCofheShareLabelsParameters = LabelledShare | null | undefined;
+/** The second argument of `useCofheShareLabels`. */
+export type UseCofheShareLabelsOptions = { verify?: ShareLabelVerifyMode; abis?: ShareLabelAbis };
 
 /**
  * The labels of a share — where each of its handles came from — described from the share's
@@ -33,9 +41,9 @@ export type UseCofheShareLabelsResult = {
  * the labels point at; contracts without one stay in raw form.
  */
 export const useCofheShareLabels = (
-  share: LabelledShare | null | undefined,
-  { verify = 'all', abis }: { verify?: ShareLabelVerifyMode; abis?: ShareLabelAbis } = {}
-): UseCofheShareLabelsResult => {
+  share: UseCofheShareLabelsParameters,
+  { verify = 'all', abis }: UseCofheShareLabelsOptions = {}
+): UseCofheShareLabelsReturnType => {
   const cofheClient = useCofheClient();
   const chainId = useCofheChainId();
   const issuer = share?.issuer;

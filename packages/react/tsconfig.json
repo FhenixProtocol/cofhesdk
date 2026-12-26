@@ -9,6 +9,9 @@
       ],
       "@cofhe/react": [
         "index.ts"
+      ],
+      "@cofhe/react/internal": [
+        "internal.ts"
       ]
     }
   },

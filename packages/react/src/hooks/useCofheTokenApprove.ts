@@ -4,7 +4,7 @@ import { TransactionActionType, TransactionStatus, useTransactionStore } from '.
 import { getPublicDecimals } from '@/types/token';
 import { useOnceTransactionMined } from './useOnceTransactionMined.js';
 import { useTransactionGlobalLifecycle } from './useTransactionGlobalLifecycle.js';
-import { hasExtras, useCofheWriteContract, type useCofheWriteContractOptions } from './useCofheWriteContract.js';
+import { hasExtras, useCofheWriteContract, type UseCofheWriteContractParameters } from './useCofheWriteContract.js';
 
 export type TokenApproveExtras = {
   token: ConfidentialToken;
@@ -13,7 +13,7 @@ export type TokenApproveExtras = {
 };
 
 export type UseCofheTokenApproveOptions = Pick<
-  useCofheWriteContractOptions<TokenApproveExtras>,
+  UseCofheWriteContractParameters<TokenApproveExtras>,
   'onSuccess' | 'onError' | 'onMutate'
 > & {
   /**

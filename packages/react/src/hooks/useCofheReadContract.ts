@@ -317,7 +317,7 @@ export function createCofheReadContractQueryOptions<
  * Generic hook: read a contract and return the result (with acp/error gating support).
  * is Cofhe-ABI aware: returns CofheReturnType (but doesn't support TArgs typing yet).
  */
-export type UseCofheReadContractResult<
+export type UseCofheReadContractReturnType<
   TAbi extends Abi,
   TfunctionName extends ContractFunctionName<TAbi, 'pure' | 'view'>,
 > = UseQueryResult<CofheReturnType<TAbi, TfunctionName>, Error> & {
@@ -325,6 +325,29 @@ export type UseCofheReadContractResult<
   /** The read is pinned to a `chainId` the client able to serve it is not on (see `CofheReadChainParams`). */
   disabledDueToWrongChain: boolean;
 };
+
+/** @deprecated Use `UseCofheReadContractReturnType`. */
+export type UseCofheReadContractResult<
+  TAbi extends Abi,
+  TfunctionName extends ContractFunctionName<TAbi, 'pure' | 'view'>,
+> = UseCofheReadContractReturnType<TAbi, TfunctionName>;
+
+/** What `useCofheReadContract` takes: the call, its ACP gating, and the chain and client that serve it. */
+export type UseCofheReadContractParameters<
+  TAbi extends Abi = Abi,
+  TfunctionName extends ContractFunctionName<TAbi, 'pure' | 'view'> = ContractFunctionName<TAbi, 'pure' | 'view'>,
+> = {
+  address?: Address;
+  abi?: TAbi;
+  functionName?: TfunctionName;
+  args?: ContractFunctionArgs<TAbi, 'pure' | 'view', TfunctionName>;
+  requiresACP?: boolean;
+  /**
+   * Gate on this ACP (or the hash of a stored one) instead of the enclosing `<CofheACPScope>` or
+   * the active ACP. The active ACP is not changed.
+   */
+  acp?: CofheACPInput;
+} & CofheReadChainParams;
 
 /**
  * Read a contract view function through the SDK cache; `useCofheWriteContract({ invalidates })`
@@ -338,20 +361,9 @@ export function useCofheReadContract<
   TAbi extends Abi,
   TfunctionName extends ContractFunctionName<TAbi, 'pure' | 'view'>,
 >(
-  params: {
-    address?: Address;
-    abi?: TAbi;
-    functionName?: TfunctionName;
-    args?: ContractFunctionArgs<TAbi, 'pure' | 'view', TfunctionName>;
-    requiresACP?: boolean;
-    /**
-     * Gate on this ACP (or the hash of a stored one) instead of the enclosing `<CofheACPScope>` or
-     * the active ACP. The active ACP is not changed.
-     */
-    acp?: CofheACPInput;
-  } & CofheReadChainParams,
+  params: UseCofheReadContractParameters<TAbi, TfunctionName>,
   queryOptions?: UseCofheReadContractQueryOptions<TAbi, TfunctionName>
-): UseCofheReadContractResult<TAbi, TfunctionName> {
+): UseCofheReadContractReturnType<TAbi, TfunctionName> {
   const { address, abi, functionName, args, requiresACP = true, acp } = params;
 
   const { publicClient, cofheChainId, disabledDueToWrongChain } = useCofheReadTarget(params);

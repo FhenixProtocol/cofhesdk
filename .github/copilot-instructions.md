@@ -38,6 +38,7 @@
 - Preserve the SDK's public export surface in `packages/sdk/package.json`. Changes to subpath exports or runtime targets usually require corresponding updates across consumers.
 - When working in docs or examples, prefer linking to existing package APIs and architecture docs rather than duplicating long explanations in code comments.
 - Exports marked `@internal` (see "Internal APIs" in `README.md`) are not a supported API. Don't extend them or build on them in a PR.
+- Every name a published package exports, value or type, has a short JSDoc that tells a consumer, without other context, what the export is and why it is exported. The `api-surface` tests check that one is there; see "JSDoc on exports" in `.memory/documentation.md`.
 - Every PR that changes a published package adds one changeset. Write its text for a developer reading the release notes, following `.memory/changesets.md`.
 
 ## References

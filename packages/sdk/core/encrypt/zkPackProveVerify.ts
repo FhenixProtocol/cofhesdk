@@ -1,51 +1,31 @@
 import { TFHE_RS_ZK_MAX_BITS, TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT } from '../consts';
-import { CofheError, CofheErrorCode } from '../error';
-import { type EncryptableItem, FheTypes, type TfheThreadsSetting } from '../types';
-import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes } from '../utils';
+import { CofheError, CofheErrorCode, isCofheError } from '../error';
+import { type EncryptableItem, FheTypes } from '../types';
+import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes, sleep } from '../utils';
 
 // ===== TYPES =====
 
-/**
- * Worker function type for ZK proof generation
- * Platform-specific implementations (web) can provide this to enable worker-based proofs
- */
-export type ZkProveWorkerFunction = (
-  fheKeyHex: string,
-  crsHex: string,
-  items: EncryptableItem[],
-  metadata: Uint8Array
-) => Promise<Uint8Array>;
+/** Which keys a proof is made with: the chain's CoFHE server and the security zone. */
+export type KeysTarget = {
+  coFheUrl: string;
+  chainId: number;
+  securityZone: number;
+};
 
 /**
- * Message sent from main thread to worker to request proof generation
+ * A worker that makes proofs by itself: it runs its own TFHE, and fetches, validates, stores and
+ * keeps the FHE key and the CRS, so the calling thread never handles them. One method per step
+ * an encrypt reports. A platform that has such a worker (web) provides it; a failure of any
+ * method makes the encrypt fall back to the calling thread.
  */
-export interface ZkProveWorkerRequest {
-  id: string;
-  type: 'zkProve';
-  fheKeyHex: string;
-  crsHex: string;
-  items: Array<{
-    utype: string;
-    data: any;
-  }>;
-  metadata: number[]; // Uint8Array serialized as array
-  /**
-   * Forwarded from `config.tfheThreads`. The worker applies it the first time it
-   * initialises tfhe — `initThreadPool` can only run once per wasm instance, so
-   * later requests carrying a different value have no effect.
-   */
-  tfheThreads?: TfheThreadsSetting;
-}
-
-/**
- * Message sent from worker back to main thread with proof result
- */
-export interface ZkProveWorkerResponse {
-  id: string;
-  type: 'success' | 'error' | 'ready';
-  result?: number[]; // Uint8Array serialized as array
-  error?: string;
-}
+export type ProvingWorker = {
+  /** Starts TFHE in the worker. Resolves with false when it was already started. */
+  initTfhe(): Promise<{ tfheInitializationExecuted: boolean }>;
+  /** Makes sure the worker holds the keys for `target`, downloading them when it has none stored. */
+  fetchKeys(target: KeysTarget): Promise<{ fheKeyFetchedFromCoFHE: boolean; crsFetchedFromCoFHE: boolean }>;
+  /** Packs `items` and proves them with the keys for `target`. Resolves with the serialized proven list. */
+  prove(target: KeysTarget, items: EncryptableItem[], metadata: Uint8Array): Promise<Uint8Array>;
+};
 
 export type VerifyBatchOutputRaw = {
   ct_hash: string;
@@ -201,24 +181,27 @@ export const zkPack = (items: EncryptableItem[], builder: ZkCiphertextListBuilde
   return builder;
 };
 
+// Accepts every push and keeps nothing: lets `zkPack` run for its checks alone.
+const checkOnlyBuilder: ZkCiphertextListBuilder = {
+  push_boolean: () => {},
+  push_u8: () => {},
+  push_u16: () => {},
+  push_u32: () => {},
+  push_u64: () => {},
+  push_u128: () => {},
+  push_u160: () => {},
+  build_with_proof_packed: () => {
+    throw new Error('checkOnlyBuilder cannot build a proof');
+  },
+};
+
 /**
- * Generates ZK proof using Web Worker (offloads heavy WASM computation)
- * Serializes items and calls the platform-specific worker function
- * @param workerFn - Platform-specific worker function (provided by web/index.ts)
- * @param fheKeyHex - Hex-encoded FHE public key for worker deserialization
- * @param crsHex - Hex-encoded CRS for worker deserialization
- * @param items - Encryptable items to pack in the worker
- * @param metadata - Pre-constructed ZK PoK metadata
- * @returns The serialized proven ciphertext list
+ * Runs the checks `zkPack` makes (at least one item, each value in its type's range, the total
+ * bit limit) without packing anything. A worker packs for itself and does not make these checks,
+ * so the caller makes them before handing the items over.
  */
-export const zkProveWithWorker = async (
-  workerFn: ZkProveWorkerFunction,
-  fheKeyHex: string,
-  crsHex: string,
-  items: EncryptableItem[],
-  metadata: Uint8Array
-): Promise<Uint8Array> => {
-  return await workerFn(fheKeyHex, crsHex, items, metadata);
+export const assertZkPackable = (items: EncryptableItem[]): void => {
+  zkPack(items, checkOnlyBuilder);
 };
 
 /**
@@ -288,6 +271,26 @@ export const constructZkPoKMetadata = (
   return metadata;
 };
 
+/**
+ * The verifier answers 503 for every temporary failure, with no cause and no `Retry-After`. The
+ * load balancer in front of it answers its own 502 or 503 while the verifier restarts. So any 5xx
+ * except 500 is temporary; 500 is a server fault and a 4xx is a problem with the request. The
+ * verifier stores each object only if it is absent, so sending the same proof again is safe.
+ */
+const ZK_VERIFY_MAX_RETRIES = 3;
+const ZK_VERIFY_BASE_DELAY_MS = 1000;
+/**
+ * No attempt starts after this, but it does not cut an attempt short. A verifier whose storage
+ * fails answers after 31 s or more; without this limit, a full storage outage would hold the
+ * encrypt for minutes.
+ */
+const ZK_VERIFY_RETRY_DEADLINE_MS = 30_000;
+
+const isTemporaryVerifyStatus = (status: number): boolean => status > 500 && status < 600;
+
+/** Full jitter: clients that failed together do not all come back at the same moment. */
+const verifyRetryDelayMs = (retry: number): number => Math.random() * ZK_VERIFY_BASE_DELAY_MS * 2 ** retry;
+
 export const zkVerifyBatch = async (
   verifierUrl: string,
   serializedBytes: Uint8Array,
@@ -296,31 +299,45 @@ export const zkVerifyBatch = async (
   chainId: number,
   consumingContract: string
 ): Promise<VerifyBatchResult> => {
-  // Convert bytearray to hex string
-  const packed_list = toHexString(serializedBytes);
-
   const sz_byte = new Uint8Array([securityZone]);
 
-  // Construct request payload
-  const payload = {
-    packed_list,
+  // Built once, and the only copy of the hex proof kept across retries: every attempt sends it.
+  const body = JSON.stringify({
+    packed_list: toHexString(serializedBytes),
     account_addr: address,
     security_zone: sz_byte[0],
     chain_id: chainId,
     contract_address: consumingContract,
-  };
-
-  const body = JSON.stringify(payload);
+  });
 
   // Send request to verification server
   try {
-    const response = await fetch(`${verifierUrl}/verifyBatch`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body,
-    });
+    const startedAt = Date.now();
+    let response: Response | undefined;
+    let networkError: unknown;
+    for (let retry = 0; ; retry++) {
+      response = await fetch(`${verifierUrl}/verifyBatch`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body,
+      }).catch((e: unknown) => {
+        // No answer arrived: usually a network error. A bad URL or a CORS block also lands here,
+        // and fails the same way once the retries run out.
+        networkError = e;
+        return undefined;
+      });
+      if (response && !isTemporaryVerifyStatus(response.status)) break;
+
+      const delay = verifyRetryDelayMs(retry);
+      if (retry >= ZK_VERIFY_MAX_RETRIES || Date.now() - startedAt + delay >= ZK_VERIFY_RETRY_DEADLINE_MS) break;
+      // Nothing reads the body of an answer we retry; cancel it during the wait so it frees its
+      // connection. A body that already failed (a reset mid-body) rejects the cancel, which is ignored.
+      void response?.body?.cancel().catch(() => undefined);
+      await sleep(delay);
+    }
+    if (!response) throw networkError;
 
     if (!response.ok) {
       // Get the response body as text for better error details
@@ -328,6 +345,7 @@ export const zkVerifyBatch = async (
       throw new CofheError({
         code: CofheErrorCode.ZkVerifyFailed,
         message: `HTTP error! ZK batch proof verification failed - ${errorBody}`,
+        httpStatus: response.status,
       });
     }
 
@@ -351,6 +369,8 @@ export const zkVerifyBatch = async (
       code: CofheErrorCode.ZkVerifyFailed,
       message: `ZK batch proof verification failed`,
       cause: e instanceof Error ? e : undefined,
+      // Kept from the HTTP error above, so the status is on the error the caller sees.
+      httpStatus: isCofheError(e) ? e.httpStatus : undefined,
     });
   }
 };

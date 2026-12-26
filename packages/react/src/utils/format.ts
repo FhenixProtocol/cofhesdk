@@ -31,16 +31,6 @@ export function unitToWei(amount: string, decimals: number): bigint {
 }
 
 /**
- * Convert a raw amount between denominations with different decimals (e.g. public ERC20 wei
- * to confidential base units). Rounds down when precision is lost, mirroring on-chain truncation.
- */
-export function scaleAmount(amount: bigint, fromDecimals: number, toDecimals: number): bigint {
-  if (fromDecimals === toDecimals) return amount;
-  if (fromDecimals > toDecimals) return amount / 10n ** BigInt(fromDecimals - toDecimals);
-  return amount * 10n ** BigInt(toDecimals - fromDecimals);
-}
-
-/**
  * Round a human-entered amount string down to at most `decimals` fractional digits.
  * Non-numeric input is returned unchanged.
  */

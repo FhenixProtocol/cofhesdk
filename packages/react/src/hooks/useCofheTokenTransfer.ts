@@ -5,13 +5,13 @@ import { getTokenTypeContracts } from '../constants/tokenTypeConfig.js';
 import { TransactionActionType, useTransactionStore } from '../stores/transactionStore.js';
 import { type EncryptableItem } from '@cofhe/sdk';
 import { useCofheEncryptAndWriteContract } from './useCofheEncryptAndWriteContract.js';
-import type { useCofheWriteContractOptions } from './useCofheWriteContract.js';
+import type { UseCofheWriteContractParameters } from './useCofheWriteContract.js';
 import type { EncryptionOptions } from './useCofheEncrypt.js';
 import { useTransactionGlobalLifecycle } from './useTransactionGlobalLifecycle.js';
 
 type TokenTransferExtras = { token: ConfidentialToken; amount: bigint; userAddress: Address };
 type UseCofheTokenTransferOptions = Pick<
-  useCofheWriteContractOptions<TokenTransferExtras>,
+  UseCofheWriteContractParameters<TokenTransferExtras>,
   'onSuccess' | 'onError' | 'onMutate'
 >;
 
