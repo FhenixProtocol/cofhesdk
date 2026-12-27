@@ -268,17 +268,15 @@ describe('createCofheClientBase', () => {
       publicClient.getChainId = vi.fn().mockRejectedValue(getChainIdError);
       const walletClient = createMockWalletClient();
 
-      try {
-        await client.connect(publicClient, walletClient);
-      } catch (error) {
-        expect(error).toBeInstanceOf(CofheError);
-        expect((error as CofheError).code).toBe(CofheErrorCode.PublicWalletGetChainIdFailed);
-        expect((error as CofheError).shortMessage).toBe('getting chain ID from public client failed');
-        expect((error as CofheError).message).toContain(
-          'getting chain ID from public client failed | Caused by: Network error'
-        );
-        expect((error as CofheError).cause).toBe(getChainIdError);
-      }
+      const error = await client.connect(publicClient, walletClient).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(CofheError);
+      expect((error as CofheError).code).toBe(CofheErrorCode.PublicWalletGetChainIdFailed);
+      expect((error as CofheError).shortMessage).toBe('getting chain ID from public client failed');
+      expect((error as CofheError).message).toContain(
+        'getting chain ID from public client failed | Caused by: Network error'
+      );
+      expect((error as CofheError).cause).toBe(getChainIdError);
     });
 
     it('should handle publicClient.getChainId returning null', async () => {
@@ -286,15 +284,11 @@ describe('createCofheClientBase', () => {
       publicClient.getChainId = vi.fn().mockResolvedValue(null);
       const walletClient = createMockWalletClient();
 
-      const connectPromise = client.connect(publicClient, walletClient);
+      const error = await client.connect(publicClient, walletClient).catch((e: unknown) => e);
 
-      try {
-        await connectPromise;
-      } catch (error) {
-        expect(error).toBeInstanceOf(CofheError);
-        expect((error as CofheError).code).toBe(CofheErrorCode.PublicWalletGetChainIdFailed);
-        expect((error as CofheError).shortMessage).toBe('chain ID from public client is null');
-      }
+      expect(error).toBeInstanceOf(CofheError);
+      expect((error as CofheError).code).toBe(CofheErrorCode.PublicWalletGetChainIdFailed);
+      expect((error as CofheError).shortMessage).toBe('chain ID from public client is null');
     });
 
     it('rejects a wallet client without an account and never asks it for addresses', async () => {
@@ -317,19 +311,16 @@ describe('createCofheClientBase', () => {
       publicClient.getChainId = vi.fn().mockRejectedValue(getChainIdError);
       const walletClient = createMockWalletClient();
 
-      const connectPromise = client.connect(publicClient, walletClient);
+      const error = await client.connect(publicClient, walletClient).catch((e: unknown) => e);
 
-      try {
-        await connectPromise;
-      } catch (error) {
-        expect(error).toBeInstanceOf(CofheError);
-        expect((error as CofheError).code).toBe(CofheErrorCode.PublicWalletGetChainIdFailed);
-        expect((error as CofheError).shortMessage).toBe('getting chain ID from public client failed');
-        expect((error as CofheError).message).toContain(
-          'getting chain ID from public client failed | Caused by: Network error'
-        );
-        expect((error as CofheError).cause).toBe(getChainIdError);
-      }
+      expect(error).toBeInstanceOf(CofheError);
+      expect((error as CofheError).code).toBe(CofheErrorCode.PublicWalletGetChainIdFailed);
+      expect((error as CofheError).shortMessage).toBe('getting chain ID from public client failed');
+      expect((error as CofheError).message).toContain(
+        'getting chain ID from public client failed | Caused by: Network error'
+      );
+      expect((error as CofheError).cause).toBe(getChainIdError);
+      expect(client.connection.connectError).toBe(error);
     });
 
     it('should disconnect and clear connection state', async () => {

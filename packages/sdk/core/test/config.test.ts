@@ -10,6 +10,18 @@ import {
   getZkVerifierUrlOrThrow,
   getThresholdNetworkUrlOrThrow,
 } from '../config.js';
+import { CofheError, CofheErrorCode } from '../error.js';
+
+const expectThrowsCode = (fn: () => unknown, code: CofheErrorCode) => {
+  let thrown: unknown;
+  try {
+    fn();
+  } catch (e) {
+    thrown = e;
+  }
+  expect(thrown).toBeInstanceOf(CofheError);
+  expect((thrown as CofheError).code).toBe(code);
+};
 
 describe('createCofheConfigBase', () => {
   const validBaseConfig: CofheInputConfig = {
@@ -237,7 +249,7 @@ describe('Config helper functions', () => {
     });
 
     it('should throw UnsupportedChain error when not found', () => {
-      expect(() => getSupportedChainOrThrow(config, 999999)).toThrow();
+      expectThrowsCode(() => getSupportedChainOrThrow(config, 999999), CofheErrorCode.UnsupportedChain);
     });
   });
 
@@ -254,7 +266,7 @@ describe('Config helper functions', () => {
       const configWithoutUrl = createCofheConfigBase({
         supportedChains: [{ ...sepolia, coFheUrl: undefined } as any],
       });
-      expect(() => getCoFheUrlOrThrow(configWithoutUrl, sepolia.id)).toThrow();
+      expectThrowsCode(() => getCoFheUrlOrThrow(configWithoutUrl, sepolia.id), CofheErrorCode.MissingConfig);
     });
   });
 
@@ -271,7 +283,10 @@ describe('Config helper functions', () => {
       const configWithoutUrl = createCofheConfigBase({
         supportedChains: [{ ...sepolia, verifierUrl: undefined } as any],
       });
-      expect(() => getZkVerifierUrlOrThrow(configWithoutUrl, sepolia.id)).toThrow();
+      expectThrowsCode(
+        () => getZkVerifierUrlOrThrow(configWithoutUrl, sepolia.id),
+        CofheErrorCode.ZkVerifierUrlUninitialized
+      );
     });
   });
 
@@ -288,7 +303,10 @@ describe('Config helper functions', () => {
       const configWithoutUrl = createCofheConfigBase({
         supportedChains: [{ ...sepolia, thresholdNetworkUrl: undefined } as any],
       });
-      expect(() => getThresholdNetworkUrlOrThrow(configWithoutUrl, sepolia.id)).toThrow();
+      expectThrowsCode(
+        () => getThresholdNetworkUrlOrThrow(configWithoutUrl, sepolia.id),
+        CofheErrorCode.ThresholdNetworkUrlUninitialized
+      );
     });
   });
 });
