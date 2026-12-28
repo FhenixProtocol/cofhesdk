@@ -41,7 +41,9 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets[matrix.project.id_secret] }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Deploy preview
         id: deploy
@@ -82,7 +84,7 @@ jobs:
           mkdir -p /tmp/vercel-url
           printf '%s\t%s\t%s\n' "${{ matrix.project.name }}" "${{ steps.deploy.outputs.url }}" \
             "$(date -u +'%b %-d, %Y %H:%M UTC')" > "/tmp/vercel-url/${{ matrix.project.name }}.tsv"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v6.0.0
         with:
           name: vercel-url-${{ matrix.project.name }}
           path: /tmp/vercel-url/${{ matrix.project.name }}.tsv
@@ -98,7 +100,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           pattern: vercel-url-*
           path: /tmp/vercel-url
@@ -150,7 +152,9 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets[matrix.project.id_secret] }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Deploy production
         id: deploy
