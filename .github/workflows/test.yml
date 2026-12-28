@@ -32,6 +32,10 @@ on:
   pull_request_target:
     types: [labeled]
 
+# Read-only by default, the jobs that need more say so (remove-run-matrix-label)
+permissions:
+  contents: read
+
 # The group name is the workflow name, a hyphen, then one of these:
 #   push to master          -> Test-refs/heads/master
 #   pull_request on PR 505  -> Test-refs/pull/505/merge
@@ -53,6 +57,8 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5
@@ -91,6 +97,8 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5
@@ -146,6 +154,8 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5
@@ -213,6 +223,8 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5
@@ -269,6 +281,8 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5
@@ -323,6 +337,8 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5

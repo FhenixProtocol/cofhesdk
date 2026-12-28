@@ -5,6 +5,10 @@ on:
   push:
     branches: [master, staging]
 
+# The checks only read the repository
+permissions:
+  contents: read
+
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
@@ -32,6 +36,8 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5

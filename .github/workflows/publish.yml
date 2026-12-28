@@ -26,10 +26,9 @@ on:
         type: number
         required: false
 
+# Read-only by default. Each job below asks for the scopes it uses.
 permissions:
-  id-token: write
-  contents: write
-  pull-requests: write
+  contents: read
 
 # Keyed on event too, so a named release waiting for approval never holds up (or gets
 # queued pushes to master cancelled behind) the canary and stable jobs
@@ -41,6 +40,10 @@ jobs:
     if: ${{ github.event_name == 'push' }}
     name: Version Packages
     runs-on: ubuntu-latest
+    # changesets/action pushes the changeset-release/master branch and opens or updates its PR
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
@@ -71,6 +74,9 @@ jobs:
   release-gate:
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    # Only reads the pull request behind the pushed commit
+    permissions:
+      pull-requests: read
     outputs:
       is_release: ${{ steps.check.outputs.is_release }}
     steps:
@@ -102,12 +108,17 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     name: Resolve version
     runs-on: ubuntu-latest
+    # Runs on any branch a dispatch names and only reads: no write scope
+    permissions:
+      contents: read
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       dist_tag: ${{ steps.resolve.outputs.dist_tag }}
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5
@@ -202,9 +213,15 @@ jobs:
       DIST_TAG: ${{ needs.named-release-resolve.outputs.dist_tag }}
       # 'true' runs `pnpm publish --dry-run` instead of publishing, for testing changes to this job
       DRY_RUN: 'false'
+    # Publishes to npm with NPM_TOKEN, id-token kept for npm's OIDC exchange. Tags stay local
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5
@@ -255,9 +272,15 @@ jobs:
     needs: release-gate
     if: ${{ needs.release-gate.outputs.is_release != 'true' }}
     runs-on: ubuntu-latest
+    # npm trusted publishing needs id-token. The snapshot tags are created locally, never pushed
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm 8
         uses: pnpm/action-setup@v5
@@ -294,6 +317,12 @@ jobs:
     needs: release-gate
     if: ${{ needs.release-gate.outputs.is_release == 'true' }}
     runs-on: ubuntu-latest
+    # changesets/action pushes the release tags and creates the GitHub releases, npm trusted
+    # publishing needs id-token
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
