@@ -81,6 +81,10 @@ pnpm changeset
 
 Add a changeset only when a published package changes. Changes to docs, `@cofhe/site`, the examples, or the private config packages don't need one. Keep the changeset short and written for consumers of the package, and call out breaking changes.
 
+## CI workflows
+
+The actions the workflows use are locked in `.github/workflows/actions.lock`, GitHub's [workflow dependency lockfile](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies). After adding a workflow or changing a `uses:` line, run `gh actions-lock` at the repo root and commit the updated file with the change. It is a GitHub CLI extension: `gh extension install github/gh-actions-lock`.
+
 ## Internal APIs
 
 Some exports are used internally and are not a supported API. They are marked `@internal` in their JSDoc, are not documented on the docs site, and may change in any release without a major version bump. Do not build on them, and do not open PRs that extend them; they are not a supported API. The SDK's debug request interceptors (`setCofheDebugInterceptors`, `getCofheDebugInterceptors`, `cofheFetch`) and the React UI components in `@cofhe/react/ui` (the floating button and `CofheEncryptInput`) are the current examples.
