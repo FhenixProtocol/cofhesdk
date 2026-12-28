@@ -56,15 +56,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
 
       - name: Setup pnpm 8
-        uses: pnpm/action-setup@v5
+        uses: pnpm/action-setup@v5.0.0
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.x
           package-manager-cache: false
@@ -73,7 +73,7 @@ jobs:
         run: pnpm i --frozen-lockfile
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@v1.9.2
         with:
           version: 1.7.1
 
@@ -96,15 +96,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
 
       - name: Setup pnpm 8
-        uses: pnpm/action-setup@v5
+        uses: pnpm/action-setup@v5.0.0
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.x
           package-manager-cache: false
@@ -113,7 +113,7 @@ jobs:
         run: pnpm i --frozen-lockfile
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@v1.9.2
         with:
           version: 1.7.1
 
@@ -153,15 +153,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
 
       - name: Setup pnpm 8
-        uses: pnpm/action-setup@v5
+        uses: pnpm/action-setup@v5.0.0
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.x
           package-manager-cache: false
@@ -170,7 +170,7 @@ jobs:
         run: pnpm i --frozen-lockfile
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@v1.9.2
         with:
           version: 1.7.1
 
@@ -196,7 +196,7 @@ jobs:
       # Addresses and handles only, nothing secret. The test jobs put the file back in place
       # before they build @cofhe/test-setup, which inlines it into the bundle.
       - name: Upload fixtures record
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v6.0.0
         with:
           name: test-fixtures-${{ matrix.network.slug }}
           path: test/setup/deployments.local.json
@@ -222,15 +222,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
 
       - name: Setup pnpm 8
-        uses: pnpm/action-setup@v5
+        uses: pnpm/action-setup@v5.0.0
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.x
           package-manager-cache: false
@@ -239,7 +239,7 @@ jobs:
         run: pnpm i --frozen-lockfile
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@v1.9.2
         with:
           version: 1.7.1
 
@@ -261,7 +261,7 @@ jobs:
       # Where SimpleTest is on Arbitrum Sepolia and the handles of its two stored values, as
       # test-setup left them. Must be in place before the build inside the next step.
       - name: Download fixtures record
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v7.0.0
         with:
           name: test-fixtures-arb-sepolia
           path: test/setup
@@ -280,15 +280,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
 
       - name: Setup pnpm 8
-        uses: pnpm/action-setup@v5
+        uses: pnpm/action-setup@v5.0.0
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.x
           package-manager-cache: false
@@ -297,7 +297,7 @@ jobs:
         run: pnpm i --frozen-lockfile
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@v1.9.2
         with:
           version: 1.7.1
 
@@ -336,15 +336,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           persist-credentials: false
 
       - name: Setup pnpm 8
-        uses: pnpm/action-setup@v5
+        uses: pnpm/action-setup@v5.0.0
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.x
           package-manager-cache: false
@@ -353,7 +353,7 @@ jobs:
         run: pnpm i --frozen-lockfile
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@v1.9.2
         with:
           version: 1.7.1
 
@@ -375,7 +375,7 @@ jobs:
       # Where SimpleTest is on this testnet, as the fixtures job left it. Must be in place
       # before the build inside the next step.
       - name: Download fixtures record
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v7.0.0
         with:
           name: test-fixtures-${{ matrix.network.slug }}
           path: test/setup
@@ -417,7 +417,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout PR head
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
@@ -426,10 +426,10 @@ jobs:
           allow-unsafe-pr-checkout: true
 
       - name: Setup pnpm 8
-        uses: pnpm/action-setup@v5
+        uses: pnpm/action-setup@v5.0.0
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.x
           package-manager-cache: false
@@ -438,7 +438,7 @@ jobs:
         run: pnpm i --frozen-lockfile
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@v1.9.2
         with:
           version: 1.7.1
 
@@ -464,7 +464,7 @@ jobs:
       # Addresses and handles only, nothing secret. The test jobs put the file back in place
       # before they build @cofhe/test-setup, which inlines it into the bundle.
       - name: Upload fixtures record
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v6.0.0
         with:
           name: test-fixtures-${{ matrix.network.slug }}
           path: test/setup/deployments.local.json
@@ -503,7 +503,7 @@ jobs:
       # pull_request_target checks out master by default. We want the PR's code.
       # The token is not left on disk, so the PR's code cannot use it.
       - name: Checkout PR head
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
@@ -512,10 +512,10 @@ jobs:
           allow-unsafe-pr-checkout: true
 
       - name: Setup pnpm 8
-        uses: pnpm/action-setup@v5
+        uses: pnpm/action-setup@v5.0.0
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.x
           package-manager-cache: false
@@ -524,7 +524,7 @@ jobs:
         run: pnpm i --frozen-lockfile
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@v1.9.2
         with:
           version: 1.7.1
 
@@ -546,7 +546,7 @@ jobs:
       # Where SimpleTest is on this testnet, as the fixtures job left it. Must be in place
       # before the build inside the next step.
       - name: Download fixtures record
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v7.0.0
         with:
           name: test-fixtures-${{ matrix.network.slug }}
           path: test/setup
@@ -572,7 +572,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout PR head
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
@@ -581,10 +581,10 @@ jobs:
           allow-unsafe-pr-checkout: true
 
       - name: Setup pnpm 8
-        uses: pnpm/action-setup@v5
+        uses: pnpm/action-setup@v5.0.0
 
       - name: Setup Node.js 22.x
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.x
           package-manager-cache: false
@@ -593,7 +593,7 @@ jobs:
         run: pnpm i --frozen-lockfile
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@v1.9.2
         with:
           version: 1.7.1
 
@@ -615,7 +615,7 @@ jobs:
       # Where SimpleTest is on Arbitrum Sepolia and the handles of its two stored values, as
       # test-setup-labeled left them. Must be in place before the build inside the next step.
       - name: Download fixtures record
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v7.0.0
         with:
           name: test-fixtures-arb-sepolia
           path: test/setup
