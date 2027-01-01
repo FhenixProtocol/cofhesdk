@@ -3,6 +3,7 @@ import { CofheError, CofheErrorCode, isCofheError } from '../error';
 import { type EncryptableItem, FheTypes } from '../types';
 import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes } from '../utils';
 import { cofheRequest, sleepOrAbort } from '../request';
+import { parseHandle } from '../handle';
 
 // ===== TYPES =====
 
@@ -293,6 +294,24 @@ const isTemporaryVerifyStatus = (status: number): boolean => status > 500 && sta
 const verifyRetryDelayMs = (retry: number): number => Math.random() * ZK_VERIFY_BASE_DELAY_MS * 2 ** retry;
 
 /**
+ * Whether `value` is a hash as the verifier sends it: a string, decimal or 0x-prefixed, of a
+ * 256-bit unsigned integer that is not zero.
+ *
+ * Checked here, and not left to `parseHandle` where the hash is used: `BigInt('')` is `0n`, so an
+ * empty hash would be returned as the zero handle, and any other bad one would be reported as
+ * `INVALID_ARGUMENT`, which blames the caller for the verifier's answer. A JSON number is not
+ * accepted either: it cannot hold 256 bits, so such a hash would already be rounded.
+ */
+const isCtHash = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^(0x[0-9a-fA-F]+|[0-9]+)$/.test(value)) return false;
+  try {
+    return parseHandle(value).value !== 0n;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Narrows the verifier's answer to a batch result. The body is not trusted: a missing field used
  * to surface as a TypeError from the destructuring, and a wrong one as a revert on chain.
  */
@@ -322,10 +341,10 @@ const parseVerifyBatchResponse = (text: string): VerifyBatchResultRaw => {
   if (!Array.isArray(ciphertexts)) throw malformed('no ciphertexts');
 
   for (const ciphertext of ciphertexts as Partial<VerifyBatchOutputRaw>[]) {
-    const hashType = typeof ciphertext?.ct_hash;
-    if ((hashType !== 'string' && hashType !== 'number') || !Number.isInteger(ciphertext.ct_type)) {
+    if (ciphertext?.ct_hash === undefined || !Number.isInteger(ciphertext.ct_type)) {
       throw malformed('a ciphertext has no ct_hash or ct_type');
     }
+    if (!isCtHash(ciphertext.ct_hash)) throw malformed('a ct_hash is not a non-zero 256-bit integer in a string');
   }
 
   return { ciphertexts: ciphertexts as VerifyBatchOutputRaw[], signature, recid };
