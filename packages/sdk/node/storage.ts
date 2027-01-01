@@ -50,13 +50,11 @@ export const createNodeStorage = (): IStorage => {
       }
     },
     removeItem: async (name: string) => {
-      try {
-        const filePath = join(getStorageDir(), `${name}.json`);
-        await fs.unlink(filePath).catch(() => {});
-      } catch (e) {
-        console.warn('Node.js filesystem modules not available, falling back to memory storage' + e);
-        delete memoryStorage[name];
-      }
+      // setItem keeps the value in memory when the filesystem fails, and unlink swallows its own
+      // error, so the memory copy is dropped here or it outlives the removal.
+      delete memoryStorage[name];
+      const filePath = join(getStorageDir(), `${name}.json`);
+      await fs.unlink(filePath).catch(() => {});
     },
   };
 };
