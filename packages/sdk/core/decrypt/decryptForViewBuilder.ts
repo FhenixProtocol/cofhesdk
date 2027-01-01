@@ -317,7 +317,10 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
     const mocksDecryptDelay = this.config.mocks.decryptDelay;
     if (mocksDecryptDelay > 0) await sleepOrAbort(mocksDecryptDelay, this.signal, 'sealoutput');
 
-    return cofheMocksDecryptForView(this.ctHash, acp, this._mocksRequestFn);
+    const unsealed = await cofheMocksDecryptForView(this.ctHash, acp, this._mocksRequestFn);
+    // The mock contract call takes no signal, so an abort during it is reported here.
+    throwIfAborted(this.signal, 'sealoutput');
+    return unsealed;
   }
 
   /**

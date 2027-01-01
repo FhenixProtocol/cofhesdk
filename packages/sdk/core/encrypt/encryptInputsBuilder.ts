@@ -463,6 +463,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
       this.consumingContract,
       this._mocksRequestFn
     );
+    // The mock contract calls take no signal, so an abort during them is reported here.
+    throwIfAborted(this.signal, 'encrypt');
     this.fireStepEnd(EncryptStep.Verify, { isMocks: true, mockSleep: verifyDelay });
 
     return result;

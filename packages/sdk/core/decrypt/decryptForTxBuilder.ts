@@ -357,6 +357,8 @@ export class DecryptForTxBuilder extends BaseBuilder {
     if (delay > 0) await sleepOrAbort(delay, this.signal, 'decrypt');
 
     const result = await cofheMocksDecryptForTx(this.ctHash, acp, this._mocksRequestFn);
+    // The mock contract call takes no signal, so an abort during it is reported here.
+    throwIfAborted(this.signal, 'decrypt');
     return result;
   }
 
