@@ -213,13 +213,14 @@ export async function submitWithRetry<T>(params: SubmitWithRetryParams<T>): Prom
         }
       });
     } catch (e) {
-      // An abort and a body that would not parse already are the error to report.
-      if (e instanceof CofheError) throw e;
-      throw new CofheError({
+      // `fromError` passes a CofheError through unchanged: an abort and a body that would not parse
+      // already are the error to report. Anything else (no answer from the network) is wrapped as
+      // this operation's failure, with what was thrown as its cause. It tells the two apart with
+      // `isCofheError`, not `instanceof`, so a CofheError of another copy of the SDK passes too.
+      throw CofheError.fromError(e, {
         code: errorCode,
         message: `${operationLabel} request failed`,
         hint: 'Ensure the threshold network URL is valid and reachable.',
-        cause: e instanceof Error ? e : undefined,
         context,
       });
     }
