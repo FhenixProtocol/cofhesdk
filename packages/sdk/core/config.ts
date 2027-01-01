@@ -8,7 +8,8 @@ import { type MocksRequestFn } from './mockClients.js';
 export type CofheEnvironment = 'node' | 'hardhat' | 'web' | 'react';
 
 /**
- * Usable config type inferred from the schema
+ * The finished config: what `createCofheConfig` returns and `createCofheClient` takes, with every
+ * default filled in. Use it to type a variable or a parameter that holds one.
  */
 export type CofheConfig = {
   /** Environment that the SDK is running in */
@@ -175,7 +176,8 @@ export const CofheConfigSchema = z.object({
 });
 
 /**
- * Input config type inferred from the schema
+ * What you pass to `createCofheConfig`: `supportedChains` is required, the rest is optional. Use it to
+ * type a config object that you build before the call.
  */
 export type CofheInputConfig = z.input<typeof CofheConfigSchema>;
 
@@ -190,8 +192,11 @@ export const RENAMED_COFHE_CONFIG_KEYS: Record<string, string> = {
 };
 
 /**
- * Throws a migration-shaped error if any pre-ACP config key is present.
+ * Throws a migration-shaped error if any pre-ACP config key is present. Exported so that
+ * `@cofhe/react` rejects its own renamed config keys the same way.
+ *
  * @throws {CofheError} `INVALID_CONFIG`, naming each stale key and its replacement.
+ * @internal Used internally; not a supported API. Undocumented and may change in any release.
  */
 export function assertNoRenamedConfigKeys(config: object, renamedKeys: Record<string, string>, label: string): void {
   const stale = Object.keys(config).filter((key) => key in renamedKeys);

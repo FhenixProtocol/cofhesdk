@@ -1,3 +1,7 @@
+/**
+ * Every code a `CofheError` can carry. Use it to branch on what went wrong, as in
+ * `isCofheError(error, CofheErrorCode.NotConnected)`. The string values are stable.
+ */
 export enum CofheErrorCode {
   InternalError = 'INTERNAL_ERROR',
   /** The caller passed a value the SDK cannot use. `hint` says what the argument should be. */
