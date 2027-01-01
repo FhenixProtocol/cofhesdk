@@ -92,8 +92,6 @@ export const validateBigIntInRange = (value: bigint, max: bigint, min: bigint = 
 // Helper function to convert hex string to bytes
 export const hexToBytes = (hex: string): Uint8Array => fromHexString(hex);
 
-export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 export async function getPublicClientChainID(publicClient: PublicClient) {
   let chainId: number | null = null;
   try {
