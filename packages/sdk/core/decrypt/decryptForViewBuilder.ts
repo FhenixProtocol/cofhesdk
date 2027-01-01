@@ -10,7 +10,7 @@ import { isValidUtype, convertViaUtype } from './decryptUtils.js';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { cofheMocksDecryptForView } from './cofheMocksDecryptForView.js';
 import { tnSealOutputV2 } from './tnSealOutputV2.js';
-import { assertUtypeMatchesHandle, parseHandle } from '../handle.js';
+import { assertHandleIsSet, assertUtypeMatchesHandle, parseHandle } from '../handle.js';
 import { sleepOrAbort, throwIfAborted } from '../request.js';
 import { type DecryptPollCallbackFunction } from '../types.js';
 
@@ -389,7 +389,10 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
 
     // Last, so that an ACP problem is reported first: it is the more common one, and its fix
     // (create or select an ACP) does not depend on the type.
-    assertUtypeMatchesHandle(parseHandle(this.ctHash), this.utype);
+    const handle = parseHandle(this.ctHash);
+    // Before the type check: a zero handle has no type, and would be reported as a Bool.
+    assertHandleIsSet(handle);
+    assertUtypeMatchesHandle(handle, this.utype);
 
     let unsealed: bigint;
 

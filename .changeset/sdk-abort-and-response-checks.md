@@ -15,6 +15,8 @@ Changes `decryptForView(handle, utype)` to reject, with `INVALID_UTYPE`, a `utyp
 
 A `utype` of another uint width, such as `'uint32'` for a `euint64`, is still accepted and returns the same number.
 
+Changes `decryptForView` to reject, with `INVALID_ARGUMENT`, a handle of `0`, which is what an encrypted variable reads as before the contract first sets it. Previously `decryptForView(0n, 'uint64')` was sent to the network.
+
 Corrects `encryptInputs(...).execute()` to fail with `ZK_VERIFY_FAILED` when the verifier's answer does not match the inputs that were sent. The answer must hold a signature and one ciphertext per input, each of the same type as its input. Previously a wrong answer would have been returned without an error, and the transaction that used it would have reverted on chain. For `encryptInputs([Encryptable.uint64(5n), Encryptable.bool(true)])`:
 
 - An answer with one ciphertext would have returned `[hash, proof]`, with the proof where the second hash should be.

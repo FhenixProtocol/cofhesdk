@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CofheErrorCode } from '../error';
-import { assertUtypeMatchesHandle, parseHandle, valueKindOf } from '../handle';
+import { assertHandleIsSet, assertUtypeMatchesHandle, parseHandle, valueKindOf } from '../handle';
 import { FheTypes } from '../types';
 
 /** A handle with the given type byte and security zone in its low two bytes, as the Task Manager writes them. */
@@ -51,6 +51,23 @@ describe('parseHandle', () => {
     } catch (error) {
       expect(String((error as Error).message)).not.toContain('secret-looking-value');
     }
+  });
+});
+
+describe('assertHandleIsSet', () => {
+  it.each([
+    ['a bigint', 0n],
+    ['a decimal string', '0'],
+    ['a bytes32 string', `0x${'0'.repeat(64)}`],
+  ])('rejects a zero handle given as %s with INVALID_ARGUMENT', (_form, input) => {
+    expect(() => assertHandleIsSet(parseHandle(input))).toThrowError(
+      expect.objectContaining({ code: CofheErrorCode.InvalidArgument, message: expect.stringContaining('zero') })
+    );
+  });
+
+  it('accepts any other handle, also one whose type byte is 0', () => {
+    expect(() => assertHandleIsSet(parseHandle(handleOf(FheTypes.Bool)))).not.toThrow();
+    expect(() => assertHandleIsSet(parseHandle(1n))).not.toThrow();
   });
 });
 

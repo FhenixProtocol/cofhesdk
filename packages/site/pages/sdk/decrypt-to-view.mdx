@@ -572,4 +572,5 @@ plaintext;
 
 - **Missing ACP**: `decryptForView` will fail if there is no active ACP for the current `chainId + account` (or if the ACP you pass doesn’t authorize decrypting that handle).
 - **Wrong `utype`**: you must pass the correct FHE type for the handle. `Bool` and `address` are converted into `boolean` / checksummed `0x...` strings; integer types stay as `bigint`. A handle read as a value of another shape (a `euint64` as `'bool'`, an `ebool` as `'uint32'`) is rejected with `INVALID_UTYPE` before any request is sent; a different integer width is accepted.
+- **Zero handle**: an encrypted variable reads as `0` until the contract first assigns it. `decryptForView` rejects a handle of `0` with `INVALID_ARGUMENT` before any request is sent; decrypt only once the handle is not `0`.
 - **Wrong chain/account**: ACPs are scoped to `chainId + account`. If the user switches wallets or networks, create/select the correct ACP (or set them explicitly via `.setChainId(...)` / `.setAccount(...)`).

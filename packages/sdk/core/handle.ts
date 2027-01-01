@@ -86,6 +86,24 @@ export function valueKindOf(utype: number): HandleValueKind | undefined {
 }
 
 /**
+ * Checks that `handle` points at a ciphertext.
+ *
+ * An encrypted Solidity variable reads as `0` until it is first assigned. Such a handle has no
+ * type either: its type byte is 0, which would read as `Bool`.
+ *
+ * @throws {CofheError} `INVALID_ARGUMENT` for a handle of `0`.
+ */
+export function assertHandleIsSet(handle: Handle): void {
+  if (handle.value !== 0n) return;
+
+  throw new CofheError({
+    code: CofheErrorCode.InvalidArgument,
+    message: 'Handle is zero: the encrypted value was never set',
+    hint: 'An encrypted variable reads as 0 until the contract first assigns it. Decrypt only once the handle is not 0.',
+  });
+}
+
+/**
  * Checks that decrypting `handle` as `utype` gives a value of the right shape.
  *
  * The plaintext comes back as one integer, and `utype` only decides how it is presented: a

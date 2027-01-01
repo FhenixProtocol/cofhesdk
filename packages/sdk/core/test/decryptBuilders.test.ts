@@ -508,6 +508,22 @@ describe('execute – expired acp (regression, issue #272)', () => {
       expect(tnSealOutputV2).not.toHaveBeenCalled();
     });
 
+    // A zero handle has type byte 0, so without its own check it is reported as a Bool, and read
+    // as a bool it is sent.
+    it.each([
+      ['a uint64', FheTypes.Uint64],
+      ['a bool', FheTypes.Bool],
+    ])('rejects a zero handle read as %s without dispatching', async (_what, utype) => {
+      const acp = createSignedSelfACP(now() + 3600);
+      seedACP(acp);
+
+      await expect(createViewBuilder(utype, { ctHash: 0n }).withACP().execute()).rejects.toMatchObject({
+        code: CofheErrorCode.InvalidArgument,
+        message: expect.stringContaining('zero'),
+      });
+      expect(tnSealOutputV2).not.toHaveBeenCalled();
+    });
+
     it('accepts another uint width', async () => {
       vi.mocked(tnSealOutputV2).mockRejectedValue(new Error('stubbed threshold network'));
       const acp = createSignedSelfACP(now() + 3600);
