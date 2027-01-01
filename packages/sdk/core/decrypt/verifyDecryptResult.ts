@@ -32,6 +32,9 @@ const buildDecryptResultHash = (handle: Handle, cleartext: bigint, chainId: numb
   );
 
 /**
+ * Use it to check a `decryptForTx` result off-chain, before you pay gas for a transaction that would
+ * revert on a bad signature.
+ *
  * Verifies a decrypt result signature **locally** (no `ctHash`/plaintext sent over RPC).
  *
  * The recovered signer must equal the on-chain configured `decryptResultSigner`.

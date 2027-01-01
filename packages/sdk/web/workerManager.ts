@@ -2,7 +2,8 @@
  * Manager of the proving worker: its lifecycle, and matching each request with its response.
  */
 
-import type { KeysTarget, TfheThreadsSetting } from '@/core';
+import type { TfheThreadsSetting } from '@/core';
+import type { KeysTarget } from '../core/encrypt/zkPackProveVerify.js';
 import type { WorkerCall, WorkerItem, WorkerRequest, WorkerResponse, WorkerResults } from './workerProtocol.js';
 
 // Declare Worker type for environments where it's not available

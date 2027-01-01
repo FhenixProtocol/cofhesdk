@@ -41,6 +41,11 @@ type DecryptForTxBuilderParams = BaseBuilderParams & {
   ctHash: bigint | string;
 };
 
+/**
+ * What `client.decryptForTx(...).execute()` resolves to: the handle, its plain value, and the
+ * Threshold Network's signature over both. Pass `decryptedValue` and `signature` to the contract call
+ * that publishes or verifies the result on-chain.
+ */
 export type DecryptForTxResult = {
   ctHash: bigint | string;
   decryptedValue: bigint;
@@ -57,6 +62,11 @@ export type DecryptForTxBuilderUnset = Omit<DecryptForTxBuilder, 'execute'>;
 
 export type DecryptForTxBuilderSelected = Omit<DecryptForTxBuilder, 'withACP' | 'withoutACP'>;
 
+/**
+ * The builder that `client.decryptForTx(handle)` returns: it decrypts a value together with a
+ * signature that a contract can verify. You do not construct it yourself. Import the class only to
+ * type a variable or a helper that takes the builder.
+ */
 export class DecryptForTxBuilder extends BaseBuilder {
   private ctHash: bigint | string;
   private acpHash?: string;
