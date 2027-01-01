@@ -33,7 +33,7 @@ export async function Ethers5Adapter(provider: providers.Provider, signer: Ether
                 return signer._signTypedData(domain, messageTypes, message);
               }
             }
-            // @ts-ignore - ethers5 provider.send is not typed
+            // @ts-expect-error ethers5 does not declare `send` on Provider; the check above found it at runtime
             return provider.send(method, params ?? []);
           },
         })

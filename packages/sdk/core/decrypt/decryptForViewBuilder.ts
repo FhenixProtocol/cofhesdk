@@ -9,9 +9,9 @@ import { acps } from '../acps.js';
 import { isValidUtype, convertViaUtype } from './decryptUtils.js';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { cofheMocksDecryptForView } from './cofheMocksDecryptForView.js';
-// import { tnSealOutputV1 } from './tnSealOutputV1.js';
 import { tnSealOutputV2 } from './tnSealOutputV2.js';
-import { sleep } from '../utils.js';
+import { assertUtypeMatchesHandle, parseHandle } from '../handle.js';
+import { sleepOrAbort, throwIfAborted } from '../request.js';
 import { type DecryptPollCallbackFunction } from '../types.js';
 
 const DEFAULT_ACCESS_DENIED_RETRY_TIMEOUT_MS = 0;
@@ -124,6 +124,26 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
    */
   onPoll(callback: DecryptPollCallbackFunction): DecryptForViewBuilder<U> {
     this.pollCallback = callback;
+    return this;
+  }
+
+  /**
+   * @param signal - Aborts `execute()`: the request in flight is cancelled, a wait between retries
+   * ends, and `execute()` rejects with `REQUEST_ABORTED`. Pass `AbortSignal.timeout(ms)` to bound
+   * the whole operation, or the signal of an `AbortController` to cancel it when the result is no
+   * longer wanted (the user left the page).
+   *
+   * Example:
+   * ```typescript
+   * const controller = new AbortController();
+   * const pending = client.decryptForView(handle, 'uint64').setAbortSignal(controller.signal).execute();
+   * controller.abort(); // pending rejects with REQUEST_ABORTED
+   * ```
+   *
+   * @returns The chainable builder instance.
+   */
+  setAbortSignal(signal: AbortSignal): DecryptForViewBuilder<U> {
+    this.signal = signal;
     return this;
   }
 
@@ -258,7 +278,7 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
 
     // Fetch with acp hash
     if (this.acpHash) {
-      const acp = await acps.getACP(this.chainId, this.account, this.acpHash);
+      const acp = acps.getACP(this.chainId, this.account, this.acpHash);
       if (!acp) {
         throw new CofheError({
           code: CofheErrorCode.ACPNotFound,
@@ -275,7 +295,7 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
     }
 
     // Fetch with active acp
-    const acp = await acps.getActiveACP(this.chainId, this.account);
+    const acp = acps.getActiveACP(this.chainId, this.account);
     if (!acp) {
       throw new CofheError({
         code: CofheErrorCode.ACPNotFound,
@@ -300,7 +320,7 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
     // Recommended 1000ms on web
     // Recommended 0ms on hardhat (will be called during tests no need for fake delay)
     const mocksDecryptDelay = this.config.mocks.decryptDelay;
-    if (mocksDecryptDelay > 0) await sleep(mocksDecryptDelay);
+    if (mocksDecryptDelay > 0) await sleepOrAbort(mocksDecryptDelay, this.signal, 'sealoutput');
 
     return cofheMocksDecryptForView(this.ctHash, acp, this._mocksRequestFn);
   }
@@ -313,7 +333,6 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
 
     const thresholdNetworkUrl = await this.getThresholdNetworkUrl();
     const wireAcp = ACPUtils.getPublic(acp, true);
-    // const sealed = await tnSealOutputV1(this.ctHash, this.chainId, permission, thresholdNetworkUrl);
     const sealed = await tnSealOutputV2({
       ctHash: this.ctHash,
       chainId: this.chainId,
@@ -321,6 +340,7 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
       thresholdNetworkUrl,
       accessDeniedRetryTimeoutMs: this.accessDeniedRetryTimeoutMs,
       onPoll: this.pollCallback,
+      signal: this.signal,
     });
     return ACPUtils.unseal(acp, sealed);
   }
@@ -349,6 +369,8 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
   async execute(): Promise<UnsealedItem<U>> {
     this.assertChainId();
 
+    throwIfAborted(this.signal, 'sealoutput');
+
     // Ensure utype is valid
     this.validateUtypeOrThrow();
 
@@ -369,6 +391,10 @@ export class DecryptForViewBuilder<U extends FheTypes> extends BaseBuilder {
         },
       });
     }
+
+    // Last, so that an ACP problem is reported first: it is the more common one, and its fix
+    // (create or select an ACP) does not depend on the type.
+    assertUtypeMatchesHandle(parseHandle(this.ctHash), this.utype);
 
     let unsealed: bigint;
 

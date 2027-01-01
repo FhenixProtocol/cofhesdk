@@ -64,7 +64,7 @@ const initTfhe: TfheInitializer = async () => {
   tfheInitPromise = (async () => {
     const mod = await import('tfhe');
     await mod.default();
-    await mod.init_panic_hook();
+    mod.init_panic_hook();
     tfheModule = mod;
     tfheInitialized = true;
   })();

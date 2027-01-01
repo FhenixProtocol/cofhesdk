@@ -9,11 +9,7 @@ import { MOCKS_THRESHOLD_NETWORK_ADDRESS } from '../consts.js';
 import { mapApiErrorCodeToCofheErrorCode, mockRejectionToApiErrorCode } from './apiError.js';
 import { createMocksPublicClient, type MocksRequestFn } from '../mockClients.js';
 import { hardhat } from 'viem/chains';
-
-const UINT_TYPE_MASK = 0x7fn;
-const TYPE_BYTE_OFFSET = 8n;
-
-const getEncryptionTypeFromCtHash = (ctHash: bigint) => Number((ctHash >> TYPE_BYTE_OFFSET) & UINT_TYPE_MASK);
+import { parseHandle } from '../handle.js';
 
 export type DecryptForTxMocksResult = {
   ctHash: bigint | string;
@@ -70,11 +66,10 @@ export async function cofheMocksDecryptForTx(
   // Generate a mock threshold network signature using the same payload format
   // that TaskManager expects in production and in mocks.
   const chainId = hardhat.id;
-  const normalizedCtHash = BigInt(ctHash);
-  const encryptionType = getEncryptionTypeFromCtHash(normalizedCtHash);
+  const handle = parseHandle(ctHash);
   const packed = encodePacked(
     ['uint256', 'uint32', 'uint64', 'uint256'],
-    [decryptedValue, encryptionType, BigInt(chainId), normalizedCtHash]
+    [decryptedValue, handle.utype, BigInt(chainId), handle.value]
   );
   const messageHash = keccak256(packed);
 

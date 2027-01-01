@@ -23,7 +23,7 @@ import { TfheCompactPublicKey, ProvenCompactCiphertextList, CompactPkeCrs, init_
 let tfheInitialized = false;
 async function initTfhe(): Promise<boolean> {
   if (tfheInitialized) return false;
-  await init_panic_hook();
+  init_panic_hook();
   tfheInitialized = true;
   return true;
 }

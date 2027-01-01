@@ -4,6 +4,7 @@
   "private": true,
   "files": [
     "library.js",
+    "typescript-strict.js",
     "next.js",
     "react-internal.js"
   ],

@@ -121,8 +121,10 @@ export function mainThreadProvingPath(params: {
   keysStorage?: KeysStorage | undefined;
   /** Reads the keys a proving worker stored, when there is such a worker. See `adoptKeysStoredByWorker`. */
   readWorkerStoredKeys?: WorkerStoredKeysReader | undefined;
+  /** Aborts the key download. Proving itself is synchronous and cannot be interrupted. */
+  signal?: AbortSignal | undefined;
 }): ProvingPath {
-  const { items, target, parts, keysStorage, readWorkerStoredKeys } = params;
+  const { items, target, parts, keysStorage, readWorkerStoredKeys, signal } = params;
 
   let keys: KeysHex | undefined;
   let packed:
@@ -206,7 +208,8 @@ export function mainThreadProvingPath(params: {
         securityZone,
         parts.tfhePublicKeyDeserializer,
         parts.compactPkeCrsDeserializer,
-        keysStorage
+        keysStorage,
+        signal
       );
     } catch (error) {
       throw CofheError.fromError(error, {

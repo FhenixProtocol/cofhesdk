@@ -1,4 +1,10 @@
-import { type KeysTarget, type VerifyBatchResult, zkVerifyBatch, constructZkPoKMetadata } from './zkPackProveVerify.js';
+import {
+  type KeysTarget,
+  type VerifyBatchResult,
+  assertOutputsMatchInputs,
+  zkVerifyBatch,
+  constructZkPoKMetadata,
+} from './zkPackProveVerify.js';
 import {
   mainThreadProvingPath,
   workerProvingPath,
@@ -7,7 +13,9 @@ import {
   type ProvingPath,
   type WorkerProving,
 } from './provingPaths.js';
-import { CofheError, CofheErrorCode } from '../error.js';
+import { CofheError, CofheErrorCode, isCofheError } from '../error.js';
+import { parseHandle } from '../handle.js';
+import { raceAbort, sleepOrAbort, throwIfAborted } from '../request.js';
 import {
   type EncryptStepCallbackFunction,
   EncryptStep,
@@ -19,7 +27,6 @@ import { cofheMocksCheckEncryptableBits, cofheMocksZkVerifySign } from './cofheM
 import { hardhat } from 'viem/chains';
 import { getCoFheUrlOrThrow, getZkVerifierUrlOrThrow } from '../config.js';
 import { isAddress } from 'viem';
-import { sleep } from '../utils.js';
 import { BaseBuilder, type BaseBuilderParams } from '../baseBuilder.js';
 import { type KeysStorage } from '../keyStore.js';
 
@@ -311,6 +318,41 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   }
 
   /**
+   * @param signal - Aborts `execute()`: the key download or the verifier request in flight is
+   * cancelled and `execute()` rejects with `REQUEST_ABORTED`. Pass `AbortSignal.timeout(ms)` to
+   * bound the whole encryption, or the signal of an `AbortController` to cancel it.
+   *
+   * A proof that is already being generated cannot be interrupted. The caller is released at
+   * once; a worker finishes the proof and discards it.
+   *
+   * Example:
+   * ```typescript
+   * const encrypted = await encryptInputs([Encryptable.uint128(10n)])
+   *   .setConsumingContract(contract)
+   *   .setAbortSignal(AbortSignal.timeout(60_000))
+   *   .execute();
+   * ```
+   *
+   * @returns The chainable EncryptInputsBuilder instance.
+   */
+  setAbortSignal(this: EncryptInputsBuilder<T>, signal: AbortSignal): EncryptInputsBuilder<T>;
+  setAbortSignal(this: EncryptInputsBuilderUnset<T>, signal: AbortSignal): EncryptInputsBuilderUnset<T>;
+  setAbortSignal(signal: AbortSignal): EncryptInputsBuilder<T> {
+    this.signal = signal;
+    return this;
+  }
+
+  /** A wait that ends early, with `REQUEST_ABORTED`, when the signal aborts. */
+  private pause(ms: number): Promise<void> {
+    return sleepOrAbort(ms, this.signal, 'encrypt');
+  }
+
+  /** A step of a proving path, released early, with `REQUEST_ABORTED`, when the signal aborts. */
+  private step<R>(work: Promise<R>): Promise<R> {
+    return raceAbort(work, this.signal, 'encrypt');
+  }
+
+  /**
    * @param callback - Function to be called with the encryption step.
    *
    * Useful for debugging and tracking the progress of the encryption process.
@@ -392,7 +434,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     const [initTfheDelay, fetchKeysDelay, packDelay, proveDelay, verifyDelay] = this.resolveEncryptDelays();
 
     this.fireStepStart(EncryptStep.InitTfhe);
-    await sleep(initTfheDelay);
+    await this.pause(initTfheDelay);
     this.fireStepEnd(EncryptStep.InitTfhe, {
       tfheInitializationExecuted: false,
       isMocks: true,
@@ -400,7 +442,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     });
 
     this.fireStepStart(EncryptStep.FetchKeys);
-    await sleep(fetchKeysDelay);
+    await this.pause(fetchKeysDelay);
     this.fireStepEnd(EncryptStep.FetchKeys, {
       fheKeyFetchedFromCoFHE: false,
       crsFetchedFromCoFHE: false,
@@ -410,15 +452,15 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
 
     this.fireStepStart(EncryptStep.Pack);
     await cofheMocksCheckEncryptableBits(this.inputItems);
-    await sleep(packDelay);
+    await this.pause(packDelay);
     this.fireStepEnd(EncryptStep.Pack, { isMocks: true, mockSleep: packDelay });
 
     this.fireStepStart(EncryptStep.Prove);
-    await sleep(proveDelay);
+    await this.pause(proveDelay);
     this.fireStepEnd(EncryptStep.Prove, { isMocks: true, mockSleep: proveDelay });
 
     this.fireStepStart(EncryptStep.Verify);
-    await sleep(verifyDelay);
+    await this.pause(verifyDelay);
     const result = await cofheMocksZkVerifySign(
       this.inputItems,
       this.account,
@@ -450,13 +492,13 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   private async proveOn(path: ProvingPath, metadata: Uint8Array, about: ProvingRunContext): Promise<Uint8Array> {
     this.fireStepStart(EncryptStep.InitTfhe, about);
 
-    const tfheInit = await path.initTfhe();
+    const tfheInit = await this.step(path.initTfhe());
 
     this.fireStepEnd(EncryptStep.InitTfhe, { ...about, ...tfheInit });
 
     this.fireStepStart(EncryptStep.FetchKeys, about);
 
-    const keysFetched = await path.fetchKeys();
+    const keysFetched = await this.step(path.fetchKeys());
 
     this.fireStepEnd(EncryptStep.FetchKeys, { ...about, ...keysFetched });
 
@@ -469,7 +511,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
 
     this.fireStepStart(EncryptStep.Prove, about);
 
-    const proof = await path.prove(metadata);
+    throwIfAborted(this.signal, 'encrypt');
+    const proof = await this.step(path.prove(metadata));
 
     // `usedWorker` is the older name of `inWorker` on this event.
     this.fireStepEnd(EncryptStep.Prove, { ...about, useWorker: this.useWorker, usedWorker: about.inWorker });
@@ -497,6 +540,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
         parts: this.mainThread,
         keysStorage: this.keysStorage,
         readWorkerStoredKeys: this.worker?.readStoredKeys,
+        signal: this.signal,
       });
     const workerPath =
       this.useWorker && this.worker
@@ -512,6 +556,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
       try {
         proof = await this.proveOn(workerPath, metadata, { inWorker: true });
       } catch (error) {
+        // An abort is not a worker failure: proving again on this thread is the last thing wanted.
+        if (isCofheError(error, CofheErrorCode.RequestAborted)) throw error;
         workerFailedError = error instanceof Error ? error.message : String(error);
       }
     }
@@ -532,7 +578,8 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
       this.account,
       this.securityZone,
       this.chainId,
-      this.consumingContract
+      this.consumingContract,
+      this.signal
     );
 
     this.fireStepEnd(EncryptStep.Verify);
@@ -576,7 +623,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    * tuple returned by `execute()`: per-item hashes in input order, followed by the single signature.
    */
   private buildBatchResult(result: VerifyBatchResult): HashPlusProofResult<T> {
-    const hashes = result.outputs.map((output) => '0x' + BigInt(output.ct_hash).toString(16).padStart(64, '0'));
+    const hashes = result.outputs.map((output) => parseHandle(output.ct_hash).hex);
 
     return [...hashes, result.signature] as unknown as HashPlusProofResult<T>;
   }
@@ -601,6 +648,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
    * @returns The encrypted inputs.
    */
   async execute(): Promise<HashPlusProofResult<T>> {
+    throwIfAborted(this.signal, 'encrypt');
     this.resolveSecurityZone();
 
     let result: VerifyBatchResult;
@@ -609,6 +657,9 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     if (this.chainId === hardhat.id) result = await this.mocksExecute();
     // On other chains, interact with CoFHE coprocessor
     else result = await this.productionExecute();
+
+    // The tuple below is typed from the inputs, so the outputs have to be theirs.
+    assertOutputsMatchInputs(result.outputs, this.inputItems);
 
     return this.buildBatchResult(result);
   }

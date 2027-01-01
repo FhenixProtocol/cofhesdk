@@ -1,4 +1,6 @@
 import { CofheError, CofheErrorCode } from '../error.js';
+import { cofheRequest, sleepOrAbort } from '../request.js';
+import { type DecryptEndpoint, type DecryptPollCallbackFunction } from '../types.js';
 import { mapApiErrorCodeToCofheErrorCode, parseApiErrorResponseBody } from './apiError.js';
 
 /**
@@ -134,5 +136,127 @@ export function throwIfSubmitRetryTimedOut(params: {
         status,
       },
     });
+  }
+}
+
+/** What a threshold-network submit is, for the one loop both endpoints share. */
+export type SubmitWithRetryParams<T> = {
+  /** The endpoint, as reported to `onPoll` and to the request interceptors. */
+  operation: DecryptEndpoint;
+  /** The endpoint as it is spelled in error messages. */
+  operationLabel: string;
+  /** The error code of a failure the network gave no code of its own for. */
+  errorCode: CofheErrorCode;
+  thresholdNetworkUrl: string;
+  body: unknown;
+  /** No retry starts after this long. */
+  overallTimeoutMs: number;
+  accessDeniedRetryTimeoutMs: number;
+  onPoll?: DecryptPollCallbackFunction | undefined;
+  signal?: AbortSignal | undefined;
+  /** Turns the JSON of a 200 into the result, throwing for a body of the wrong shape. */
+  parse: (json: unknown) => T;
+};
+
+/**
+ * Posts a decrypt or sealoutput request until the network answers with a result.
+ *
+ * A 204 (not ready yet) is retried until `overallTimeoutMs`; an access denial is retried inside
+ * the window the caller asked for; every other error status is final. The network answers in the
+ * response to the submit itself, so there is no separate request to poll.
+ */
+export async function submitWithRetry<T>(params: SubmitWithRetryParams<T>): Promise<T> {
+  const {
+    operation,
+    operationLabel,
+    errorCode,
+    thresholdNetworkUrl,
+    body,
+    overallTimeoutMs,
+    accessDeniedRetryTimeoutMs,
+    onPoll,
+    signal,
+    parse,
+  } = params;
+
+  const startedAt = Date.now();
+  const url = `${thresholdNetworkUrl}/v2/${operation}`;
+  const init: RequestInit = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+
+  type Answer = { kind: 'result'; json: unknown } | Exclude<SubmitResponseClassification, { kind: 'parse-json' }>;
+
+  // Only a 204 ends the shorter first wait; an access-denied retry has its own fixed interval.
+  let firstNotReadyWait = true;
+
+  for (let attemptIndex = 0; ; attemptIndex++) {
+    const context = { thresholdNetworkUrl, body, attemptIndex };
+
+    let answer: Answer;
+    try {
+      answer = await cofheRequest(url, init, { op: operation, signal }, async (response): Promise<Answer> => {
+        const classification = await classifySubmitResponse({ response, fallbackErrorCode: errorCode });
+        if (classification.kind !== 'parse-json') return classification;
+
+        try {
+          return { kind: 'result', json: (await response.json()) as unknown };
+        } catch (e) {
+          throw new CofheError({
+            code: errorCode,
+            message: `Failed to parse ${operationLabel} submit response`,
+            cause: e instanceof Error ? e : undefined,
+            context,
+          });
+        }
+      });
+    } catch (e) {
+      // An abort and a body that would not parse already are the error to report.
+      if (e instanceof CofheError) throw e;
+      throw new CofheError({
+        code: errorCode,
+        message: `${operationLabel} request failed`,
+        hint: 'Ensure the threshold network URL is valid and reachable.',
+        cause: e instanceof Error ? e : undefined,
+        context,
+      });
+    }
+
+    if (answer.kind === 'result') return parse(answer.json);
+
+    const elapsedMs = Date.now() - startedAt;
+    let delayMs: number;
+
+    if (answer.kind === 'fatal-http') {
+      if (!shouldRetryAccessDenied({ apiErrorCode: answer.apiErrorCode, elapsedMs, accessDeniedRetryTimeoutMs })) {
+        throw new CofheError({
+          code: answer.cofheErrorCode,
+          apiErrorCode: answer.apiErrorCode,
+          httpStatus: answer.status,
+          message: `${operationLabel} request failed: ${answer.errorMessage}`,
+          hint: answer.hint ?? 'Check the threshold network URL and request parameters.',
+          context: { ...context, status: answer.status },
+        });
+      }
+      delayMs = ACCESS_DENIED_RETRY_INTERVAL_MS;
+    } else {
+      throwIfSubmitRetryTimedOut({
+        operationLabel,
+        errorCode,
+        status: answer.status,
+        elapsedMs,
+        overallTimeoutMs,
+        thresholdNetworkUrl,
+        body,
+        attemptIndex,
+      });
+      delayMs = submitRetryDelayMs(firstNotReadyWait, overallTimeoutMs - elapsedMs);
+      firstNotReadyWait = false;
+    }
+
+    onPoll?.({ operation, requestId: '', attemptIndex, elapsedMs, intervalMs: delayMs, timeoutMs: overallTimeoutMs });
+    await sleepOrAbort(delayMs, signal, operation);
   }
 }

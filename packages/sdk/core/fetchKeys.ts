@@ -1,4 +1,6 @@
+import { isCofheError } from './error.js';
 import { type KeysStorage } from './keyStore.js';
+import { cofheRequest } from './request.js';
 
 const PUBLIC_KEY_LENGTH_MIN = 15_000;
 export type FheKeyDeserializer = (buff: string) => void;
@@ -23,113 +25,144 @@ export const validatingOnce = (deserializer: FheKeyDeserializer): FheKeyDeserial
   };
 };
 
-const checkKeyValidity = (key: string | undefined, serializer: FheKeyDeserializer) => {
-  if (key == null || key.length === 0) return [false, `Key is null or empty <${key}>`];
+/** Whether `deserializer` accepts `key`: deserializing is how a key is validated. */
+const isValidKey = (key: string | undefined, deserializer: FheKeyDeserializer): key is string => {
+  if (key == null || key.length === 0) return false;
   try {
-    serializer(key);
-    return [true, `Key is valid`];
-  } catch (err) {
-    return [false, `Serialization failed <${err}> key length <${key.length}>`];
+    deserializer(key);
+    return true;
+  } catch {
+    return false;
   }
 };
 
-const fetchFhePublicKey = async (
+/** What differs between the FHE public key and the CRS: where it is fetched, read, kept and checked. */
+type KeyKind = {
+  /** How error messages name it. */
+  label: string;
+  endpoint: string;
+  responseField: 'publicKey' | 'crs';
+  /** A key shorter than this is rejected before it is deserialized. */
+  minLength?: number;
+  getStored: (storage: KeysStorage, chainId: number, securityZone: number) => string | undefined;
+  store: (storage: KeysStorage, chainId: number, securityZone: number, key: string) => void;
+};
+
+const FHE_PUBLIC_KEY: KeyKind = {
+  label: 'FHE publicKey',
+  endpoint: 'GetNetworkPublicKey',
+  responseField: 'publicKey',
+  minLength: PUBLIC_KEY_LENGTH_MIN,
+  getStored: (storage, chainId, securityZone) => storage.getFheKey(chainId, securityZone),
+  store: (storage, chainId, securityZone, key) => storage.setFheKey(chainId, securityZone, key),
+};
+
+const CRS: KeyKind = {
+  label: 'CRS',
+  endpoint: 'GetCrs',
+  responseField: 'crs',
+  getStored: (storage, chainId, securityZone) => storage.getCrs(chainId, securityZone),
+  store: (storage, chainId, securityZone, key) => storage.setCrs(chainId, securityZone, key),
+};
+
+const downloadKey = async (
+  kind: KeyKind,
   coFheUrl: string,
-  chainId: number,
   securityZone: number,
-  tfhePublicKeyDeserializer: FheKeyDeserializer,
-  keysStorage?: KeysStorage | null
-): Promise<[string, boolean]> => {
-  // Escape if key already exists
-  const storedKey = keysStorage?.getFheKey(chainId, securityZone);
-  const [storedKeyValid] = checkKeyValidity(storedKey, tfhePublicKeyDeserializer);
-  if (storedKeyValid) return [storedKey!, false];
+  signal: AbortSignal | undefined
+): Promise<string> => {
+  const { label, endpoint, responseField, minLength } = kind;
 
-  let pk_data: string | undefined = undefined;
-
+  let key: unknown;
   try {
-    const pk_res = await fetch(`${coFheUrl}/GetNetworkPublicKey`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
+    key = await cofheRequest(
+      `${coFheUrl}/${endpoint}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ securityZone }),
       },
-      body: JSON.stringify({ securityZone }),
-    });
-    const json = (await pk_res.json()) as { publicKey: string };
-    pk_data = json.publicKey;
+      { op: 'fetchKeys', signal },
+      async (response) => {
+        // Without this an error page is read as a key that is "missing or not a string".
+        if (!response.ok) throw new Error(`CoFHE answered HTTP ${response.status}`);
+        return ((await response.json()) as Record<string, unknown>)[responseField];
+      }
+    );
   } catch (err) {
-    throw new Error(`Error fetching FHE publicKey; fetching from CoFHE failed with error ${err}`);
+    if (isCofheError(err)) throw err;
+    throw new Error(`Error fetching ${label}; fetching from CoFHE failed with error ${err}`);
   }
 
-  if (pk_data == null || typeof pk_data !== 'string') {
-    throw new Error(`Error fetching FHE publicKey; fetched result invalid: missing or not a string`);
+  if (key == null || typeof key !== 'string') {
+    throw new Error(`Error fetching ${label}; fetched result invalid: missing or not a string`);
   }
 
-  if (pk_data === '0x') {
-    throw new Error('Error fetching FHE publicKey; provided chain is not FHE enabled / not found');
+  if (key === '0x') {
+    throw new Error(`Error fetching ${label}; provided chain is not FHE enabled / not found`);
   }
 
-  if (pk_data.length < PUBLIC_KEY_LENGTH_MIN) {
+  if (minLength != null && key.length < minLength) {
     throw new Error(
-      `Error fetching FHE publicKey; got shorter than expected key length: ${pk_data.length}. Expected length >= ${PUBLIC_KEY_LENGTH_MIN}`
+      `Error fetching ${label}; got shorter than expected key length: ${key.length}. Expected length >= ${minLength}`
     );
   }
 
-  // Check validity by serializing
-  try {
-    tfhePublicKeyDeserializer(pk_data);
-  } catch (err) {
-    throw new Error(`Error serializing FHE publicKey; ${err}`);
-  }
-
-  // Store result
-  keysStorage?.setFheKey(chainId, securityZone, pk_data);
-
-  return [pk_data, true];
+  return key;
 };
 
-const fetchCrs = async (
+// Downloads in flight, by what they fetch. Two encrypts that start together (a page that encrypts
+// on load in two places) share one download of a key that is megabytes, not one each. The entry
+// is removed when the download settles: this is not a cache, the keys store is.
+const downloadsInFlight = new Map<string, Promise<string>>();
+
+const downloadKeyOnce = (
+  kind: KeyKind,
+  coFheUrl: string,
+  securityZone: number,
+  signal: AbortSignal | undefined
+): Promise<string> => {
+  // A download that can be aborted belongs to its caller: sharing it would let one caller's abort
+  // fail another caller's encrypt.
+  if (signal) return downloadKey(kind, coFheUrl, securityZone, signal);
+
+  const slot = `${coFheUrl}|${kind.endpoint}|${securityZone}`;
+  let download = downloadsInFlight.get(slot);
+  if (!download) {
+    download = downloadKey(kind, coFheUrl, securityZone, undefined).finally(() => downloadsInFlight.delete(slot));
+    downloadsInFlight.set(slot, download);
+  }
+  return download;
+};
+
+/**
+ * One key for a chain and security zone: the stored one when it is valid, else downloaded,
+ * validated and stored.
+ * @returns [key, whether it was downloaded]
+ */
+const fetchKey = async (
+  kind: KeyKind,
   coFheUrl: string,
   chainId: number,
   securityZone: number,
-  compactPkeCrsDeserializer: FheKeyDeserializer,
-  keysStorage?: KeysStorage | null
+  deserializer: FheKeyDeserializer,
+  keysStorage: KeysStorage | null | undefined,
+  signal: AbortSignal | undefined
 ): Promise<[string, boolean]> => {
-  // Escape if key already exists
-  const storedKey = keysStorage?.getCrs(chainId, securityZone);
-  const [storedKeyValid] = checkKeyValidity(storedKey, compactPkeCrsDeserializer);
-  if (storedKeyValid) return [storedKey!, false];
+  const stored = keysStorage ? kind.getStored(keysStorage, chainId, securityZone) : undefined;
+  if (isValidKey(stored, deserializer)) return [stored, false];
 
-  let crs_data: string | undefined = undefined;
+  const key = await downloadKeyOnce(kind, coFheUrl, securityZone, signal);
 
   try {
-    const crs_res = await fetch(`${coFheUrl}/GetCrs`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ securityZone }),
-    });
-    const json = (await crs_res.json()) as { crs: string };
-    crs_data = json.crs;
+    deserializer(key);
   } catch (err) {
-    throw new Error(`Error fetching CRS; fetching failed with error ${err}`);
+    throw new Error(`Error serializing ${kind.label}; ${err}`);
   }
 
-  if (crs_data == null || typeof crs_data !== 'string') {
-    throw new Error(`Error fetching CRS; invalid: missing or not a string`);
-  }
+  if (keysStorage) kind.store(keysStorage, chainId, securityZone, key);
 
-  try {
-    compactPkeCrsDeserializer(crs_data);
-  } catch (err) {
-    console.error(`Error serializing CRS ${err}`);
-    throw new Error(`Error serializing CRS; ${err}`);
-  }
-
-  keysStorage?.setCrs(chainId, securityZone, crs_data);
-
-  return [crs_data, true];
+  return [key, true];
 };
 
 /**
@@ -148,10 +181,11 @@ export const fetchKeysFromUrl = async (
   securityZone: number,
   tfhePublicKeyDeserializer: FheKeyDeserializer,
   compactPkeCrsDeserializer: FheKeyDeserializer,
-  keysStorage?: KeysStorage | null
+  keysStorage?: KeysStorage | null,
+  signal?: AbortSignal
 ): Promise<[[string, boolean], [string, boolean]]> => {
   return await Promise.all([
-    fetchFhePublicKey(coFheUrl, chainId, securityZone, tfhePublicKeyDeserializer, keysStorage),
-    fetchCrs(coFheUrl, chainId, securityZone, compactPkeCrsDeserializer, keysStorage),
+    fetchKey(FHE_PUBLIC_KEY, coFheUrl, chainId, securityZone, tfhePublicKeyDeserializer, keysStorage, signal),
+    fetchKey(CRS, coFheUrl, chainId, securityZone, compactPkeCrsDeserializer, keysStorage, signal),
   ]);
 };

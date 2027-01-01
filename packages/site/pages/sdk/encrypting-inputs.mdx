@@ -188,6 +188,27 @@ const encrypted = await cofheClient
   .execute();
 ```
 
+### `.setAbortSignal(signal)` — optional
+
+Cancels the encryption, or bounds how long it may take. When the signal aborts, the key download or the verifier request in flight is cancelled and `execute()` rejects with a `CofheError` whose `code` is `REQUEST_ABORTED`. Pass `AbortSignal.timeout(ms)` for a time limit, or the signal of an `AbortController` to cancel when the result is no longer wanted.
+
+A proof that is already being generated cannot be interrupted. The caller is released at once; a Web Worker finishes the proof it started and discards it.
+
+```ts twoslash
+import { createCofheConfig, createCofheClient } from '@cofhe/sdk/web';
+import { Encryptable } from '@cofhe/sdk';
+import { chains } from '@cofhe/sdk/chains';
+
+const config = createCofheConfig({ supportedChains: [chains.sepolia] });
+const cofheClient = createCofheClient(config);
+// ---cut---
+const encrypted = await cofheClient
+  .encryptInputs([Encryptable.uint32(7n)])
+  .setConsumingContract('0x5FbDB2315678afecb367f032d93F642f64180aa3')
+  .setAbortSignal(AbortSignal.timeout(60_000)) // [!code focus]
+  .execute();
+```
+
 ### `.onStep(callback)` — optional
 
 Registers a callback that fires at the start and end of each encryption step. Useful for building progress indicators.
