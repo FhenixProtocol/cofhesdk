@@ -780,20 +780,20 @@ describe('EncryptInputsBuilder', () => {
     });
 
     it('should throw an error if utype is invalid', async () => {
-      try {
-        await new EncryptInputsBuilder({
-          ...createDefaultParams(),
-          inputs: [
-            {
-              data: 10n,
-              utype: FheTypes.Uint10, // Invalid utype
-            },
-          ] as unknown as [EncryptableItem],
-        });
-      } catch (error) {
-        expect(error).toBeInstanceOf(CofheError);
-        expect((error as CofheError).code).toBe(CofheErrorCode.ZkPackFailed);
-      }
+      const builder = new EncryptInputsBuilder({
+        ...createDefaultParams(),
+        inputs: [
+          {
+            data: 10n,
+            utype: FheTypes.Uint10, // Invalid utype
+          },
+        ] as unknown as [EncryptableItem],
+      }).setConsumingContract(defaultConsumingContract);
+
+      await expect(builder.execute()).rejects.toMatchObject({
+        code: CofheErrorCode.ZkPackFailed,
+        message: expect.stringContaining('Invalid utype'),
+      });
     });
   });
 

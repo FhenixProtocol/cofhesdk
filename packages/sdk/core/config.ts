@@ -85,9 +85,10 @@ export type CofheConfig = {
   /** Mocks configs */
   mocks: {
     /**
-     * Length of the simulated seal output delay in milliseconds
-     * Default 1000ms on web
-     * Default 0ms on hardhat (will be called during tests no need for fake delay)
+     * Simulated delay in milliseconds before a mock decrypt resolves, applied by both
+     * `decryptForView` (the seal output) and `decryptForTx`.
+     * Default 0ms on every platform. Around 1000ms makes a web demo feel like the real network;
+     * keep it at 0 in tests.
      */
     decryptDelay: number;
     /**
