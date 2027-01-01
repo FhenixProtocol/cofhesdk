@@ -5,6 +5,25 @@ import { CofheError, CofheErrorCode } from './error.js';
 // honoured. Keep this file free of any import of `config.ts`: the proving worker reaches it
 // through `fetchKeys.ts`, and `config.ts` imports `zod`.
 
+/**
+ * The cause of an abort error. `controller.abort(reason)` takes any value: an Error is kept, and
+ * any other value becomes the message of one.
+ *
+ * There is no cause for a reason that is missing (an old runtime leaves `signal.reason` unset) or
+ * that cannot be turned into text (an object without a prototype). Building the abort error must
+ * never throw: it is built inside the abort listener, where a throw would leave the operation
+ * neither rejected nor stopped.
+ */
+const abortCause = (reason: unknown): Error | undefined => {
+  if (reason instanceof Error) return reason;
+  if (reason === undefined) return undefined;
+  try {
+    return new Error(String(reason));
+  } catch {
+    return undefined;
+  }
+};
+
 const abortedError = (signal: AbortSignal, op: string): CofheError => {
   const reason: unknown = signal.reason;
   // `AbortSignal.timeout(ms)` aborts with a TimeoutError: the same signal bounds and cancels.
@@ -15,8 +34,7 @@ const abortedError = (signal: AbortSignal, op: string): CofheError => {
     hint: timedOut
       ? 'The AbortSignal passed to setAbortSignal(...) timed out. Give it more time, or retry.'
       : 'The AbortSignal passed to setAbortSignal(...) was aborted.',
-    // `controller.abort(reason)` takes any value. One that is not an Error is kept as the message of one.
-    cause: reason instanceof Error ? reason : new Error(String(reason)),
+    cause: abortCause(reason),
     context: { op, timedOut },
   });
 };

@@ -74,6 +74,40 @@ describe('request helpers', () => {
     );
   });
 
+  // Building the abort error must not throw: it is built inside the abort listener.
+  const withoutPrototype: unknown = Object.create(null);
+
+  it.each([
+    ['an object without a prototype', withoutPrototype],
+    [
+      'an object whose toString throws',
+      {
+        toString() {
+          throw new Error('boom');
+        },
+      },
+    ],
+  ])('still rejects with REQUEST_ABORTED, without a cause, for a reason that is %s', async (_what, reason) => {
+    const controller = new AbortController();
+    const pending = sleepOrAbort(60_000, controller.signal, 'decrypt');
+    controller.abort(reason);
+
+    const error: unknown = await pending.catch((e: unknown) => e);
+    expect(error).toEqual(aborted({ context: { op: 'decrypt', timedOut: false } }));
+    expect(error).toHaveProperty('cause', undefined);
+  });
+
+  it('has no cause when the runtime leaves the reason unset', () => {
+    const controller = new AbortController();
+    controller.abort();
+    // What a runtime without `AbortSignal.reason` gives: the signal is aborted and has no reason.
+    Object.defineProperty(controller.signal, 'reason', { value: undefined });
+
+    expect(() => throwIfAborted(controller.signal, 'decrypt')).toThrowError(
+      expect.objectContaining({ code: CofheErrorCode.RequestAborted, cause: undefined })
+    );
+  });
+
   it('sleepOrAbort ends the wait when the signal aborts', async () => {
     vi.useFakeTimers();
     const controller = new AbortController();
