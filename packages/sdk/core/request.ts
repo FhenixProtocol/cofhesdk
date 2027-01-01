@@ -29,18 +29,23 @@ export function throwIfAborted(signal: AbortSignal | undefined, op: string): voi
 }
 
 /**
- * Resolves or rejects with `promise`, or rejects with `REQUEST_ABORTED` as soon as `signal`
- * aborts. The work behind `promise` is not stopped: use it for work that has no abort of its own
- * (a proof in a worker), to release the caller.
+ * Starts `work` and resolves or rejects with it, or rejects with `REQUEST_ABORTED` as soon as
+ * `signal` aborts. Work that is running is not stopped: use it for work that has no abort of its
+ * own (a proof in a worker), to release the caller.
+ *
+ * `work` is a function so that nothing is started for a signal that is already aborted. Work
+ * started then would have nobody waiting for it, and its failure would be an unhandled rejection.
  */
-export function raceAbort<T>(promise: Promise<T>, signal: AbortSignal | undefined, op: string): Promise<T> {
-  if (!signal) return promise;
+export function raceAbort<T>(work: () => Promise<T>, signal: AbortSignal | undefined, op: string): Promise<T> {
+  if (!signal) return work();
   if (signal.aborted) return Promise.reject(abortedError(signal, op));
 
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(abortedError(signal, op));
     signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+    work()
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', onAbort));
   });
 }
 

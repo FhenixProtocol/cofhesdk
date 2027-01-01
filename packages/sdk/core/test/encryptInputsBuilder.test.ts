@@ -1018,6 +1018,29 @@ describe('EncryptInputsBuilder', () => {
         await expect(tooManyBits.execute()).rejects.toMatchObject({ code: CofheErrorCode.ZkPackFailed });
         expect(provingWorker.prove).not.toHaveBeenCalled();
       });
+
+      it('starts no step after an abort that came between two steps', async () => {
+        const controller = new AbortController();
+        const provingWorker = mockProvingWorker();
+
+        await expect(
+          new EncryptInputsBuilder({
+            ...createDefaultParams(),
+            proving: { mainThread: mainThreadParts(), worker: { instance: provingWorker } },
+          })
+            .setConsumingContract(defaultConsumingContract)
+            .setAbortSignal(controller.signal)
+            // InitTfhe is over and FetchKeys has not started: no step is running to notice the abort.
+            .onStep((step, context) => {
+              if (step === EncryptStep.FetchKeys && context?.isStart) controller.abort();
+            })
+            .execute()
+        ).rejects.toMatchObject({ code: CofheErrorCode.RequestAborted });
+
+        expect(provingWorker.initTfhe).toHaveBeenCalledTimes(1);
+        expect(provingWorker.fetchKeys).not.toHaveBeenCalled();
+        expect(provingWorker.prove).not.toHaveBeenCalled();
+      });
     });
 
     describe('main-thread path', () => {

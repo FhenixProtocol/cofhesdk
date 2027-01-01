@@ -342,8 +342,11 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
     return sleepOrAbort(ms, this.signal, 'encrypt');
   }
 
-  /** A step of a proving path, released early, with `REQUEST_ABORTED`, when the signal aborts. */
-  private step<R>(work: Promise<R>): Promise<R> {
+  /**
+   * A step of a proving path, released early, with `REQUEST_ABORTED`, when the signal aborts. Once
+   * it has aborted, the step is not started.
+   */
+  private step<R>(work: () => Promise<R>): Promise<R> {
     return raceAbort(work, this.signal, 'encrypt');
   }
 
@@ -489,13 +492,13 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   private async proveOn(path: ProvingPath, metadata: Uint8Array, about: ProvingRunContext): Promise<Uint8Array> {
     this.fireStepStart(EncryptStep.InitTfhe, about);
 
-    const tfheInit = await this.step(path.initTfhe());
+    const tfheInit = await this.step(() => path.initTfhe());
 
     this.fireStepEnd(EncryptStep.InitTfhe, { ...about, ...tfheInit });
 
     this.fireStepStart(EncryptStep.FetchKeys, about);
 
-    const keysFetched = await this.step(path.fetchKeys());
+    const keysFetched = await this.step(() => path.fetchKeys());
 
     this.fireStepEnd(EncryptStep.FetchKeys, { ...about, ...keysFetched });
 
@@ -508,8 +511,7 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
 
     this.fireStepStart(EncryptStep.Prove, about);
 
-    throwIfAborted(this.signal, 'encrypt');
-    const proof = await this.step(path.prove(metadata));
+    const proof = await this.step(() => path.prove(metadata));
 
     // `usedWorker` is the older name of `inWorker` on this event.
     this.fireStepEnd(EncryptStep.Prove, { ...about, useWorker: this.useWorker, usedWorker: about.inWorker });

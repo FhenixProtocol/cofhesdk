@@ -78,12 +78,22 @@ describe('request helpers', () => {
     let finish!: (value: string) => void;
     const work = new Promise<string>((resolve) => (finish = resolve));
 
-    const assertion = expect(raceAbort(work, controller.signal, 'encrypt')).rejects.toEqual(aborted());
+    const assertion = expect(raceAbort(() => work, controller.signal, 'encrypt')).rejects.toEqual(aborted());
     controller.abort();
     await assertion;
 
     finish('done');
     await expect(work).resolves.toBe('done');
+  });
+
+  it('raceAbort does not start the work for a signal that is already aborted', async () => {
+    // Work started here would have nobody waiting for it: its failure would be an unhandled rejection.
+    const work = vi.fn(async () => {
+      throw new Error('started after the abort');
+    });
+
+    await expect(raceAbort(work, AbortSignal.abort(), 'encrypt')).rejects.toEqual(aborted());
+    expect(work).not.toHaveBeenCalled();
   });
 
   it('cofheRequest covers the body, not only the headers', async () => {
