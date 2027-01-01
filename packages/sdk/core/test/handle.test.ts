@@ -45,12 +45,9 @@ describe('parseHandle', () => {
   });
 
   it('keeps the handle out of the error: it may be all a caller logs', () => {
-    try {
-      parseHandle('secret-looking-value');
-      expect.unreachable();
-    } catch (error) {
-      expect(String((error as Error).message)).not.toContain('secret-looking-value');
-    }
+    expect(() => parseHandle('secret-looking-value')).toThrowError(
+      expect.objectContaining({ message: expect.not.stringContaining('secret-looking-value') })
+    );
   });
 });
 
