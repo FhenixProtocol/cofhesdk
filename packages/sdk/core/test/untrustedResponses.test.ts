@@ -214,6 +214,18 @@ describe('key download', () => {
     );
   });
 
+  it.each([
+    ['null', null],
+    ['a list', []],
+    ['a string', 'key'],
+  ])('reports a body that is %s as a key that is missing, not as a failed request', async (_what, body) => {
+    fetchMock.mockImplementation(async () => json(body));
+
+    await expect(fetchKeysFromUrl('http://cofhe.local', 1, 0, accept, accept)).rejects.toThrow(
+      'fetched result invalid: missing or not a string'
+    );
+  });
+
   it('shares one download between encrypts that start together', async () => {
     const [first, second] = await Promise.all([
       fetchKeysFromUrl('http://cofhe.local', 1, 0, accept, accept),

@@ -1,7 +1,7 @@
 import { TFHE_RS_ZK_MAX_BITS, TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT } from '../consts';
 import { CofheError, CofheErrorCode, isCofheError } from '../error';
 import { type EncryptableItem, FheTypes } from '../types';
-import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes } from '../utils';
+import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes, isRecord } from '../utils';
 import { cofheRequest, sleepOrAbort } from '../request';
 import { parseHandle } from '../handle';
 
@@ -98,6 +98,9 @@ export const zkPack = (items: EncryptableItem[], builder: ZkCiphertextListBuilde
 
   let totalBits = 0;
   for (const item of items) {
+    // Read here, as what it is at run time: in the `default` below the type of `item` is `never`.
+    const utype: unknown = item.utype;
+
     switch (item.utype) {
       case FheTypes.Bool: {
         builder.push_boolean(item.data);
@@ -157,7 +160,7 @@ export const zkPack = (items: EncryptableItem[], builder: ZkCiphertextListBuilde
       default: {
         throw new CofheError({
           code: CofheErrorCode.ZkPackFailed,
-          message: `Invalid utype: ${String((item as { utype?: unknown }).utype)}`,
+          message: `Invalid utype: ${String(utype)}`,
           hint: `Ensure that the utype is valid, using the Encryptable type, for example: Encryptable.uint128(100n)`,
           context: {
             item,
@@ -330,24 +333,28 @@ const parseVerifyBatchResponse = (text: string): VerifyBatchResultRaw => {
     throw malformed('not JSON');
   }
 
-  const body = (json ?? {}) as { status?: unknown; data?: unknown; error?: unknown };
+  const body: Record<string, unknown> = isRecord(json) ? json : {};
   if (body.status !== 'success') throw malformed(String(body.error));
 
-  const data = (body.data ?? {}) as Partial<Record<keyof VerifyBatchResultRaw, unknown>>;
+  const data: Record<string, unknown> = isRecord(body.data) ? body.data : {};
   const { ciphertexts, signature, recid } = data;
 
   if (typeof signature !== 'string' || signature.length === 0) throw malformed('no signature');
   if (recid !== 0 && recid !== 1) throw malformed('recid is not 0 or 1');
   if (!Array.isArray(ciphertexts)) throw malformed('no ciphertexts');
 
-  for (const ciphertext of ciphertexts as Partial<VerifyBatchOutputRaw>[]) {
-    if (ciphertext?.ct_hash === undefined || !Number.isInteger(ciphertext.ct_type)) {
+  const answered: unknown[] = ciphertexts;
+  const outputs = answered.map((ciphertext): VerifyBatchOutputRaw => {
+    const fields: Record<string, unknown> = isRecord(ciphertext) ? ciphertext : {};
+    const { ct_hash, ct_type } = fields;
+    if (ct_hash === undefined || typeof ct_type !== 'number' || !Number.isInteger(ct_type)) {
       throw malformed('a ciphertext has no ct_hash or ct_type');
     }
-    if (!isCtHash(ciphertext.ct_hash)) throw malformed('a ct_hash is not a non-zero 256-bit integer in a string');
-  }
+    if (!isCtHash(ct_hash)) throw malformed('a ct_hash is not a non-zero 256-bit integer in a string');
+    return { ct_hash, ct_type };
+  });
 
-  return { ciphertexts: ciphertexts as VerifyBatchOutputRaw[], signature, recid };
+  return { ciphertexts: outputs, signature, recid };
 };
 
 /**

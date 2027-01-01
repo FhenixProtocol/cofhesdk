@@ -202,7 +202,8 @@ export async function submitWithRetry<T>(params: SubmitWithRetryParams<T>): Prom
         if (classification.kind !== 'parse-json') return classification;
 
         try {
-          return { kind: 'result', json: (await response.json()) as unknown };
+          const json: unknown = await response.json();
+          return { kind: 'result', json };
         } catch (e) {
           throw new CofheError({
             code: errorCode,

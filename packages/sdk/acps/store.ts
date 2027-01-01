@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { produce } from 'immer';
 import { type ACP, type SerializedACP } from './types.js';
 import { ACPUtils } from './acp.js';
+import { isRecord } from '../core/utils.js';
 
 type ChainRecord<T> = Record<number, T>;
 type AccountRecord<T> = Record<string, T>;
@@ -27,12 +28,6 @@ export const ACP_STORE_DEFAULTS: ACPsStore = {
  * than carrying dead entries (users re-create acps on next use).
  */
 const ACP_STORE_VERSION = 3;
-
-// `typeof null` and `typeof []` are both 'object', so a bare typeof check lets a broken
-// persisted store through. A `null` record then throws on the first `acps[chainId]` lookup.
-// Defined above the store: localStorage rehydrates synchronously inside `createStore`.
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value != null && typeof value === 'object' && !Array.isArray(value);
 
 // Accounts are addresses, so their case carries no meaning: the same account may arrive
 // checksummed (from the wallet client) or lowercased (from an indexer, a URL, user input).

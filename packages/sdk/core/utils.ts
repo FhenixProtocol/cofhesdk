@@ -2,6 +2,13 @@ import { type Account, type Chain, type PublicClient, type Transport, type Walle
 import { CofheError, CofheErrorCode } from './error.js';
 import { FheTypes } from './types.js';
 
+/**
+ * Whether `value` is a plain object: what a JSON object parses to. `typeof null` and `typeof []`
+ * are both 'object', so a bare typeof check lets them through, and reading a field of `null` throws.
+ */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value != null && typeof value === 'object' && !Array.isArray(value);
+
 export const toHexString = (bytes: Uint8Array) =>
   bytes.reduce((str, byte) => str + byte.toString(16).padStart(2, '0'), '');
 

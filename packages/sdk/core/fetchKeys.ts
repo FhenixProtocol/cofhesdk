@@ -1,6 +1,7 @@
 import { isCofheError } from './error.js';
 import { type KeysStorage } from './keyStore.js';
 import { cofheRequest } from './request.js';
+import { isRecord } from './utils.js';
 
 const PUBLIC_KEY_LENGTH_MIN = 15_000;
 export type FheKeyDeserializer = (buff: string) => void;
@@ -86,7 +87,8 @@ const downloadKey = async (
       async (response) => {
         // Without this an error page is read as a key that is "missing or not a string".
         if (!response.ok) throw new Error(`CoFHE answered HTTP ${response.status}`);
-        return ((await response.json()) as Record<string, unknown>)[responseField];
+        const json: unknown = await response.json();
+        return isRecord(json) ? json[responseField] : undefined;
       }
     );
   } catch (err) {
