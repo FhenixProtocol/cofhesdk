@@ -22,6 +22,8 @@ Corrects `encryptInputs(...).execute()` to fail with `ZK_VERIFY_FAILED` when the
 - An answer with one ciphertext would have returned `[hash, proof]`, with the proof where the second hash should be.
 - An answer in the other order would have returned the bool's hash first, where the `uint64` hash should be.
 
+Changes `encryptInputs` to send the proof again when the verifier's answer breaks off before its body arrives, whatever its HTTP status. If every attempt ends that way, the `ZK_VERIFY_FAILED` error has the `httpStatus` of the last one. Previously such an answer with a status of `400` failed at once, with no `httpStatus`.
+
 Corrects `decryptForView` to fail with `SEAL_OUTPUT_RETURNED_NULL` when the sealed result in the network's answer is not byte arrays. Previously such an answer was handed to unsealing as it came.
 
 Corrects `encryptInputs` to say which HTTP status it got when the download of the FHE key or the CRS fails: the error now reads `CoFHE answered HTTP 503`. Previously the same `503` was reported as a key that is "missing or not a string".

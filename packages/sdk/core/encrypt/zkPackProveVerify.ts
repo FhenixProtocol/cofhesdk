@@ -392,25 +392,40 @@ export const zkVerifyBatch = async (
     contract_address: consumingContract,
   });
 
+  // The status of the last attempt, while its body has not arrived. It is on the final error only
+  // if that body never arrives.
+  let lostBodyStatus: number | undefined;
+
   try {
     const startedAt = Date.now();
     let attempt: VerifyAttempt | undefined;
     let networkError: unknown;
     for (let retry = 0; ; retry++) {
+      lostBodyStatus = undefined;
       attempt = await cofheRequest(
         `${verifierUrl}/verifyBatch`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body },
         { op: 'verifyBatch', signal },
-        async (response): Promise<VerifyAttempt> => ({
-          status: response.status,
-          ok: response.ok,
-          body: await response.text(),
-        })
+        async (response): Promise<VerifyAttempt> => {
+          lostBodyStatus = response.status;
+          const text = await response.text();
+          lostBodyStatus = undefined;
+          return { status: response.status, ok: response.ok, body: text };
+        }
       ).catch((e: unknown) => {
         // An abort is the caller's decision, not a failure to retry.
         if (isCofheError(e, CofheErrorCode.RequestAborted)) throw e;
-        // No answer arrived: usually a network error. A bad URL or a CORS block also lands here,
-        // and fails the same way once the retries run out.
+        // No whole answer arrived: usually a network error. A bad URL or a CORS block also lands
+        // here, and fails the same way once the retries run out.
+        //
+        // Decision: an answer whose body breaks off is retried whatever its status, also a 400 or
+        // a 500, which are final when they arrive whole.
+        // - The body is what says why the verifier refused. Failing on the status alone would
+        //   drop the one attempt that could still fetch the reason.
+        // - A connection cut after the headers is a fault of the network or of a proxy, not of
+        //   the request, and the status may not be the verifier's own.
+        // - Sending the proof again is safe (see above), and a real 400 arrives whole on the
+        //   next attempt and ends the loop there.
         networkError = e;
         return undefined;
       });
@@ -442,8 +457,9 @@ export const zkVerifyBatch = async (
       code: CofheErrorCode.ZkVerifyFailed,
       message: `ZK batch proof verification failed`,
       cause: e instanceof Error ? e : undefined,
-      // Kept from the HTTP error above, so the status is on the error the caller sees.
-      httpStatus: isCofheError(e) ? e.httpStatus : undefined,
+      // Kept from the HTTP error above, or from a last answer whose body did not arrive, so the
+      // status is on the error the caller sees.
+      httpStatus: isCofheError(e) ? e.httpStatus : lostBodyStatus,
     });
   }
 };
