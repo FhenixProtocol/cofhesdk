@@ -42,7 +42,7 @@ Sections are grouped by where the error appears: [setup](#setup-and-config), [co
 
 ### REQUEST_ABORTED
 
-The `AbortSignal` passed to `.setAbortSignal(signal)` aborted before the operation finished. Nothing is wrong with the request itself. `context.timedOut` is `true` when the signal came from `AbortSignal.timeout(ms)`; `error.cause` is the signal's reason.
+The `AbortSignal` passed to `.setAbortSignal(signal)` aborted before the operation finished. Nothing is wrong with the request itself. `context.timedOut` is `true` when the signal came from `AbortSignal.timeout(ms)`; `error.cause` is the signal's reason; a reason that is not an `Error`, as in `controller.abort('left the page')`, is the message of one.
 
 - Aborted on purpose (the user left the page, a newer request replaced this one): ignore the error.
 - Timed out: give the signal more time, or start the operation again. A first encryption downloads several megabytes of keys, and a decrypt waits for the network to produce the result.

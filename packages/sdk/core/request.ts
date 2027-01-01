@@ -15,7 +15,8 @@ const abortedError = (signal: AbortSignal, op: string): CofheError => {
     hint: timedOut
       ? 'The AbortSignal passed to setAbortSignal(...) timed out. Give it more time, or retry.'
       : 'The AbortSignal passed to setAbortSignal(...) was aborted.',
-    cause: reason instanceof Error ? reason : undefined,
+    // `controller.abort(reason)` takes any value. One that is not an Error is kept as the message of one.
+    cause: reason instanceof Error ? reason : new Error(String(reason)),
     context: { op, timedOut },
   });
 };

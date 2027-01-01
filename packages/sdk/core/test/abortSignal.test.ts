@@ -61,6 +61,19 @@ describe('request helpers', () => {
     );
   });
 
+  it('keeps the reason of the abort as the cause, also a reason that is not an Error', () => {
+    const reason = new Error('route changed');
+    const withError = new AbortController();
+    withError.abort(reason);
+    expect(() => throwIfAborted(withError.signal, 'decrypt')).toThrowError(expect.objectContaining({ cause: reason }));
+
+    const withText = new AbortController();
+    withText.abort('user left the page');
+    expect(() => throwIfAborted(withText.signal, 'decrypt')).toThrowError(
+      expect.objectContaining({ cause: expect.objectContaining({ message: 'user left the page' }) })
+    );
+  });
+
   it('sleepOrAbort ends the wait when the signal aborts', async () => {
     vi.useFakeTimers();
     const controller = new AbortController();
