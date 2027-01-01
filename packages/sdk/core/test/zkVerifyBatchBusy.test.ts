@@ -134,4 +134,21 @@ describe('zkVerifyBatch retry on a temporary verifier failure', () => {
     await expect(verify()).rejects.toMatchObject({ code: CofheErrorCode.ZkVerifyFailed, httpStatus: status });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['an HTML page', '<!doctype html><html><body>Sign in</body></html>'],
+    ['an empty body', ''],
+  ])('does not retry a 200 with %s: an answer arrived, and it is not JSON', async (_what, page) => {
+    fetchMock.mockImplementation(async () => new Response(page, { status: 200 }));
+
+    const pending = verify();
+    const assertion = expect(pending).rejects.toMatchObject({
+      code: CofheErrorCode.ZkVerifyFailed,
+      cause: { message: expect.stringContaining('response malformed - not JSON') },
+    });
+    await vi.advanceTimersByTimeAsync(3500);
+
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

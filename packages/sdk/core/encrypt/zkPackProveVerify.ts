@@ -296,12 +296,20 @@ const verifyRetryDelayMs = (retry: number): number => Math.random() * ZK_VERIFY_
  * Narrows the verifier's answer to a batch result. The body is not trusted: a missing field used
  * to surface as a TypeError from the destructuring, and a wrong one as a revert on chain.
  */
-const parseVerifyBatchResponse = (json: unknown): VerifyBatchResultRaw => {
+const parseVerifyBatchResponse = (text: string): VerifyBatchResultRaw => {
   const malformed = (detail: string) =>
     new CofheError({
       code: CofheErrorCode.ZkVerifyFailed,
       message: `ZK batch proof verification response malformed - ${detail}`,
     });
+
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // An HTML page from a proxy or a sign-in wall. It is an answer, so it is not retried.
+    throw malformed('not JSON');
+  }
 
   const body = (json ?? {}) as { status?: unknown; data?: unknown; error?: unknown };
   if (body.status !== 'success') throw malformed(String(body.error));
@@ -359,8 +367,12 @@ export const assertOutputsMatchInputs = (outputs: VerifyBatchOutputRaw[], items:
   });
 };
 
-/** One answer of the verifier, read while the request's signal still covers the body. */
-type VerifyAttempt = { status: number; ok: false; errorBody: string } | { status: number; ok: true; json: unknown };
+/**
+ * One answer of the verifier, its body read as text while the request's signal still covers it.
+ * The text is parsed after the retry loop: a body that fails to arrive is retried, one that
+ * arrived and is not JSON is not.
+ */
+type VerifyAttempt = { status: number; ok: boolean; body: string };
 
 export const zkVerifyBatch = async (
   verifierUrl: string,
@@ -389,10 +401,11 @@ export const zkVerifyBatch = async (
         `${verifierUrl}/verifyBatch`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body },
         { op: 'verifyBatch', signal },
-        async (response): Promise<VerifyAttempt> =>
-          response.ok
-            ? { status: response.status, ok: true, json: (await response.json()) as unknown }
-            : { status: response.status, ok: false, errorBody: await response.text() }
+        async (response): Promise<VerifyAttempt> => ({
+          status: response.status,
+          ok: response.ok,
+          body: await response.text(),
+        })
       ).catch((e: unknown) => {
         // An abort is the caller's decision, not a failure to retry.
         if (isCofheError(e, CofheErrorCode.RequestAborted)) throw e;
@@ -412,12 +425,12 @@ export const zkVerifyBatch = async (
     if (!attempt.ok) {
       throw new CofheError({
         code: CofheErrorCode.ZkVerifyFailed,
-        message: `HTTP error! ZK batch proof verification failed - ${attempt.errorBody}`,
+        message: `HTTP error! ZK batch proof verification failed - ${attempt.body}`,
         httpStatus: attempt.status,
       });
     }
 
-    const { ciphertexts, signature, recid } = parseVerifyBatchResponse(attempt.json);
+    const { ciphertexts, signature, recid } = parseVerifyBatchResponse(attempt.body);
 
     return {
       outputs: ciphertexts,

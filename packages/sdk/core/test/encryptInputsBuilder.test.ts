@@ -139,10 +139,9 @@ const setupZkVerifyMock = () => {
         ct_type: item.utype,
       }));
 
-      return Promise.resolve({
-        ok: true,
-        json: () =>
-          Promise.resolve({
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
             status: 'success',
             data: {
               ciphertexts,
@@ -150,8 +149,9 @@ const setupZkVerifyMock = () => {
               recid: 0,
             },
             error: null,
-          }),
-      });
+          })
+        )
+      );
     }
 
     // For other URLs, return a 404
