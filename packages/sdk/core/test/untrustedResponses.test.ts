@@ -42,6 +42,17 @@ describe('verifier answer', () => {
   });
 
   it.each([
+    ['decimal', '12'],
+    ['0x-prefixed', `0x${'ab'.repeat(32)}`],
+    ['the largest', `0x${'f'.repeat(64)}`],
+  ])('accepts a %s ct_hash', async (_what, ct_hash) => {
+    const outputs = [{ ct_hash, ct_type: FheTypes.Uint8 }];
+    fetchMock.mockResolvedValue(json({ status: 'success', data: { ciphertexts: outputs, signature, recid: 0 } }));
+
+    await expect(verify()).resolves.toMatchObject({ outputs });
+  });
+
+  it.each<[string, unknown]>([
     ['no data', { status: 'success' }],
     ['null', null],
     ['no signature', { status: 'success', data: { ciphertexts, recid: 0 } }],
@@ -59,6 +70,25 @@ describe('verifier answer', () => {
       { status: 'success', data: { ciphertexts: [{ ct_hash: '1' }], signature, recid: 0 } },
     ],
     ['a null ciphertext', { status: 'success', data: { ciphertexts: [null], signature, recid: 0 } }],
+    // `BigInt('')` and `BigInt(' ')` are `0n`: these used to come back as the zero handle.
+    ...[
+      ['an empty', ''],
+      ['a blank', ' '],
+      ['a zero', '0'],
+      ['a zero hex', `0x${'00'.repeat(32)}`],
+      // These used to fail as INVALID_ARGUMENT, which blames the caller.
+      ['a non-numeric', 'abc'],
+      ['a bare 0x', '0x'],
+      ['a negative', '-1'],
+      ['a binary-notation', '0b1'],
+      ['a too long', `0x${'f'.repeat(65)}`],
+      // A JSON number cannot hold 256 bits.
+      ['a JSON number', 12],
+      ['a null', null],
+    ].map(([what, ct_hash]): [string, unknown] => [
+      `${what} ct_hash`,
+      { status: 'success', data: { ciphertexts: [{ ct_hash, ct_type: 2 }], signature, recid: 0 } },
+    ]),
   ])('rejects an answer with %s as ZK_VERIFY_FAILED', async (_what, body) => {
     fetchMock.mockResolvedValue(json(body));
 
@@ -181,6 +211,18 @@ describe('key download', () => {
 
     await expect(fetchKeysFromUrl('http://cofhe.local', 1, 0, accept, accept)).rejects.toThrow(
       'CoFHE answered HTTP 503'
+    );
+  });
+
+  it.each([
+    ['null', null],
+    ['a list', []],
+    ['a string', 'key'],
+  ])('reports a body that is %s as a key that is missing, not as a failed request', async (_what, body) => {
+    fetchMock.mockImplementation(async () => json(body));
+
+    await expect(fetchKeysFromUrl('http://cofhe.local', 1, 0, accept, accept)).rejects.toThrow(
+      'fetched result invalid: missing or not a string'
     );
   });
 

@@ -190,9 +190,12 @@ const encrypted = await cofheClient
 
 ### `.setAbortSignal(signal)` — optional
 
-Cancels the encryption, or bounds how long it may take. When the signal aborts, the key download or the verifier request in flight is cancelled and `execute()` rejects with a `CofheError` whose `code` is `REQUEST_ABORTED`. Pass `AbortSignal.timeout(ms)` for a time limit, or the signal of an `AbortController` to cancel when the result is no longer wanted.
+Cancels the encryption, or bounds how long it may take. When the signal aborts, the verifier request in flight is cancelled and `execute()` rejects with a `CofheError` whose `code` is `REQUEST_ABORTED`. Pass `AbortSignal.timeout(ms)` for a time limit, or the signal of an `AbortController` to cancel when the result is no longer wanted.
 
-A proof that is already being generated cannot be interrupted. The caller is released at once; a Web Worker finishes the proof it started and discards it.
+Two things are not stopped once they have started, though the caller is released at once:
+
+- **A key download in a Web Worker.** The worker finishes it and keeps the keys, so the next encryption does not download them again. Without a worker (`.setUseWorker(false)`, or Node) the download is cancelled.
+- **A proof that is being generated.** A Web Worker finishes the proof it started and discards it.
 
 ```ts twoslash
 import { createCofheConfig, createCofheClient } from '@cofhe/sdk/web';

@@ -1,8 +1,9 @@
 import { TFHE_RS_ZK_MAX_BITS, TFHE_RS_SAFE_SERIALIZATION_SIZE_LIMIT } from '../consts';
 import { CofheError, CofheErrorCode, isCofheError } from '../error';
 import { type EncryptableItem, FheTypes } from '../types';
-import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes } from '../utils';
+import { toBigIntOrThrow, validateBigIntInRange, toHexString, hexToBytes, isRecord } from '../utils';
 import { cofheRequest, sleepOrAbort } from '../request';
+import { parseHandle } from '../handle';
 
 // ===== TYPES =====
 
@@ -97,6 +98,9 @@ export const zkPack = (items: EncryptableItem[], builder: ZkCiphertextListBuilde
 
   let totalBits = 0;
   for (const item of items) {
+    // Read here, as what it is at run time: in the `default` below the type of `item` is `never`.
+    const utype: unknown = item.utype;
+
     switch (item.utype) {
       case FheTypes.Bool: {
         builder.push_boolean(item.data);
@@ -156,7 +160,7 @@ export const zkPack = (items: EncryptableItem[], builder: ZkCiphertextListBuilde
       default: {
         throw new CofheError({
           code: CofheErrorCode.ZkPackFailed,
-          message: `Invalid utype: ${String((item as { utype?: unknown }).utype)}`,
+          message: `Invalid utype: ${String(utype)}`,
           hint: `Ensure that the utype is valid, using the Encryptable type, for example: Encryptable.uint128(100n)`,
           context: {
             item,
@@ -293,34 +297,64 @@ const isTemporaryVerifyStatus = (status: number): boolean => status > 500 && sta
 const verifyRetryDelayMs = (retry: number): number => Math.random() * ZK_VERIFY_BASE_DELAY_MS * 2 ** retry;
 
 /**
+ * Whether `value` is a hash as the verifier sends it: a string, decimal or 0x-prefixed, of a
+ * 256-bit unsigned integer that is not zero.
+ *
+ * Checked here, and not left to `parseHandle` where the hash is used: `BigInt('')` is `0n`, so an
+ * empty hash would be returned as the zero handle, and any other bad one would be reported as
+ * `INVALID_ARGUMENT`, which blames the caller for the verifier's answer. A JSON number is not
+ * accepted either: it cannot hold 256 bits, so such a hash would already be rounded.
+ */
+const isCtHash = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^(0x[0-9a-fA-F]+|[0-9]+)$/.test(value)) return false;
+  try {
+    return parseHandle(value).value !== 0n;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Narrows the verifier's answer to a batch result. The body is not trusted: a missing field used
  * to surface as a TypeError from the destructuring, and a wrong one as a revert on chain.
  */
-const parseVerifyBatchResponse = (json: unknown): VerifyBatchResultRaw => {
+const parseVerifyBatchResponse = (text: string): VerifyBatchResultRaw => {
   const malformed = (detail: string) =>
     new CofheError({
       code: CofheErrorCode.ZkVerifyFailed,
       message: `ZK batch proof verification response malformed - ${detail}`,
     });
 
-  const body = (json ?? {}) as { status?: unknown; data?: unknown; error?: unknown };
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // An HTML page from a proxy or a sign-in wall. It is an answer, so it is not retried.
+    throw malformed('not JSON');
+  }
+
+  const body: Record<string, unknown> = isRecord(json) ? json : {};
   if (body.status !== 'success') throw malformed(String(body.error));
 
-  const data = (body.data ?? {}) as Partial<Record<keyof VerifyBatchResultRaw, unknown>>;
+  const data: Record<string, unknown> = isRecord(body.data) ? body.data : {};
   const { ciphertexts, signature, recid } = data;
 
   if (typeof signature !== 'string' || signature.length === 0) throw malformed('no signature');
   if (recid !== 0 && recid !== 1) throw malformed('recid is not 0 or 1');
   if (!Array.isArray(ciphertexts)) throw malformed('no ciphertexts');
 
-  for (const ciphertext of ciphertexts as Partial<VerifyBatchOutputRaw>[]) {
-    const hashType = typeof ciphertext?.ct_hash;
-    if ((hashType !== 'string' && hashType !== 'number') || !Number.isInteger(ciphertext.ct_type)) {
+  const answered: unknown[] = ciphertexts;
+  const outputs = answered.map((ciphertext): VerifyBatchOutputRaw => {
+    const fields: Record<string, unknown> = isRecord(ciphertext) ? ciphertext : {};
+    const { ct_hash, ct_type } = fields;
+    if (ct_hash === undefined || typeof ct_type !== 'number' || !Number.isInteger(ct_type)) {
       throw malformed('a ciphertext has no ct_hash or ct_type');
     }
-  }
+    if (!isCtHash(ct_hash)) throw malformed('a ct_hash is not a non-zero 256-bit integer in a string');
+    return { ct_hash, ct_type };
+  });
 
-  return { ciphertexts: ciphertexts as VerifyBatchOutputRaw[], signature, recid };
+  return { ciphertexts: outputs, signature, recid };
 };
 
 /**
@@ -359,8 +393,12 @@ export const assertOutputsMatchInputs = (outputs: VerifyBatchOutputRaw[], items:
   });
 };
 
-/** One answer of the verifier, read while the request's signal still covers the body. */
-type VerifyAttempt = { status: number; ok: false; errorBody: string } | { status: number; ok: true; json: unknown };
+/**
+ * One answer of the verifier, its body read as text while the request's signal still covers it.
+ * The text is parsed after the retry loop: a body that fails to arrive is retried, one that
+ * arrived and is not JSON is not.
+ */
+type VerifyAttempt = { status: number; ok: boolean; body: string };
 
 export const zkVerifyBatch = async (
   verifierUrl: string,
@@ -380,24 +418,40 @@ export const zkVerifyBatch = async (
     contract_address: consumingContract,
   });
 
+  // The status of the last attempt, while its body has not arrived. It is on the final error only
+  // if that body never arrives.
+  let lostBodyStatus: number | undefined;
+
   try {
     const startedAt = Date.now();
     let attempt: VerifyAttempt | undefined;
     let networkError: unknown;
     for (let retry = 0; ; retry++) {
+      lostBodyStatus = undefined;
       attempt = await cofheRequest(
         `${verifierUrl}/verifyBatch`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body },
         { op: 'verifyBatch', signal },
-        async (response): Promise<VerifyAttempt> =>
-          response.ok
-            ? { status: response.status, ok: true, json: (await response.json()) as unknown }
-            : { status: response.status, ok: false, errorBody: await response.text() }
+        async (response): Promise<VerifyAttempt> => {
+          lostBodyStatus = response.status;
+          const text = await response.text();
+          lostBodyStatus = undefined;
+          return { status: response.status, ok: response.ok, body: text };
+        }
       ).catch((e: unknown) => {
         // An abort is the caller's decision, not a failure to retry.
         if (isCofheError(e, CofheErrorCode.RequestAborted)) throw e;
-        // No answer arrived: usually a network error. A bad URL or a CORS block also lands here,
-        // and fails the same way once the retries run out.
+        // No whole answer arrived: usually a network error. A bad URL or a CORS block also lands
+        // here, and fails the same way once the retries run out.
+        //
+        // Decision: an answer whose body breaks off is retried whatever its status, also a 400 or
+        // a 500, which are final when they arrive whole.
+        // - The body is what says why the verifier refused. Failing on the status alone would
+        //   drop the one attempt that could still fetch the reason.
+        // - A connection cut after the headers is a fault of the network or of a proxy, not of
+        //   the request, and the status may not be the verifier's own.
+        // - Sending the proof again is safe (see above), and a real 400 arrives whole on the
+        //   next attempt and ends the loop there.
         networkError = e;
         return undefined;
       });
@@ -412,12 +466,12 @@ export const zkVerifyBatch = async (
     if (!attempt.ok) {
       throw new CofheError({
         code: CofheErrorCode.ZkVerifyFailed,
-        message: `HTTP error! ZK batch proof verification failed - ${attempt.errorBody}`,
+        message: `HTTP error! ZK batch proof verification failed - ${attempt.body}`,
         httpStatus: attempt.status,
       });
     }
 
-    const { ciphertexts, signature, recid } = parseVerifyBatchResponse(attempt.json);
+    const { ciphertexts, signature, recid } = parseVerifyBatchResponse(attempt.body);
 
     return {
       outputs: ciphertexts,
@@ -429,8 +483,9 @@ export const zkVerifyBatch = async (
       code: CofheErrorCode.ZkVerifyFailed,
       message: `ZK batch proof verification failed`,
       cause: e instanceof Error ? e : undefined,
-      // Kept from the HTTP error above, so the status is on the error the caller sees.
-      httpStatus: isCofheError(e) ? e.httpStatus : undefined,
+      // Kept from the HTTP error above, or from a last answer whose body did not arrive, so the
+      // status is on the error the caller sees.
+      httpStatus: isCofheError(e) ? e.httpStatus : lostBodyStatus,
     });
   }
 };

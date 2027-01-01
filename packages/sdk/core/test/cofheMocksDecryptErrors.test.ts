@@ -75,4 +75,24 @@ describe('mocks decryptForTx errors', () => {
       apiErrorCode: undefined,
     });
   });
+
+  // The threshold network path rejects the same handle with the same code, before any request.
+  it.each([
+    { name: 'with an ACP', withAcp: true },
+    { name: 'without an ACP', withAcp: false },
+  ])('$name, rejects a handle that is not a number before the contract call', async ({ withAcp }) => {
+    let calls = 0;
+    const node = fakeMocksNode(() => {
+      calls += 1;
+      return '0x';
+    });
+
+    await expect(
+      cofheMocksDecryptForTx('1f', withAcp ? await createMockACP() : null, node.request)
+    ).rejects.toMatchObject({
+      code: CofheErrorCode.InvalidArgument,
+      message: expect.stringContaining('Handle is not a number'),
+    });
+    expect(calls).toBe(0);
+  });
 });

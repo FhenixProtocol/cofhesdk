@@ -17,6 +17,17 @@ const ok = () =>
     { status: 200 }
   );
 
+/** An answer whose headers arrive and whose body breaks off, as when the connection is cut. */
+const cutOff = (status: number) =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.error(new TypeError('terminated'));
+      },
+    }),
+    { status }
+  );
+
 const verify = () =>
   zkVerifyBatch(
     'http://verifier.local',
@@ -132,6 +143,68 @@ describe('zkVerifyBatch retry on a temporary verifier failure', () => {
     fetchMock.mockResolvedValueOnce(failure(status));
 
     await expect(verify()).rejects.toMatchObject({ code: CofheErrorCode.ZkVerifyFailed, httpStatus: status });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // A 400 or a 500 is final only when it arrives whole: the body says why the verifier refused.
+  it.each([400, 500, 200])('retries a %i whose body breaks off, and stops at the whole answer', async (status) => {
+    fetchMock.mockImplementationOnce(async () => cutOff(status)).mockImplementationOnce(async () => failure(400));
+
+    const pending = verify();
+    const assertion = expect(pending).rejects.toMatchObject({
+      code: CofheErrorCode.ZkVerifyFailed,
+      httpStatus: 400,
+      cause: { message: expect.stringContaining('temporary failure, try again') },
+    });
+    await vi.advanceTimersByTimeAsync(3500);
+
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the status when the body breaks off on every attempt', async () => {
+    fetchMock.mockImplementation(async () => cutOff(400));
+
+    const pending = verify();
+    const assertion = expect(pending).rejects.toMatchObject({
+      code: CofheErrorCode.ZkVerifyFailed,
+      httpStatus: 400,
+      cause: { message: 'terminated' },
+    });
+    await vi.advanceTimersByTimeAsync(3500);
+
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('reports no status when the last attempt got no answer at all', async () => {
+    fetchMock.mockImplementationOnce(async () => cutOff(400)).mockRejectedValue(new TypeError('fetch failed'));
+
+    const pending = verify();
+    const assertion = expect(pending).rejects.toMatchObject({
+      code: CofheErrorCode.ZkVerifyFailed,
+      httpStatus: undefined,
+    });
+    await vi.advanceTimersByTimeAsync(3500);
+
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([
+    ['an HTML page', '<!doctype html><html><body>Sign in</body></html>'],
+    ['an empty body', ''],
+  ])('does not retry a 200 with %s: an answer arrived, and it is not JSON', async (_what, page) => {
+    fetchMock.mockImplementation(async () => new Response(page, { status: 200 }));
+
+    const pending = verify();
+    const assertion = expect(pending).rejects.toMatchObject({
+      code: CofheErrorCode.ZkVerifyFailed,
+      cause: { message: expect.stringContaining('response malformed - not JSON') },
+    });
+    await vi.advanceTimersByTimeAsync(3500);
+
+    await assertion;
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

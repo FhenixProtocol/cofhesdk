@@ -28,6 +28,10 @@ export async function cofheMocksDecryptForTx(
 
   const mocksPublicClient = createMocksPublicClient(_mocksRequestFn);
 
+  // Parsed before the contract call, as the real path does in `tnDecryptV2`, so that a handle
+  // that is not a number fails with the same `INVALID_ARGUMENT` on hardhat as on a real chain.
+  const handle = parseHandle(ctHash);
+
   // With acp
   if (acp !== null) {
     const wireAcp = ACPUtils.getPublic(acp, true);
@@ -41,7 +45,7 @@ export async function cofheMocksDecryptForTx(
       address: MOCKS_THRESHOLD_NETWORK_ADDRESS,
       abi: MockThresholdNetworkAbi,
       functionName: 'decryptForTxWithACP',
-      args: [BigInt(ctHash), permissionWithBigInts],
+      args: [handle.value, permissionWithBigInts],
     });
   } else {
     // Without acp (global allowance)
@@ -49,7 +53,7 @@ export async function cofheMocksDecryptForTx(
       address: MOCKS_THRESHOLD_NETWORK_ADDRESS,
       abi: MockThresholdNetworkAbi,
       functionName: 'decryptForTxWithoutACP',
-      args: [BigInt(ctHash)],
+      args: [handle.value],
     });
   }
 
@@ -66,7 +70,6 @@ export async function cofheMocksDecryptForTx(
   // Generate a mock threshold network signature using the same payload format
   // that TaskManager expects in production and in mocks.
   const chainId = hardhat.id;
-  const handle = parseHandle(ctHash);
   const packed = encodePacked(
     ['uint256', 'uint32', 'uint64', 'uint256'],
     [decryptedValue, handle.utype, BigInt(chainId), handle.value]

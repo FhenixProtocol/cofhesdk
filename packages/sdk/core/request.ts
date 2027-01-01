@@ -5,6 +5,25 @@ import { CofheError, CofheErrorCode } from './error.js';
 // honoured. Keep this file free of any import of `config.ts`: the proving worker reaches it
 // through `fetchKeys.ts`, and `config.ts` imports `zod`.
 
+/**
+ * The cause of an abort error. `controller.abort(reason)` takes any value: an Error is kept, and
+ * any other value becomes the message of one.
+ *
+ * There is no cause for a reason that is missing (an old runtime leaves `signal.reason` unset) or
+ * that cannot be turned into text (an object without a prototype). Building the abort error must
+ * never throw: it is built inside the abort listener, where a throw would leave the operation
+ * neither rejected nor stopped.
+ */
+const abortCause = (reason: unknown): Error | undefined => {
+  if (reason instanceof Error) return reason;
+  if (reason === undefined) return undefined;
+  try {
+    return new Error(String(reason));
+  } catch {
+    return undefined;
+  }
+};
+
 const abortedError = (signal: AbortSignal, op: string): CofheError => {
   const reason: unknown = signal.reason;
   // `AbortSignal.timeout(ms)` aborts with a TimeoutError: the same signal bounds and cancels.
@@ -15,7 +34,7 @@ const abortedError = (signal: AbortSignal, op: string): CofheError => {
     hint: timedOut
       ? 'The AbortSignal passed to setAbortSignal(...) timed out. Give it more time, or retry.'
       : 'The AbortSignal passed to setAbortSignal(...) was aborted.',
-    cause: reason instanceof Error ? reason : undefined,
+    cause: abortCause(reason),
     context: { op, timedOut },
   });
 };
@@ -29,18 +48,23 @@ export function throwIfAborted(signal: AbortSignal | undefined, op: string): voi
 }
 
 /**
- * Resolves or rejects with `promise`, or rejects with `REQUEST_ABORTED` as soon as `signal`
- * aborts. The work behind `promise` is not stopped: use it for work that has no abort of its own
- * (a proof in a worker), to release the caller.
+ * Starts `work` and resolves or rejects with it, or rejects with `REQUEST_ABORTED` as soon as
+ * `signal` aborts. Work that is running is not stopped: use it for work that has no abort of its
+ * own (a proof in a worker), to release the caller.
+ *
+ * `work` is a function so that nothing is started for a signal that is already aborted. Work
+ * started then would have nobody waiting for it, and its failure would be an unhandled rejection.
  */
-export function raceAbort<T>(promise: Promise<T>, signal: AbortSignal | undefined, op: string): Promise<T> {
-  if (!signal) return promise;
+export function raceAbort<T>(work: () => Promise<T>, signal: AbortSignal | undefined, op: string): Promise<T> {
+  if (!signal) return work();
   if (signal.aborted) return Promise.reject(abortedError(signal, op));
 
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(abortedError(signal, op));
     signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+    work()
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', onAbort));
   });
 }
 

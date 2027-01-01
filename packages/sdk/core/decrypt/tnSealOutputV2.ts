@@ -2,6 +2,7 @@ import { type ACPPublic, type EthEncryptedData } from '@/acps';
 import { CofheError, CofheErrorCode } from '../error.js';
 import { type DecryptPollCallbackFunction } from '../types.js';
 import { parseHandle } from '../handle.js';
+import { isRecord } from '../utils.js';
 import { normalizeAccessDeniedRetryTimeoutMs, submitWithRetry } from './submitRetry.js';
 
 const SEAL_OUTPUT_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes total across submit retries
@@ -33,7 +34,7 @@ const isByteArray = (value: unknown): value is number[] =>
  * type is dropped here, so the checks below report it as missing instead of reading into it.
  */
 function assertSealOutputSubmitResponse(value: unknown): SealOutputSubmitResponse {
-  if (value == null || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isRecord(value)) {
     throw new CofheError({
       code: CofheErrorCode.SealOutputFailed,
       message: 'sealOutput submit response must be a JSON object',
@@ -41,25 +42,20 @@ function assertSealOutputSubmitResponse(value: unknown): SealOutputSubmitRespons
     });
   }
 
-  const v = value as Record<string, unknown>;
-  const sealed = v.sealed as Record<string, unknown> | null | undefined;
+  const sealed = isRecord(value.sealed) ? value.sealed : undefined;
   const bytes = (field: unknown) => (isByteArray(field) ? field : undefined);
 
   return {
-    request_id: typeof v.request_id === 'string' ? v.request_id : null,
-    is_succeed: typeof v.is_succeed === 'boolean' ? v.is_succeed : undefined,
+    request_id: typeof value.request_id === 'string' ? value.request_id : null,
+    is_succeed: typeof value.is_succeed === 'boolean' ? value.is_succeed : undefined,
     sealed:
-      sealed != null &&
-      typeof sealed === 'object' &&
-      isByteArray(sealed.data) &&
-      isByteArray(sealed.public_key) &&
-      isByteArray(sealed.nonce)
+      sealed && isByteArray(sealed.data) && isByteArray(sealed.public_key) && isByteArray(sealed.nonce)
         ? { data: sealed.data, public_key: sealed.public_key, nonce: sealed.nonce }
         : undefined,
-    sealed_data: bytes(v.sealed_data),
-    ephemeral_public_key: bytes(v.ephemeral_public_key),
-    nonce: bytes(v.nonce),
-    error_message: typeof v.error_message === 'string' ? v.error_message : undefined,
+    sealed_data: bytes(value.sealed_data),
+    ephemeral_public_key: bytes(value.ephemeral_public_key),
+    nonce: bytes(value.nonce),
+    error_message: typeof value.error_message === 'string' ? value.error_message : undefined,
   };
 }
 

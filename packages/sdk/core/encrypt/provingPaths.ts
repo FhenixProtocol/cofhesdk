@@ -87,6 +87,8 @@ export function workerProvingPath(params: {
 
   return {
     initTfhe: () => worker.initTfhe(),
+    // No signal reaches the worker: on abort the caller is released, and the worker finishes the
+    // download and keeps the keys.
     fetchKeys: () => worker.fetchKeys(target()),
     pack: () => assertZkPackable(items),
     prove: (metadata) => worker.prove(target(), items, metadata),

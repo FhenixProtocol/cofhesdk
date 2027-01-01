@@ -139,10 +139,9 @@ const setupZkVerifyMock = () => {
         ct_type: item.utype,
       }));
 
-      return Promise.resolve({
-        ok: true,
-        json: () =>
-          Promise.resolve({
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
             status: 'success',
             data: {
               ciphertexts,
@@ -150,8 +149,9 @@ const setupZkVerifyMock = () => {
               recid: 0,
             },
             error: null,
-          }),
-      });
+          })
+        )
+      );
     }
 
     // For other URLs, return a 404
@@ -1016,6 +1016,29 @@ describe('EncryptInputsBuilder', () => {
         }).setConsumingContract(defaultConsumingContract);
 
         await expect(tooManyBits.execute()).rejects.toMatchObject({ code: CofheErrorCode.ZkPackFailed });
+        expect(provingWorker.prove).not.toHaveBeenCalled();
+      });
+
+      it('starts no step after an abort that came between two steps', async () => {
+        const controller = new AbortController();
+        const provingWorker = mockProvingWorker();
+
+        await expect(
+          new EncryptInputsBuilder({
+            ...createDefaultParams(),
+            proving: { mainThread: mainThreadParts(), worker: { instance: provingWorker } },
+          })
+            .setConsumingContract(defaultConsumingContract)
+            .setAbortSignal(controller.signal)
+            // InitTfhe is over and FetchKeys has not started: no step is running to notice the abort.
+            .onStep((step, context) => {
+              if (step === EncryptStep.FetchKeys && context?.isStart) controller.abort();
+            })
+            .execute()
+        ).rejects.toMatchObject({ code: CofheErrorCode.RequestAborted });
+
+        expect(provingWorker.initTfhe).toHaveBeenCalledTimes(1);
+        expect(provingWorker.fetchKeys).not.toHaveBeenCalled();
         expect(provingWorker.prove).not.toHaveBeenCalled();
       });
     });
