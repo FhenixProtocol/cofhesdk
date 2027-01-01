@@ -313,12 +313,14 @@ export class EncryptInputsBuilder<T extends EncryptableItem[]> extends BaseBuild
   }
 
   /**
-   * @param signal - Aborts `execute()`: the key download or the verifier request in flight is
-   * cancelled and `execute()` rejects with `REQUEST_ABORTED`. Pass `AbortSignal.timeout(ms)` to
-   * bound the whole encryption, or the signal of an `AbortController` to cancel it.
+   * @param signal - Aborts `execute()`: the verifier request in flight is cancelled and
+   * `execute()` rejects with `REQUEST_ABORTED`. Pass `AbortSignal.timeout(ms)` to bound the whole
+   * encryption, or the signal of an `AbortController` to cancel it.
    *
-   * A proof that is already being generated cannot be interrupted. The caller is released at
-   * once; a worker finishes the proof and discards it.
+   * Two things are not stopped once they have started, though the caller is released at once:
+   * - A key download in a Web Worker. The worker finishes it and keeps the keys, so the next
+   *   encryption does not download them again. Without a worker the download is cancelled.
+   * - A proof that is being generated. A worker finishes it and discards it.
    *
    * Example:
    * ```typescript

@@ -6,6 +6,7 @@ Adds `.setAbortSignal(signal)` to `encryptInputs`, `decryptForView` and `decrypt
 
 - Time limit: pass `AbortSignal.timeout(ms)`. The error has `context.timedOut: true`.
 - Cancel: pass the signal of an `AbortController` and call `abort()`. The error has `context.timedOut: false`.
+- In a Web Worker, a key download or a proof that has started is not stopped: `execute()` rejects at once, and the worker finishes in the background and keeps the keys for the next encryption.
 - `CofheErrorCode` has a new member, so an exhaustive `switch` or `Record<CofheErrorCode, …>` over it needs a new case to compile.
 
 Changes `decryptForView(handle, utype)` to reject, with `INVALID_UTYPE`, a `utype` of another kind (bool, address or number) than the value the handle holds. Previously the number was converted without an error. For a `euint64` handle holding `1000`:
