@@ -3,6 +3,7 @@ import { decodeFunctionData, encodeFunctionResult } from 'viem';
 import { hardhat } from 'viem/chains';
 import { EncryptInputsBuilder } from '../encrypt/encryptInputsBuilder.js';
 import { Encryptable, FheTypes, type EncryptableItem } from '../types.js';
+import { CofheErrorCode } from '../error.js';
 import { createCofheConfigBase } from '../config.js';
 import { zkPack, type ZkCiphertextListBuilder } from '../encrypt/zkPackProveVerify.js';
 import { MockZkVerifierAbi } from '../encrypt/MockZkVerifierAbi.js';
@@ -87,6 +88,12 @@ describe('mocks encrypt path value range parity', () => {
   it('hardhat mocks encrypt rejects an empty batch before touching the chain', async () => {
     const { builder, node } = mocksBuilder([]);
     await expect(builder.execute()).rejects.toThrow(/No items to encrypt/);
+    expect(node.request).not.toHaveBeenCalled();
+  });
+
+  it('hardhat mocks encrypt rejects an account that is not an address before touching the chain', async () => {
+    const { builder, node } = mocksBuilder([Encryptable.uint8(1n)]);
+    await expect(builder.setAccount('0x123').execute()).rejects.toMatchObject({ code: CofheErrorCode.InvalidArgument });
     expect(node.request).not.toHaveBeenCalled();
   });
 
